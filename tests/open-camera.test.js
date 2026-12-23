@@ -24,7 +24,7 @@ function match(opts,map,local=false){
 // spring lag and the rendered water surface. A centre-only test misses clips
 // at the edges of a portrait phone.
 function lens(aspect){
-  const c=new PerspectiveCamera(54,aspect,.15,380),rig=createRig(c);
+  const c=new PerspectiveCamera(54,aspect,.15,800),rig=createRig(c);
   const clip=new Matrix4(),frustum=new Frustum(),point=new Vector3();
   function draw(m,{reset=false,wide=false,reduce=false,dt=1/30,shot=null}={}){
     rig(m,dt,wide||m.local,reduce,reset,.16,shot);
@@ -77,15 +77,15 @@ test('El seguimiento conserva el casco, la moto y la pelota en cruces, saltos y 
     const volley=m.mode===0;
     for(let i=0;i<450;i++){
       const t=m.time=i/30;
-      const sx=volley?12:23,sz=volley?9:38;
+      const sx=volley?12:m.mode===1?55:23,sz=volley?9:m.mode===1?94:38;
       Object.assign(p,{x:sx*Math.sin(t),vx:sx*Math.cos(t),z:(volley?12:0)+sz*Math.cos(.58*t),
         vz:-.58*sz*Math.sin(.58*t),y:2.1*Math.max(0,Math.sin(4*t)),angle:t,
         boost:Math.sin(t)>.2,titan:t>5&&t<9?3:0});
       if(m.mode<=1){
-        const bx=volley?12.5:26,bz=volley?19:45,flight=t*(volley?1.53:.74);
+        const bx=volley?12.5:60,bz=volley?19:97,flight=t*(volley?1.53:.74);
         Object.assign(b,{x:-bx*Math.sin(1.1*t),vx:-1.1*bx*Math.cos(1.1*t),
           z:-bz*Math.cos(flight),vz:bz*(volley?1.53:.74)*Math.sin(flight),
-          y:R+(volley?11.8:7.7)*Math.sin(flight)**2});
+          y:R+(volley?11.8:14)*Math.sin(flight)**2});
       }else if(m.mode===2)m.circuitState.target=openGates(map)[Math.floor(t)%15];
       else m.demolition.target=t>14?null:{x:Math.cos(Math.floor(t/2))*17,z:22-Math.floor(t/2)*7};
       draw(m,{reset:i===0,reduce});
@@ -129,7 +129,7 @@ test('La repetición de cada portería sigue el balón y devuelve la cámara al 
       m.serveBall();
       m.botInputs=m.ps.map(()=>idle);m.botClock=8;
       for(const p of m.ps)p.x=p.id<2?15:-15;
-      Object.assign(m.b,{x:end*2,y:1.9,z:end*26,vy:4,vz:end*30});
+      Object.assign(m.b,{x:end*2,y:1.9,z:end*(m.halfZ-27),vy:4,vz:end*34});
       let replayFrames=0;
       for(let i=0;i<600&&m.phase!=='count';i++){
         m.step(DT);film.record(m);

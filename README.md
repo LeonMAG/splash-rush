@@ -1,8 +1,12 @@
-# Splash Rush 4 · Aguas abiertas
+# Splash Rush 5 · Marea alta
 
 [Jugar en el navegador](https://splashrush.vercel.app/) · [Tareas y próximos prototipos](https://github.com/LeonMAG/splash-rush/issues)
 
-Seis deportes sobre motos de agua, para una o dos personas en la misma pantalla. Elige deporte, escenario y número de jugadores. La primera partida propone **Premier en Costa Coral**, con la cámara detrás de la moto. Para jugar sin conexión, abre el archivo **Splash-Rush-4.html** de la entrega en Chrome o Edge de escritorio. Los gráficos necesitan WebGL 2 y aceleración gráfica. El archivo funciona por sí solo e incluye música, imágenes, geometrías, fuentes y física.
+Seis deportes sobre motos de agua, para una o dos personas en la misma pantalla. Elige deporte, escenario y número de jugadores. La primera partida propone **Premier en Costa Coral**, con una presentación del piloto que da paso a la cámara de seguimiento antes del saque. Para jugar sin conexión, abre el archivo **Splash-Rush-5.html** de la entrega en Chrome o Edge de escritorio. Los gráficos necesitan WebGL 2 y aceleración gráfica. El archivo funciona por sí solo e incluye música, imágenes, geometrías, fuentes y física.
+
+[Cuaderno de desarrollo](docs/README.md) · [Trayectorias y mediciones](docs/golpes.md) · [Iluminación del agua](docs/luz.md) · [Ruleta y sonido](docs/objetos.md)
+
+![Salida de Premier en Costa Coral](docs/fotos/salida.jpg)
 
 ## Elige el agua
 
@@ -13,7 +17,9 @@ Seis deportes sobre motos de agua, para una o dos personas en la misma pantalla.
 | Cabo Tormenta | Una rompiente puede volcar la moto durante 1,12 s. Sáltala, atraviésala de frente con turbo o usa protección. |
 | Estadios clásicos | Conserva los recintos y reglas anteriores, incluida la Bahía Neón de Premier. |
 
-Los tres escenarios nuevos admiten los seis deportes. El campo mide **64 × 104 m**, salvo la pista de **Vóley de 32 × 48 m**. La pista corta da tiempo a alcanzar un remate antes del bote. En los partidos las turbinas laterales frenan y devuelven los tiros que se abren. La ola que se ve en pantalla y la que detecta el piloto siguen la misma trayectoria. Se puede desactivar el oleaje especial en Ajustes.
+Los tres escenarios abiertos admiten los seis deportes. Premier, Fútbol y Arrecife comparten un campo de **128 × 208 m** con porterías de **26 × 10 m**. Circuito y Demolición mantienen los 64 × 104 m. Vóley conserva 32 × 48 m para poder alcanzar un remate antes del bote. En los partidos las turbinas laterales frenan y devuelven los tiros que se abren. La ola que se ve en pantalla y la que detecta el piloto siguen la misma trayectoria. Se puede desactivar el oleaje especial en Ajustes.
+
+En los partidos de fútbol, **golpea de frente en agua tranquila** para tirar bajo. Entra en diagonal para ganar altura y efecto. Si subes por la cara de una ola justo al tocar el balón, la proa lo levanta. Al alcanzarlo desde arriba mientras desciendes, puedes picarlo contra el agua. La primera rompiente respeta los primeros 1,15 segundos de cada saque. En las jugadas largas, cuatro marcas amarillas te ayudan a localizar un balón lejano.
 
 ## Cómo se juega
 
@@ -40,11 +46,11 @@ En **Circuito y Demolición**, elige **Duelo por turnos** para comparar dos part
 
 Suelta salto, apunta y vuelve a pulsarlo en el aire para dar una voltereta. El turbo se regenera al soltarlo. En solitario también funcionan las flechas y los controles táctiles. En el menú cambia de deporte con izquierda y derecha, de jugadores con arriba y abajo y de mapa con Q y E. Pulsar sobre la foto abre todos los destinos.
 
-**C** alterna entre seguimiento y panorámica individual. La selección se guarda. En un partido con dos jugadores simultáneos se comparte la vista de toda la pista. **F** cambia a pantalla completa, **M** silencia y **R** reinicia la partida. Perder el foco o desconectar un mando pausa el juego. La opción Reducir movimiento quita la repetición de los goles, la sacudida de la cámara y el giro visual de la voltereta, manteniendo el impulso.
+**C** alterna entre seguimiento y panorámica individual. La selección se guarda. En fútbol con dos jugadores la cámara compartida se acerca cuando se reúne el grupo y se aleja cuando se dispersa. **F** cambia a pantalla completa, **M** silencia y **R** reinicia la partida. Perder el foco o desconectar un mando pausa el juego. La opción Reducir movimiento conserva el impulso de la voltereta y omite su giro visual, la presentación, las cortinillas, las repeticiones y las sacudidas. La ruleta se sustituye por un icono fijo con una barra de progreso.
 
 ## Objetos y derribos
 
-Recoge una caja flotante para guardar un objeto. Conservas uno hasta activarlo, perder la moto o terminar el punto. Las cajas reaparecen en distintos lugares. Cada deporte reparte únicamente objetos que tienen efecto en esa partida.
+Al recoger una caja comienza una ruleta de un segundo. Si pulsas el botón del objeto durante el giro, se activará en cuanto se revele el premio. Si esperas, podrás guardarlo para más adelante. Conservas uno hasta activarlo, perder la moto o terminar el punto. Las cajas reaparecen en distintos lugares. Cada deporte reparte únicamente objetos que tienen efecto en esa partida.
 
 | Objeto | Uso |
 |---|---|
@@ -83,6 +89,8 @@ El resultado aparece en `dist/Splash-Rush.html`. La compilación combina los mó
 | items.js, drop-view.js, voyage.js | Inventario, derribos, escenarios, efectos e indicadores |
 | siege.js, siege-art.js | Fortalezas, blindaje, cargas, derrumbes y puntuación |
 | football.js | Colisiones simultáneas, rebotes, acrobacias y estrategia por parejas |
+| broadcast.js, broadcast.css | Presentación del piloto, corte de cámara y transición a la repetición |
+| pitch.js | Dimensiones de los campos grandes y sus porterías |
 | camera.js | Seguimiento con amortiguación, encuadre y memoria circular para las repeticiones |
 | bay.js, baywater.js | Estadio de noche, público, focos, puerto, marcadores, redes y reflejos calculados |
 | matchball.js, premier-hud.js | Balón por paneles, indicadores de equipo y minimapa |
@@ -112,12 +120,14 @@ node qa/controls.mjs
 node qa/playtest.mjs
 node qa/items-qa.mjs
 node qa/duel.mjs
+node qa/opening.mjs
+node qa/inspect-maps.mjs
 node qa/release.mjs
 ```
 
 La última prueba usa el HTML de distribución. Las de controles y partidas usan `dist/laboratorio.html`, que añade un acceso al estado de simulación para las comprobaciones. Esta variante de desarrollo se genera solo bajo demanda. La entrega jugable no lo incluye.
 
-Para reproducir las seis jugadas del vídeo de la versión 4, crea el directorio de salida con `mkdir -p ../outputs` y ejecuta `node qa/film4.mjs` tras generar el laboratorio. Requiere Chrome, Playwright y FFmpeg. Las imágenes de los escenarios en el menú provienen de la escena 3D del juego.
+Para reproducir las jugadas del vídeo de la versión 5, crea el directorio de salida con `mkdir -p ../outputs` y ejecuta `node qa/film5.mjs` tras generar el laboratorio. Requiere Chrome, Playwright y FFmpeg. Las imágenes de los escenarios en el menú provienen de la escena 3D del juego.
 
 El simulador funciona a 120 pasos por segundo. El dibujo sigue la frecuencia de la pantalla y puede reducir su resolución si la máquina tarda en dibujar los fotogramas. Las repeticiones usan una memoria local de 84 muestras de las posiciones de los pilotos y el balón. No se guarda vídeo de las partidas del usuario. La prueba de encuadre mide la posición de las motos y el balón, sin evaluar posibles obstáculos entre ellos y la cámara.
 

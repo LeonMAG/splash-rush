@@ -12,12 +12,13 @@ const color = c => {
   if(!colors.has(c)) colors.set(c,new THREE.Color(c));
   return colors.get(c);
 };
-const paint = new THREE.MeshPhongMaterial({
-  vertexColors:true, side:THREE.DoubleSide, specular:0x303a49, shininess:43
-});
-const neoprene = new THREE.MeshPhongMaterial({
-  vertexColors:true, side:THREE.DoubleSide, specular:0x141721, shininess:18
-});
+// Paint and polycarbonate reflect the HDR stadium. Cloth and rubber
+// deliberately keep a broad highlight so the plates and visor read first.
+const common={vertexColors:true,side:THREE.DoubleSide};
+const paint=new THREE.MeshPhysicalMaterial({...common,metalness:.24,roughness:.32,clearcoat:.77,clearcoatRoughness:.17,envMapIntensity:.81});
+const neoprene=new THREE.MeshStandardMaterial({...common,metalness:.03,roughness:.71,envMapIntensity:.56});
+const visor=new THREE.MeshPhysicalMaterial({...common,metalness:.62,roughness:.14,clearcoat:.92,clearcoatRoughness:.073,envMapIntensity:1.04});
+const metal=new THREE.MeshStandardMaterial({...common,metalness:.67,roughness:.28,envMapIntensity:.82});
 const luminous = new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
 
 // Indexed parametric patches preserve smooth, rounded fairings. Separate patches
@@ -191,7 +192,49 @@ function makeHull(p) {
   b.rod(steel,[0,.124,1.732],[0,.124,1.798],.21,.202,16);
   b.rod(ink,[0,.124,1.797],[0,.124,1.808],.171,.168,16);
   b.rod(p.light,[0,.124,1.809],[0,.124,1.815],.099,.098,14);
-  return b.bake('Monocoque · '+p.digits);
+  const hull=b.bake('Monocoque · '+p.digits);
+  const c=new Part(),run=new Part();
+  for(const s of sides){
+    // Curved shoulder intake, machined lip and carbon-fibre vanes.
+    const flank=(t,u,out=0)=>{
+      const x=.618+.159*t-.056*t*t-.068*u+.035*sin(t*Math.PI)+out;
+      return [s*x,.422-.117*t+u*(.235-.079*t),-1.144+.746*t-.046*u];
+    };
+    c.patch(0x293d53,10,5,(t,u)=>flank(t,u,.012));
+    c.patch(0x081329,8,4,(t,u)=>flank(.044+.91*t,.075+.85*u,.018));
+    for(let i=0;i<5;i++){
+      const v=.155+.153*i;
+      c.rod(i%2?steel:silver,flank(v,.1,.025),flank(v-.048,.9,.025),.018,.01,8);
+    }
+    run.patch(p.light,10,1,(t,u)=>flank(t,.925+.065*u,.018));
+    for(let j=0;j<2;j++){
+      const q=flank(.055+j*.87,.55,.033);
+      c.oval(ice,q,[.009,.014,.014],.85,8,5);
+    }
+    // Side deflectors follow the slightly curved waterline.
+    const rail=(t,u,d=0)=>[s*(.765+.031*sin(t*Math.PI)-.08*t*t+d),.113+.062*u+.031*(1-t),-.62+t*1.98+.08*u];
+    c.patch(0x192442,24,2,(t,u)=>rail(t,u));
+    run.patch(p.light,22,1,(t,u)=>rail(.085+.81*t,.58+.23*u,.006));
+    for(let j=0;j<3;j++){
+      c.rod(silver,rail(.15+j*.32,.5,.006),rail(.15+j*.32,.5,.017),.017,.014,7);
+    }
+    // Swept headlamps and tips on both rear grab handles.
+    run.rod(ice,[s*.172,.731,-1.498],[s*.482,.687,-1.198],.019,.026,10);
+    run.rod(p.light,[s*.242,.686,-1.465],[s*.475,.635,-1.212],.018,.009,8);
+    run.rod(0xff214c,[s*.093,.543,1.655],[s*.345,.491,1.594],.025,.027,10);
+    // White number plate on the rear haunch.
+    const plate=(x,y,d)=>[s*(.609-.051*y+.045*d),.337+.224*y,1.175-s*.146*x-.041*y];
+    c.patch(ink,3,3,(u,v)=>plate((u-.5)*2.8,v,1.26));
+    number(run,p.digits,ice,(x,y)=>plate(x,.13+.74*y,1.34));
+    run.patch(p.hot,2,1,(u,v)=>plate((u-.5)*2.77,v*.082,1.36));
+  }
+  for(let i=0;i<12;i++){
+    const a=TAU*i/12,x=.188*cos(a),y=.124+.188*sin(a);
+    c.rod(silver,[x,y,1.79],[x,y,1.811],.012,.011,7);
+    c.rod(steel,[x*.56,y*.56+.054,1.816],[x*.86,y*.86+.017,1.817],.012,.008,6);
+  }
+  hull.add(c.bake('Rejillas, aletas y tobera',metal),run.bake('Dorsal y pilotos LED',luminous));
+  return hull;
 }
 
 // Geometric, slanted race numerals on a curved surface. No canvas or font dependency.
@@ -248,6 +291,17 @@ function makeBody(p){
     b.patch(p.hot,7,2,(u,v)=>at(Math.PI+s*u*.82,.492+.131*u+.035*v,.022));
     b.patch(ice,7,2,(u,v)=>at(Math.PI+s*u*.755,.405+.127*u+.063*v,.022));
   }
+  // Raised shoulder binding and individual seams follow the rigged torso.
+  for(const s of sides){
+    for(let i=0;i<2;i++){
+      b.patch(i?steel:ink,3,16,(u,v)=>at(s*(1.055+.135*u+.11*v),.16+.42*v-.025*u,.021+i*.001));
+    }
+    for(let j=0;j<9;j++){
+      b.patch(ice,1,1,(u,v)=>at(s*(1.114+.029*u+.087*j/9),.197+j*.039+.016*v,.026));
+    }
+    b.patch(graphite,3,4,(u,v)=>at(s*(.972+u*.44+.15*v),.343+.091*v,.032));
+    b.patch(silver,2,1,(u,v)=>at(s*(1.104+u*.116),.356+.067*v,.042));
+  }
   number(b,p.digits,ice,(x,y)=>back(x*.132,.292+.248*y,.026));
   b.rod(ink,[0,.683,-.015],[0,.901,-.04],.125,.114);
   b.rod(p.light,[0,.737,-.013],[0,.768,-.015],.153,.15,16);
@@ -277,8 +331,9 @@ function makeHelmet(p){
     return [x,y,z-.022*cos(a)];
   };
   b.patch(ink,26,6,(u,v)=>mask(u,v,.013));
-  const reflected=[0x243766,0x1862ab,0x011433,0x021337,p.glass,0xd1ffff,0x3875aa];
-  b.patch((u,v,i,j)=>reflected[j],26,6,(u,v)=>mask(.047+u*.906,.089+.824*v,.018));
+  const glass=new Part();
+  const reflected=[0x0b163d,0x2376a5,0x032957,0x031a37,p.glass,0xb7e8ff,0x3875aa];
+  glass.patch((u,v,i,j)=>reflected[j],42,6,(u,v)=>mask(.047+u*.906,.089+.824*v,.018));
   b.patch(ice,2,5,(u,v)=>mask(.268+.032*u+.087*v,.286+.437*v,.022));
   b.patch(ice,1,4,(u,v)=>mask(.337+.011*u+.064*v,.447+.276*v,.022));
   b.loft(p.main,[[-.298,.091,-.155,-.093],[-.253,.154,-.187,-.082],[-.131,.2,-.18,-.07],[.024,.207,-.145,-.055]],.7,14);
@@ -291,7 +346,19 @@ function makeHelmet(p){
   }
   b.patch(ink,10,3,(u,v)=>polar((u-.5)*1.103,-.394+v*.298,.013));
   b.patch(p.hot,8,1,(u,v)=>polar((u-.5)*.867,-.267+.044*v,.018));
-  return b.bake('Casco integral');
+  for(const s of sides){
+    // Visor latches, intake ports, flowing occipital ridges and crown vents.
+    b.patch(0x0d2757,16,2,(u,v)=>polar(s*(.055+1.36*u),.357+.27*u+.095*v,.009));
+    b.patch(p.light,16,2,(u,v)=>polar(s*(.035+1.36*u),.381+.27*u+.021*v,.011));
+    b.patch(ink,3,10,(u,v)=>arc(s*(.285+.111*u),mix(1.69,2.4,v),.014));
+    for(let i=0;i<3;i++)b.patch(steel,2,1,(u,v)=>arc(s*(.285+.11*u),1.78+i*.23+v*.039,.016));
+    b.rod(ice,[.251*s,-.022,-.032],[.264*s,-.022,-.032],.015,.014,10);
+    b.patch(p.light,10,3,(u,v)=>polar(s*(1.73+.74*u),-.49+.136*u+.087*v,.014));
+    b.rod(ink,[s*.12,-.106,-.286],[s*.152,-.112,-.229],.014,.011,7);
+  }
+  const cover=b.bake('Casco integral');
+  cover.add(glass.bake('Visera polarizada',visor));
+  return cover;
 }
 function makeLegs(p) {
   const b=new Part();
@@ -405,7 +472,13 @@ export function createRider(team=0,wing=false) {
   bars.position.set(0,1.26,-.493);
   helmet.position.set(0,1.004,-.064);
   trunk.add(helmet);
-  craft.add(makeHull(p),makeLegs(p),bars,trunk,jet);
+  const hull=makeHull(p);
+  craft.add(hull,makeLegs(p),bars,trunk,jet);
+  // Fine hardware and the clear visor are sub-pixel at long range.
+  craft.userData.detail=on=>{
+    for(const node of hull.children)node.visible=on;
+    for(const node of helmet.children)node.visible=on;
+  };
   const arms=sides.map(s=>articulation(s,p));
   for (const {upper,lower} of arms) craft.add(upper,lower);
   // Animation time is absolute. Calls only update pose and never move the root.
@@ -419,7 +492,7 @@ export function createRider(team=0,wing=false) {
     const crouch=.339+impact*.22+roll*.135+.145*speed+(boost ? .136 : 0)+air*.018+.118*abs(turn)*(1-.68*speed);
     trunk.position.set(.056*turn,1.125+air*.055+breathing-impact*.115-roll*.062,.408-speed*.052-air*.036);
     trunk.rotation.set(-crouch,-.117*turn,-turn*(.183+.099*speed),'ZXY');
-    helmet.rotation.set(crouch*.76+.024*sin(t*4.1),-.248*turn,-.046*turn-.09*roll,'YXZ');
+    helmet.rotation.set(crouch*.76+.024*sin(t*4.1)+.09*(1-speed)*sin(t*2.7),-.248*turn+.28*(1-speed)*sin(2.35*t+team),-.046*turn-.09*roll,'YXZ');
     bars.rotation.y=-turn*.172;
     for(const arm of arms) arm.pose(trunk,bars);
     jet.visible=!!boost;

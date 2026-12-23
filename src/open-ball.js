@@ -2,7 +2,8 @@ import {createBallPhysics} from './ball-physics.js';
 import {OPEN_REEFS} from './navigation.js';
 import {crestDistance,swellY} from './swell.js';
 
-export const OPEN={x:32,z:52,corner:8,mouth:9,bar:7.6,post:.25};
+import {OPEN} from './pitch.js';
+export {OPEN};
 const {abs,min,max,sign,hypot,sin,cos}=Math;
 const R=1.18;
 
@@ -13,12 +14,13 @@ function airflow(m,b,dt){
   const x=abs(b.x),z=abs(b.z);
   b.fanCooldown=max(0,(b.fanCooldown||0)-dt);
   const sx=sign(b.x),sz=sign(b.z);
-  if(x>23.5){
-    const lane=max(-36,min(36,24*Math.floor(b.z/24)+12)),offset=b.z-lane;
-    const spread=1/(1+offset*offset/155);
-    const swirl=abs(offset)>12?0:sin(offset*Math.PI/12);
+  const airBand=OPEN.x-12.5;
+  if(x>airBand){
+    const lane=max(-72,min(72,48*Math.floor(b.z/48)+24)),offset=b.z-lane;
+    const spread=1/(1+offset*offset/600);
+    const swirl=abs(offset)>24?0:sin(offset*Math.PI/24);
     const outward=b.vx*sx;
-    const push=min(630,(x-23.5)**2*(6.55+3.75*spread));
+    const push=min(920,(x-airBand)**2*(5.8+3.3*spread));
     const dv=dt*push*(outward>=0?1:.80);
     b.vx-=sx*dv;
     b.vz+=dv*swirl*.125;
@@ -26,18 +28,19 @@ function airflow(m,b,dt){
       b.fanCooldown=.53;
       b.curve=max(-.38,min(.38,b.curve*-.47+sx*.18*swirl));
       if(b.y<4)b.vy=max(b.vy,min(7.7,1.55+push*.011));
-      b.fanX=sx*34;b.fanZ=lane;
+      b.fanX=sx*(OPEN.x+2);b.fanZ=lane;
       m.emit('fan',-1,b);
     }
     // Only an exceptional external impulse or teleport can cross the
     // catchment. Bring it back into the pressure field before the next tick.
-    if(x>33.75){b.x=sx*33.75;b.vx=-sx*max(9,abs(b.vx)*.82);}
+    if(x>OPEN.x+1.75){b.x=sx*(OPEN.x+1.75);b.vx=-sx*max(9,abs(b.vx)*.82);}
   }
   // Buoy jets at the baseline leave the posts and the scoring lane open.
   // An over-the-bar lob must be returned even if it drops behind the frame.
   const beyond=x>OPEN.mouth+R+OPEN.post||b.y>OPEN.bar+R+OPEN.post;
-  if(z>46&&beyond){
-    const push=min(680,22*(z-46)**2);
+  const endBand=OPEN.z-10;
+  if(z>endBand&&beyond){
+    const push=min(960,12*(z-endBand)**2);
     b.vz-=sz*dt*push*(b.vz*sz>0?1:.78);
     b.vx-=sx*dt*push*.083;
   }
@@ -57,7 +60,7 @@ export function openStep(m,dt){
   const b=m.b;
   m.ballPhysics??=createBallPhysics(OPEN,m.reef?OPEN_REEFS:[]);
   b.wallLock-=dt;
-  const angle=b.curve*dt,damping=Math.exp(-dt*(b.y<=R+.01?.28:.067));
+  const angle=b.curve*dt,damping=Math.exp(-dt*(b.y<=R+.01?.215:.054));
   const cs=cos(angle)*damping,sn=sin(angle)*damping,vx=b.vx;
   b.vx=vx*cs-b.vz*sn;b.vz=b.vz*cs+vx*sn;
   b.curve*=Math.exp(-dt*(b.y<=R+.01?2.16:.96));
@@ -71,7 +74,7 @@ export function openStep(m,dt){
     if(oldHeight<R+.55&&oldY< -2.95&&b.vy>0&&horizontal<.5)m.emit('splash',-1,b);
     else if(b.wallLock<=0&&(horizontal>.5||oldHeight>R+.55)){
       b.curve*=-.59;b.wallLock=.09;
-      if(m.reef&&abs(b.z)<42){
+      if(m.reef&&abs(b.z)<OPEN.z-10){
         b.vy=max(b.vy,min(5,impulse*.13));
         b.hot=max(b.hot,.38);m.emit('bumper',-1,b);
       }else m.emit('hit',-1,b);

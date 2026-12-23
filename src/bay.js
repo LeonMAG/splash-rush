@@ -420,30 +420,31 @@ function scoreboard(scene,flare,side=-1){
   };
 }
 
-function makeGoal(scene,side,flare,netMap,tick){
-  const z=38*side,d=3.5*side,edge=trim(side),color=teamColor(side);
+function makeGoal(scene,side,flare,netMap,tick,field=null){
+  const width=field?.mouth??7.5,height=field?.bar??6.8,post=field?.post??.24;
+  const line=field?.z??38,z=line*side,d=(field?5.4:3.5)*side,edge=trim(side),color=teamColor(side);
   const frame=new Layer(),net=new Layer();
   for(const s of [-1,1]){
-    const x=7.5*s;
-    frame.rod([x,-.66,z],[x,6.8,z],.24,edge,10);
-    frame.rod([x,-.3,z+d],[x,6.8,z+d],.13,color,7);
-    frame.rod([x,6.8,z],[x,6.8,z+d],.13,color,7);
+    const x=width*s;
+    frame.rod([x,-.66,z],[x,height,z],post,edge,10);
+    frame.rod([x,-.3,z+d],[x,height,z+d],.13,color,7);
+    frame.rod([x,height,z],[x,height,z+d],.13,color,7);
     frame.rod([x,.1,z],[x,.1,z+d],.14,edge,6);
-    frame.rod([x-.135*s,.05,z-.16*side],[x-.135*s,6.72,z-.16*side],.074,pearl,5);
-    for(const y of [.42,.97,5.75,6.23])frame.rod([x,y,z],[x,y+.135,z],.255,pearl,10);
-    net.uvQuad([x,-.2,z],[x,-.2,z+d],[x,6.8,z+d],[x,6.8,z],0,0,1.8,3.55);
+    frame.rod([x-.135*s,.05,z-.16*side],[x-.135*s,height-.08,z-.16*side],.074,pearl,5);
+    for(const y of [.42,.97,height-1.05,height-.57])frame.rod([x,y,z],[x,y+.135,z],post+.015,pearl,10);
+    net.uvQuad([x,-.2,z],[x,-.2,z+d],[x,height,z+d],[x,height,z],0,0,1.8,3.55);
     if(side<0){
-      flare([x,6.8,z+.32],3.64,3.54,edge);flare([x,3.1,z+.3],1.65,7,edge);
+      flare([x,height,z+post+.13],3.64,3.54,edge);flare([x,.46*height,z+post+.12],1.65,7,edge);
     }
   }
-  frame.rod([-7.5,6.8,z],[7.5,6.8,z],.24,edge,10);
-  frame.rod([-7.5,6.8,z+d],[7.5,6.8,z+d],.14,color,6);
-  frame.rod([-7.5,6.74,z-.213*side],[7.5,6.74,z-.213*side],.052,0xffffed);
-  frame.rod([-7.5,.1,z+d],[7.5,.1,z+d],.14,color,6);
-  net.uvQuad([-7.5,6.8,z],[7.5,6.8,z],[7.5,6.8,z+d],[-7.5,6.8,z+d],0,0,7.5,1.8);
+  frame.rod([-width,height,z],[width,height,z],post,edge,10);
+  frame.rod([-width,height,z+d],[width,height,z+d],.14,color,6);
+  frame.rod([-width,height-.06,z-.213*side],[width,height-.06,z-.213*side],.052,0xffffed);
+  frame.rod([-width,.1,z+d],[width,.1,z+d],.14,color,6);
+  net.uvQuad([-width,height,z],[width,height,z],[width,height,z+d],[-width,height,z+d],0,0,7.5,1.8);
   const cols=32,rows=12;
   for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
-    const p=(u,v)=>[15*u/cols-7.5,7*v/rows-.2,z+d];
+    const p=(u,v)=>[2*width*u/cols-width,(height+.2)*v/rows-.2,z+d];
     net.uvQuad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),i*7.5/cols,j*3.55/rows,7.5/cols,3.55/rows);
   }
   const main=basic({transparent:side>0,depthWrite:side<0});
@@ -451,21 +452,20 @@ function makeGoal(scene,side,flare,netMap,tick){
   const amplitude={value:0},hit=new T.Vector2();
   const mat=basic({map:netMap,color:edge,transparent:true,depthWrite:false,opacity:.71});
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.force=amplitude;shader.uniforms.hitAt={value:hit};shader.uniforms.clock=tick;
-    shader.vertexShader='uniform float force,clock;uniform vec2 hitAt;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.gateSize={value:new T.Vector2(width,height)};shader.uniforms.force=amplitude;shader.uniforms.hitAt={value:hit};shader.uniforms.clock=tick;
+    shader.vertexShader='uniform float force,clock;uniform vec2 hitAt,gateSize;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       vec3 transformed=position;
       float r=distance(position.xy,hitAt);
-      float b=max(0.,1.-pow(abs(position.x)/7.5,4.))*max(0.,1.-pow(abs(position.y-3.3)/3.5,4.));
+      float b=max(0.,1.-pow(abs(position.x)/gateSize.x,4.))*max(0.,1.-pow(abs(position.y-.5*gateSize.y+.1)/(.5*gateSize.y+.1),4.));
       transformed.z+=sign(position.z)*b*force*(.6+.64*sin(clock*19.-r*2.7))*exp(-r*.15);
     `);
   };
   net.bake(scene,mat,'Malla de la portería');
   return (m,camera,reduce)=>{
     const goal=m.phase==='point'&&m.winner===(side<0?0:1);
-    const line=m.open?52:38;
     const impact=goal&&m.b?T.MathUtils.smoothstep(abs(m.b.z),line-1.15,line+.52):0;
     amplitude.value=reduce?0:impact*(m.timer>2?max(.15,m.timer-1.91)*2.65:1.55);
-    if(goal&&m.b)hit.set(m.b.x*(m.open?7.5/9:1),m.b.y*(m.open?6.8/7.6:1));
+    if(goal&&m.b)hit.set(m.b.x,m.b.y);
     const fade=side<0||camera.position.y>24?1:1-T.MathUtils.smoothstep(camera.position.z,line-2,line+5);
     main.opacity=.115+.885*fade;mat.opacity=(.71+.21*impact)*fade;
   };

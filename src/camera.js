@@ -35,13 +35,27 @@ export function createRig(camera){
       const f=clamp(1-m.timer/2,0,1),dir=m.winner?1:-1;
       const side=replay.side;
       // Track the finish from inside the touchline, looking across the net.
-      eye.set(side*(18-6*f),6+4*f,dir*((large?38:24)+5*f));
+      eye.set(side*((large?22:18)-6*f),6+4*f,dir*((large?m.halfZ-14:24)+5*f));
       camera.fov=52+max(0,1.4-aspect)*27;
       camera.lookAt(b.x,b.y*.87+.3,b.z);
     }else if(wide){
       const pitch=m.premier||m.open?1.245:1.076;
-      const range=m.open?max(m.halfZ*2.35,m.halfX*2.66/aspect):m.premier?max(86,61/aspect):max(51.5,40/aspect);
-      eye.set(0,sin(pitch)*range,cos(pitch)*range+(m.open?m.halfZ*.145:m.premier?5.8:4.3));
+      let range=m.open?max(m.halfZ*2.35,m.halfX*2.66/aspect):m.premier?max(86,61/aspect):max(51.5,40/aspect);
+      let x=0,z=m.open?m.halfZ*.145:m.premier?5.8:4.3;
+      if(m.local&&m.open&&m.mode===1&&!reduce){
+        // Move the shared view with the play. A conservative fit around
+        // the smoothed centre protects the corners when a skier respawns.
+        let left=b.x,right=b.x,near=b.z,far=b.z;
+        for(const q of m.ps){
+          left=min(left,q.x);right=max(right,q.x);far=min(far,q.z);near=max(near,q.z);
+        }
+        x=spring('shareX',(left+right)*.5,4.7);
+        z=spring('shareZ',(near+far)*.5+(near-far)*.065,4.7);
+        const dx=max(right-x,x-left),dz=max(near-z,z-far);
+        const floor=max(70,dz*2.35+15,(dx+4)*2.22/aspect+dz*.34+9);
+        range=max(floor,spring('shareRange',floor*1.075,3.8));
+      }
+      eye.set(x,sin(pitch)*range,cos(pitch)*range+z);
       camera.rotation.set(-pitch,0,0,'YXZ');camera.fov=53;
     }else{
       const narrow=clamp(1.38-aspect,0,1),speed=clamp(hypot(p.vx,p.vz)/25,0,1);

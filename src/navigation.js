@@ -1,3 +1,4 @@
+import {OPEN} from './pitch.js';
 import {init, NavMeshQuery} from '@recast-navigation/core';
 import {generateSoloNavMesh} from '@recast-navigation/generators';
 import {ShapeUtils,Vector2} from 'three';
@@ -5,7 +6,7 @@ import {ShapeUtils,Vector2} from 'three';
 // Same centres and dimensions for the renderer, rigid contacts and the navigation mesh.
 export const REEFS=[-1,1].flatMap(a=>[-1,1].map(b=>({x:a*6.1,z:b*6.5,r:1.95,h:1.27})));
 export const OPEN_REEFS=[-1,1].flatMap(a=>[-1,1].flatMap(b=>[
-  {x:a*13,z:b*15,r:3.05,h:1.57},{x:a*21,z:b*33,r:2.55,h:1.45}
+  {x:a*26,z:b*30,r:4.8,h:1.62},{x:a*42,z:b*66,r:4,h:1.5}
 ]));
 export const openBuoys=OPEN_REEFS;
 const pilotRadius=1.14, ballRadius=1.18;
@@ -15,7 +16,7 @@ const builds=[],queries=[];let initOnce;
 async function buildPool(open){
   // The default Recast JS WASM package contains its binary, so file:// works offline.
   await (initOnce??=init());
-  const x=open?32:14,z=open?52:22,reefs=open?OPEN_REEFS:REEFS;
+  const x=open?OPEN.x:14,z=open?OPEN.z:22,reefs=open?OPEN_REEFS:REEFS;
   const pool=[[-x,-z],[-x,z],[x,z],[x,-z]].map(([x,z])=>new Vector2(x,z));
   // A little extra room here compensates for steering inertia around the inflatables.
   const holes=reefs.map(o=>Array.from({length:24},(_,i)=>{
@@ -25,7 +26,7 @@ async function buildPool(open){
   const triangles=ShapeUtils.triangulateShape(pool,holes).flat().reverse(); // normals +Y
   const vertices=[...pool,...holes.flat()].flatMap(p=>[p.x,0,p.y]);
   const result=generateSoloNavMesh(vertices,triangles,{
-    cs:open?.25:.15,ch:.15,walkableHeight:4,walkableClimb:1,walkableRadius:open?5:8,
+    cs:open?.35:.15,ch:.15,walkableHeight:4,walkableClimb:1,walkableRadius:open?4:8,
     maxSimplificationError:1,maxEdgeLen:34
   });
   if(!result.success)throw new Error('No se pudo trazar la piscina: '+result.error);
@@ -48,21 +49,21 @@ function clearLine(p,x,z,open){
 
 export function steerReef(p,x,z,ball,level=0,open=false){
   const query=queries[+open];
-  if(ball&&level>0){
+  if(ball&&level>0&&!open){
     // Coral attacks towards +Z. Approach the far side of the projected ball
     // instead of driving it towards our own goal when returning from attack.
     const lead=level===2?.27:.20;
     const bx=ball.x+ball.vx*lead,bz=ball.z+ball.vz*lead;
     const back=p.z-bz;
-    if(back>-.5&&bz>(open?-48:-19)){
-      const side=Math.abs(bx)>(open?21:8.4)?-Math.sign(bx):(p.x>bx?1:-1);
+    if(back>-.5&&bz>-19){
+      const side=Math.abs(bx)>8.4?-Math.sign(bx):(p.x>bx?1:-1);
       x=bx+side*3.4;
       z=bz+(back>1&&Math.abs(p.x-bx)<=2.85?.4:-3.1);
     }else if(back<-.5&&back> -5.3){
       x=bx+limit(bx*.17,1.3);z=bz;
     }
   }
-  x=limit(x,open?30.58:12.58);z=limit(z,open?50.46:20.46);
+  x=limit(x,open?OPEN.x-1.42:12.58);z=limit(z,open?OPEN.z-1.54:20.46);
   // A predicted ball position can be inside an obstacle even though the ball isn't.
   for(const o of open?OPEN_REEFS:REEFS){
     const dx=x-o.x,dz=z-o.z,r=o.r+pilotRadius+.25;
@@ -82,9 +83,10 @@ export function steerReef(p,x,z,ball,level=0,open=false){
   let i=path.length-1;
   while(i>1&&!clearLine(p,path[i].x,path[i].z,open))i--;
   let aim=path[i],dist=Math.hypot(aim.x-p.x,aim.z-p.z);
-  while(dist<2.7&&i+1<path.length){
+  const lookAhead=open?4.05:2.7;
+  while(dist<lookAhead&&i+1<path.length){
     const next=path[++i],len=Math.hypot(next.x-aim.x,next.z-aim.z);
-    const t=Math.min(1,(2.7-dist)/(len||1));
+    const t=Math.min(1,(lookAhead-dist)/(len||1));
     aim={x:aim.x+(next.x-aim.x)*t,z:aim.z+(next.z-aim.z)*t};
     dist+=len;
   }

@@ -1,3 +1,4 @@
+import {OPEN} from './pitch.js';
 import * as T from 'three';
 import {Layer,basic,paint,flareSheet,fanSheet,makeGoal,scoreboard} from './bay.js';
 import {makeSea,openWaterY,mapIndex} from './seascape.js';
@@ -111,7 +112,12 @@ function propeller(){
   shell.rod([0,0,.75],[0,0,.95],.58,0x29d9ff,14,.01);
   for(const s of [-1,1]){
     shell.rod([s*3,-4.58,-.45],[s*3,-2.36,-.18],.29,0x274896,7,.21);
-    shell.box(s*2.99,-4.13,0,1.26,.84,3.38,0x152656,0x528ded);
+    shell.box(s*2.99,-4.23,0,1.26,1.04,3.38,0x152656,0x528ded);
+    shell.rod([s*2.99,-4.54,-1.47],[s*2.99,-4.54,1.53],.54,0x08143a,10);
+    for(const z of [-1.25,1.25]){
+      shell.rod([s*2.99,-4.54,z-.12],[s*2.99,-4.54,z+.12],.59,0x50709b,10);
+      shell.box(s*2.99,-3.69,z,.81,.083,.18,0xffcf0c);
+    }
     shell.box(s*2.99,-4.01,0,1.3,.19,3.45,0x87faff);
   }
   for(let i=0;i<9;i++){
@@ -122,14 +128,25 @@ function propeller(){
       gust.uvQuad(v(u,0),v(b,0),v(b,.079),v(u,.079),u,i/9,1/12,.05,0xb5ffff);
     }
   }
+  for(let i=0;i<16;i++){
+    const a=TAU*(i+.5)/16;
+    shell.rod(point(a,3.74,.65),point(a,3.74,.72),.074,0x101a3c,6);
+    shell.rod(point(a,3.74,.72),point(a,3.74,.755),.043,0xf5fcff,6);
+    if(i%2===0)shell.rod(point(a,.79,.63),point(a,.79,.69),.049,0xb7d2ef,6);
+  }
   const holder=new T.Group();
-  return [shell,rotor,gust].map(l=>l.bake(holder,basic(),'Turbina').geometry);
+  return [shell,rotor,gust].map(l=>{
+    const geometry=l.bake(holder,basic(),'Turbina').geometry;
+    if(l!==gust)geometry.computeVertexNormals();
+    return geometry;
+  });
 }
 function turbines(scene){
   const [shroud,blades,flow]=propeller(),rows=[];
   for(const side of [-1,1])for(const end of [-1,1])for(const index of [0,1]){
     const group=new T.Group();scene.add(group);group.name='Ventilador de banda';
-    const mat=basic({transparent:true,opacity:1});
+    const mat=new T.MeshPhongMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,
+      shininess:52,specular:0x6699bb,emissive:0x061126,forceSinglePass:true});
     const fan=new T.Mesh(blades,mat),frame=new T.Mesh(shroud,mat);
     const air=new T.Mesh(flow,new T.ShaderMaterial({
       uniforms:{time:{value:0},gust:{value:0}},
@@ -147,16 +164,16 @@ function turbines(scene){
     rows.push({group,side,end,index,fan,mat,air,heat:0});
   }
   return (m,dt,camera,reduce)=>{
-    const compact=m.mode===0;
+    const compact=m.mode===0,large=m.mode===1;
     for(const row of rows){
       const {group,side,end,index,fan,mat,air}=row;
-      const x=side*(compact?18.25:34),z=end*(index?3:1)*(compact?6:12),scale=compact?.65:1;
+      const x=side*(compact?18.25:large?OPEN.x+2:34),z=end*(index?3:1)*(compact?6:large?24:12),scale=compact?.65:large?1.52:1;
       const t=reduce?0:m.time;
       const h=openWaterY(x,z,m.time,m.wave,m.map);
       group.scale.setScalar(scale);group.position.set(x,4.32*scale+h*.79,z);
       group.rotation.y=-side*(PI*.5+end*.36);
       group.rotation.z=.034*sin(t*2+z);
-      const near=m.mode<2&&m.b?1-T.MathUtils.smoothstep(hypot(m.b.x-x,m.b.z-z),3,compact?9:16):0;
+      const near=m.mode<2&&m.b?1-T.MathUtils.smoothstep(hypot(m.b.x-x,m.b.z-z),3,compact?9:large?27:16):0;
       const kick=m.mode<2&&m.b.fanX===x&&m.b.fanZ===z?max(0,m.b.fanCooldown||0)*2:0;
       row.heat=reduce?0:max(kick,near,row.heat*Math.exp(-dt*3.3));
       const speed=(.59+.47*row.heat)*(compact?1.12:1);
@@ -189,17 +206,16 @@ function goalStations(scene,clock){
   const posts=new T.Group();scene.add(posts);
   const stations=[-1,1].map(side=>{
     const goal=new T.Group(),panel=new T.Group(),flares=[];
-    posts.add(goal,panel);goal.scale.set(9/7.5,7.6/6.8,4.5/3.5);
-    goal.position.z=side*(52-38*goal.scale.z);
+    posts.add(goal,panel);
     const fx=(p,w,h,c)=>flares.push({p,w,h,c});
-    const net=makeGoal(goal,side,fx,netMap,clock);
+    const net=makeGoal(goal,side,fx,netMap,clock,OPEN);
     if(flares.length)flareSheet(goal,flares);
-    panel.position.z=side*16;
-    panel.scale.set(1.2,1.116,1);
+    panel.scale.set(OPEN.mouth/7.5,OPEN.bar/6.8,1.58);
+    panel.position.z=side*(OPEN.z+3.45-40.33*panel.scale.z);
     panel.rotation.y=side>0?PI:0;
     const display=scoreboard(panel,()=>{},side);
     return (m,camera,reduce)=>{
-      const show=side<0||camera.position.z<40;
+      const show=side<0||camera.position.z<OPEN.z-14;
       panel.visible=show;
       if(show)display(m);
       net(m,camera,reduce);
@@ -240,11 +256,12 @@ function buoyLine(scene){
   }
   const geo=body.bake(holder,basic(),'Flotador').geometry;
   const rows=[];
-  for(const short of [false,true]){
-    const x=short?16:32,z=short?24:52,r=short?.65:8;
+  for(const kind of [0,1,2]){
+    const short=kind===0,large=kind===1;
+    const x=short?16:large?OPEN.x:32,z=short?24:large?OPEN.z:52,r=short?.65:large?OPEN.corner:8;
     const list=[];
     for(const side of [-1,1]){
-      const n=short?11:21,count=short?7:11;
+      const n=short?11:large?33:21,count=short?7:large?19:11;
       for(let j=0;j<n;j++)list.push([x*side,(-1+2*j/(n-1))*(z-r),false]);
       for(let j=0;j<count;j++)list.push([(-1+2*j/(count-1))*(x-r),side*z,true]);
       if(!short)for(const end of [-1,1])for(let j=1;j<=3;j++)list.push([side*(x-r+r*cos(PI*j/8)),end*(z-r+r*sin(PI*j/8)),false]);
@@ -252,15 +269,15 @@ function buoyLine(scene){
     const model=new T.InstancedMesh(geo,basic(),list.length);scene.add(model);model.frustumCulled=false;
     model.name='Balizas de la zona de juego';model.instanceMatrix.setUsage(T.DynamicDrawUsage);
     list.forEach(([x,z],i)=>model.setColorAt(i,new T.Color(i%3===0?0xf9ffff:abs(z)<.1?lemon:i%2?team(z):trim(z))));
-    rows.push({short,model,list});
+    rows.push({kind,model,list});
   }
   const matrix=new T.Matrix4();
   return m=>{
-    for(const {short,model,list} of rows){
-      model.visible=(m.mode===0)===short;if(!model.visible)continue;
+    for(const {kind,model,list} of rows){
+      model.visible=min(2,m.mode)===kind;if(!model.visible)continue;
       for(let j=0;j<list.length;j++){
-        const [x,z,end]=list[j],gate=m.mode===1&&end&&abs(x)<9.55;
-        const s=gate?.00001:short?.89:1.04;
+        const [x,z,end]=list[j],gate=m.mode===1&&end&&abs(x)<OPEN.mouth+.8;
+        const s=gate?.00001:kind===0?.89:kind===1?1.38:1.04;
         matrix.makeScale(s,s,s);
         matrix.setPosition(x,openWaterY(x,z,m.time,m.wave,m.map)+.093,z);model.setMatrixAt(j,matrix);
       }
@@ -274,12 +291,14 @@ export function createArchipelago(scene,map){
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const flares=[],fx=(p,w,h,c)=>flares.push({p,w,h,c});
   const light=seaLighting(scene,map),uniforms=light.uniforms;
-  const sea=makeSea(scene,uniforms),panorama=landscape(scene,map,rand,fx,uniforms);
+  const shore=new T.Group();scene.add(shore);
+  const sea=makeSea(scene,uniforms),panorama=landscape(shore,map,rand,fx,uniforms);
   const cheer={value:0};
-  tribunes(scene,rand,fx,map,uniforms.clock,cheer);flareSheet(scene,flares);
+  tribunes(shore,rand,fx,map,uniforms.clock,cheer);flareSheet(shore,flares);
   const fans=turbines(scene),gates=goalStations(scene,uniforms.clock),poles=volleyball(scene),buoys=buoyLine(scene);
   return (m,dt,camera,reduce=false)=>{
     light.update(m,camera,reduce);
+    shore.scale.setScalar(m.mode===1?2:1);
     cheer.value=m.phase==='point'&&!reduce?min(1,m.timer*1.65):0;
     panorama();
     sea(m,reduce);

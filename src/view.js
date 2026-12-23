@@ -1,3 +1,5 @@
+import {preRace} from './broadcast.js';
+import {OPEN} from './pitch.js';
 import {ballAltitude} from './swell.js';
 import {createArchipelago,openWaterY} from './archipelago.js';
 import {createDrops} from './drop-view.js';
@@ -115,7 +117,7 @@ export function shadowScale(y){
 }
 export function createView(canvas){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.15,380);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.15,800);
   const court=createCourt(scene),water=createWater(scene),resort=createResort(scene);
   const actors=new T.Group(),rig=createRig(camera),film=createReplay();
   const sunset=createSunset(scene),fx=createFX(actors),challenges=makeChallenges(actors),circuit=createCircuit(actors);
@@ -166,8 +168,8 @@ export function createView(canvas){
       if(dtGoal>0){
         const depth=Math.min(3.2,Math.abs(b.vz)*dtGoal)*Math.exp(-1.5*Math.max(0,dtGoal-.16));
         const carry=Math.min(.09,dtGoal);
-        const pose={...b,x:clamp(b.x+b.vx*carry,m.open?-7.82:-6.32,m.open?7.82:6.32),z:b.z+Math.sign(b.z)*depth,
-          y:clamp(b.y+b.vy*carry-6*dtGoal*dtGoal,R,m.open?6.42:5.62)};
+        const pose={...b,x:clamp(b.x+b.vx*carry,m.open?R-OPEN.mouth:-6.32,m.open?OPEN.mouth-R:6.32),z:b.z+Math.sign(b.z)*depth,
+          y:clamp(b.y+b.vy*carry-6*dtGoal*dtGoal,R,m.open?OPEN.bar-R:5.62)};
         m=Object.assign(Object.create(m),{b:pose});
       }
     }
@@ -238,6 +240,7 @@ export function createView(canvas){
       camera.rotation.set(-pitch+(reduce?0:shake*.042*sin(t*93)),0,(reduce?0:shake*.047*cos(t*84)),'YXZ');
       camera.updateMatrixWorld();
     }
+    preRace(camera,m,wide,reduce);
     if(island)island.draw(m,dt,camera,reduce);
     else if(big){
       bayDraw(m,dt,camera,reduce);bayWater(t,w,m);
@@ -252,7 +255,7 @@ export function createView(canvas){
     for(let i=0;i<jets.length;i++){
       const jet=jets[i],s=m.ps[i],sh=shade[i];jet.visible=sh.visible=!!s&&!(i&&solo)&&!(s.out>0);
       if(!jet.visible){wakes[i](m,null,true);continue;}
-      const y=surface(s.x,s.z),sp=hypot(s.vx,s.vz)/21.8;
+      const y=surface(s.x,s.z),sp=hypot(s.vx,s.vz)/(m.open&&m.mode===1?34:21.8);
       const cs=cos(s.angle),sn=sin(s.angle),tilt=(surface(s.x-sn,s.z-cs)-surface(s.x+sn,s.z+cs))*.45;
       const air=clamp(s.y/1.7,0,1),recoil=reduce?0:s.impact;
       const u=1-s.flip/.46,bend=reduce?0:sin(u*PI),roll=reduce?0:2*PI*s.flipSide*u*u*(3-2*u);
@@ -260,6 +263,7 @@ export function createView(canvas){
       const angle=.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
       const tumble=s.tumble>0?sin(PI*s.tumble/1.12):0;
       const scale=s.titan>0?1+.44*clamp(Math.min(6-s.titan,s.titan)*6,0,1):1;
+      jet.userData.detail(camera.position.distanceToSquared(jet.position)<1900||change);
       jet.scale.setScalar(scale);sh.scale.set(scale,scale,1);
       jet.rotation.set(angle-tumble*.19,s.angle,bank+roll+tumble*(reduce?.34:1.77),'YXZ');
       jet.position.set(s.x,y+s.y+.012+tumble*.37,s.z);

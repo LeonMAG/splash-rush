@@ -1,8 +1,8 @@
-import {crestDistance} from './swell.js';
+import {crestDistance,swellY} from './swell.js';
 import {OPEN,openStep} from './open-ball.js';
 import {attach,carryBall,ramContact} from './items.js';
 export {OPEN};
-import {collideReef} from './navigation.js';
+import {collideReef,steerReef} from './navigation.js';
 
 // The rink is described in metres. Only the new stadium has curved corners.
 export const CLASSIC={x:14,z:22,corner:0,mouth:5.45,bar:5.65,post:.21};
@@ -20,10 +20,12 @@ export function setupPremier(m,pilot){
   const side=m.round%2?1:-1;
   const [a,b]=m.ps, c=pilot(2), d=pilot(3);
   m.ps.push(c,d);
-  a.z=m.open?30:22;b.z=-a.z;
-  c.x=side*(m.open?16:12);c.z=m.open?38:28;d.x=-c.x;d.z=-c.z;
+  a.z=m.open?52:22;b.z=-a.z;
+  c.x=side*(m.open?28:12);c.z=m.open?73:28;d.x=-c.x;d.z=-c.z;
   if(!m.local)b.x=side*(1.9+m.random()*2.9);
-  if(m.round)m.b.x=(m.random()-.5)*8;
+  // Keep the offset inside the first bow's reach. The variable angle still
+  // changes the shot, without both racers passing an untouched ball.
+  if(m.round)m.b.x=(m.random()-.5)*(m.open?4.3:8);
   m.pads=[[-16,-24],[16,-24],[-16,24],[16,24],[-19.5,0],[19.5,0],[-7,-12],[7,12]]
     .map(([x,z])=>({x,z,wait:0}));
   m.strikers=[0,1];m.botClock=0;m.botInputs=[];m.inactive=[0,0];
@@ -38,7 +40,7 @@ export function boostFlip(m,p,dx,dz){
   const speed=hypot(p.vx,p.vz);
   // A second jump commits the nose to a short dash. Momentum still carries
   // a portion of the old line, so a side flip produces a diagonal cut.
-  const dash=(m.open?27:m.premier?23:19)+min(7,speed*.3)+(p.boost?2.8:0);
+  const dash=(m.open&&m.mode===1?41:m.open?27:m.premier?23:19)+min(7,speed*.3)+(p.boost?2.8:0);
   p.flipSide=dx*cos(p.angle)-dz*sin(p.angle)<0?-1:1;
   p.canFlip=false;p.flip=.46;p.kick=.51;p.vx=p.vx*.12+dash*dx;p.vz=p.vz*.12+dash*dz;
   p.vy=max(2.4,p.vy*.5+2.55);p.hitLock=0;
@@ -143,10 +145,51 @@ function hulls(m,ps){
       if(disabled(p))continue;
       p.x+=p.sx;p.z+=p.sz;p.vx+=p.svx;p.vz+=p.svz;
       const speed=hypot(p.vx,p.vz);
-      if(speed>36){p.vx*=36/speed;p.vz*=36/speed;}
+      const maxSpeed=m.open?54:36;
+      if(speed>maxSpeed){p.vx*=maxSpeed/speed;p.vz*=maxSpeed/speed;}
       m.bound(p);
     }
   }
+}
+
+// Read the pitch of the *moving* surface under the bow. The first
+// difference measures a ramp along the rider's heading, the second the
+// local rise at a fixed point. Only sample on a confirmed contact.
+function bowPitch(m,p,speed){
+  if(!m.wave||speed<1)return 0;
+  const {x,z}=p,t=m.time,k=1.05/speed;
+  const h=(dx,dz,time)=>swellY(x+dx,z+dz,time,m.wave,m.map);
+  const slope=(h(p.vx*k,p.vz*k,t)-h(-p.vx*k,-p.vz*k,t))/2.1;
+  const rise=(h(0,0,t+.04)-h(0,0,t-.04))/.08;
+  const onWater=limit(1-p.y/1.45,0,1);
+  const ramp=Math.tanh(.98*slope+.032*rise);
+  const crest=p.surf>0?min(1,p.surf/.72)*.16:0;
+  return limit(ramp*(ramp>0?.37:.16)*onWater+crest,-.12,.42);
+}
+
+// A bow is lower than a floating ball's centre. Resolve the incoming
+// relative velocity along the local inclined normal. The rounded shoulders
+// redirect more of a cut into height; a fast glancing blow retains less
+// forward speed. A rider coming DOWN above the ball can drive it down.
+function bowContact(m,p,b,d,dy,nx,nz,approach,cross,dodge,add){
+  const speed=hypot(p.vx,p.vz),slip=abs(cross)/max(1,speed);
+  const rim=dy-(p.titan>0?1.12:.98);
+  const scoop=.23*slip**1.45*min(1,speed/15);
+  const pitch=limit(.045+.72*Math.atan2(rim,max(1.7,d))+scoop+bowPitch(m,p,speed),-.53,.76);
+  const ny=sin(pitch),flat=cos(pitch);
+  const closing=max(0,flat*approach+ny*(p.vy-b.vy));
+  const bow=b.vx*nx+b.vz*nz;
+  const assist=(dodge?10:add>2?6.5:4.7)+add;
+  const impulse=1.58*closing+assist;
+  const fore=max(5.8,bow+flat*impulse);
+  const tangent=limit((b.vz*nx-b.vx*nz)*.72+.35*cross,-fore*1.1,fore*1.1);
+  const rawLift=ny*impulse+.64*p.vy+(b.vy<0?-b.vy*.23:b.vy*.50);
+  // A soft knee keeps a rising hit useful near the bar while allowing
+  // a low diving strike. Water contact on the next step resolves the bounce.
+  const lift=rawLift>17?17+6*Math.tanh((rawLift-17)/6):max(-16,rawLift);
+  const cap=dodge?82:p.overdrive>0?78:p.boost||add>2?72:52;
+  const power=min(hypot(fore,tangent),Math.sqrt(max(16,cap*cap-lift*lift)));
+  return {power,side:tangent/fore,lift};
 }
 
 function touches(m,ps){
@@ -165,26 +208,33 @@ function touches(m,ps){
     if(d>reach+.62||dy>(dodge?3.45:3.1)+extra*.8||dy<-.86-extra*.29)continue;
     const nx=d>1e-5?dx/d:-sin(p.angle),nz=d>1e-5?dz/d:-cos(p.angle);
     const approach=(p.vx-b.vx)*nx+(p.vz-b.vz)*nz;
-    if(approach<-.1&&d>reach-.33)continue;
+    if(approach<-.1&&(d>reach-.33||m.open&&p.magnet<=0&&approach< -2))continue;
     // Include a second bow arriving within 25 ms of a real hit. This
     // avoids alternating two incompatible impulses one physics tick apart.
     if(d>reach&&d-reach>approach*.025)continue;
     if(d<=reach)confirmed=true;
-    (contacts??=[]).push({p,dy,nx,nz,approach,dodge});
+    (contacts??=[]).push({p,d,dy,nx,nz,approach,dodge});
   }
   if(!confirmed)return;
   // A contested catch is still a challenge, never a one-sided possession.
   if(contacts.length===1&&contacts[0].p.magnet>0){attach(m,contacts[0].p);return;}
-  for(const {p,dy,nx,nz,approach,dodge} of contacts){
+  for(const {p,d,dy,nx,nz,approach,dodge} of contacts){
     const speed=hypot(p.vx,p.vz),strong=p.boost||p.kick>0||p.titan>0||p.pulse>0;
     const s=forward(p);
     const tangential=b.vz*nx-b.vx*nz;
     const cross=p.vz*nx-p.vx*nz;
     const add=p.pulse>0?12:p.titan>0?7:strong?1.8:0;
-    const maxPower=m.open?(dodge?57:strong?51:36):m.premier?(dodge?51:strong?44:32):(dodge?40:strong?34:25);
-    const closing=max(0,speed?nx*p.vx+nz*p.vz:0);
-    const power=min(maxPower,max(7,(m.open?8:6)+add+1.01*closing+max(0,approach)*.36+(dodge?8:0)));
-    const side=limit((cross*.44+tangential*.41)/power,-.79,.79);
+    let power,side,lift;
+    if(m.open){
+      ({power,side,lift}=bowContact(m,p,b,d,dy,nx,nz,approach,cross,dodge,add));
+    }else{
+      const maxPower=m.premier?(dodge?51:strong?44:32):(dodge?40:strong?34:25);
+      const closing=max(0,speed?nx*p.vx+nz*p.vz:0);
+      power=min(maxPower,max(7,6+add+1.01*closing+max(0,approach)*.36+(dodge?8:0)));
+      side=limit((cross*.44+tangential*.41)/power,-.79,.79);
+      const base=dodge?(p.vy<0?2.7:6.4):p.kick>0?10.3:p.boost?6.25:3.45;
+      lift=limit(base+dy*.39-.65+max(0,-b.vy)*.21,2.1,13.2);
+    }
     let ax=nx-nz*side,az=nz+nx*side;
     // Small aim assist for an attack already aimed upfield. Oblique hits
     // preserve their lateral momentum and can still be banked off a wall.
@@ -195,9 +245,8 @@ function touches(m,ps){
       az=az*(1-bias)+s*dist/toward*bias;
     }
     const a=power/(hypot(ax,az)||1);
-    const lift=dodge?(p.vy<0?2.7:6.4):p.kick>0?10.3:p.boost?6.25:3.45;
-    sx+=ax*a;sz+=az*a;sy+=limit(lift+dy*.39-.65+max(0,-b.vy)*.21,2.1,13.2);
-    spin+=limit((cross-tangential*.24)*.027,-.43,.43);
+    sx+=ax*a;sz+=az*a;sy+=lift;
+    spin+=limit((cross-tangential*.24)*(m.open?.012:.027),-.43,.43);
     total+=power;n++;if(team(p))red+=power;else blue+=power;
     if(strong)bursts++;
     if(dodge)flip=true;
@@ -211,7 +260,7 @@ function touches(m,ps){
   const contested=red>0&&blue>0;
   const loss=limit(1-net/total,0,1);
   const k=net>1e-6?energy*(1-.83*loss)/net:0;
-  b.vx=sx*k;b.vz=sz*k;b.vy=min(16,sy/n+loss*(contested?10.6:6.7));
+  b.vx=sx*k;b.vz=sz*k;b.vy=min(m.open?23:16,sy/n+loss*(contested?10.6:6.7));
   b.curve=spin/n;b.hot=contested?1.32:flip?1.15:bursts?.82:.22;
   b.last=abs(red-blue)<.001?-1:red>blue?1:0;
   m.rally++;
@@ -261,9 +310,10 @@ export function footballStep(m,dt){
 }
 
 function prediction(b,t,open){
-  const d=(1-Math.exp(-.28*t))/.28;
+  const drag=open?(b.y>R+.03?.054:.215):.28;
+  const d=(1-Math.exp(-drag*t))/drag;
   const x=b.x+b.vx*d,z=b.z+b.vz*d;
-  const w=open?29.7:21.7,h=open?49.7:35.7;
+  const w=open?OPEN.x-2.3:21.7,h=open?OPEN.z-2.3:35.7;
   return {x:limit(x,-w,w),z:limit(z,-h,h)};
 }
 function interceptCost(p,b,s){
@@ -290,7 +340,7 @@ export function planPremier(m,dt,player,other){
     if(m.strikers[i]===i)ca-=3.9;else cc-=3.9;
     if(human){
       ca-=2.2;
-      if(m.inactive[i]>m.reserveDelay[i])ca+=42;
+      if(m.inactive[i]>m.reserveDelay[i])ca+=m.open?90:42;
     }
     m.strikers[i]=ca<=cc?i:i+2;
     if(!human)m.botInputs[i]=bot(m,a,m.strikers[i]===i,m.level);
@@ -298,25 +348,96 @@ export function planPremier(m,dt,player,other){
   }
   return m.botInputs;
 }
+// Water-sport AI aims for the approach lane first, then the contact point.
+// The two solo variants share the same attack model as Premier.
+export function planDuel(m){return openBot(m,m.ps[1],true,m.level);}
+
+function openBot(m,p,attack,level){
+  const b=m.b,s=forward(p),own=p.z*s;
+  const distance=hypot(b.x-p.x,b.z-p.z);
+  const close=distance/max(1,hypot(p.vx-b.vx,p.vz-b.vz));
+  const lead=min([.27,.53,.78][level],distance/32,close);
+  const q=prediction(b,lead,true),zBall=q.z*s;
+  let x,z,boost=false,jump=false;
+  if(b.owner===p.id){
+    x=0;z=OPEN.z;boost=p.tank>10;
+  }else if(attack){
+    const rel=zBall-own;
+    const goalDistance=max(6,OPEN.z-zBall);
+    const line=limit(q.x/goalDistance,-1,1);
+    // Approach from the side facing away from the target goal.
+    x=q.x+1.9*line;
+    z=zBall;
+    if(rel<.34&&zBall>-OPEN.z+4.4){
+      const side=abs(q.x)>OPEN.x-9?-sign(q.x):p.x>q.x?1:-1;
+      x=q.x+side*4.25;
+      z=zBall+(rel< -1.6&&abs(p.x-q.x)<3.5?.7:-4.6);
+    }else if(distance>9&&abs(q.x)>5){
+      x=q.x+3.4*line;z=zBall-2.7;
+    }
+    if(distance<6.2&&rel>0){
+      x=q.x+1.27*line;z=zBall+.6;
+    }
+    const emergency=b.vz*s< -10||zBall< -OPEN.z*.41;
+    boost=distance>2.65&&p.tank>5&&(
+      emergency&&level>0||level===2&&rel>0||level===1&&rel>0&&distance<33||
+      level===0&&zBall< -OPEN.z*.51&&rel>0||
+      level>0&&distance>54&&p.tank>38);
+    // Track the descending arc. Jumping at every high ball leaves a pilot
+    // helpless on landing, so commit only if its projected height is reachable.
+    const arrival=min(.5,close),height=b.y+b.vy*arrival-.5*G*arrival*arrival;
+    jump=level>0&&distance<15&&close<.53&&height>2.45&&height<5.55&&b.vy<3.6;
+    if(level>0&&p.y<.03&&distance<8&&distance>5.6&&rel>3.1&&
+       (level===2||zBall>26)&&b.y<1.6)jump=true;
+    if(p.canFlip&&p.y>.34&&distance<7.8&&rel>0&&b.y<p.y+2.35&&level>0&&p.hitLock<=0)jump=!p.held;
+  }else{
+    // Keep an outlet near the centre, but retreat to guard an early shot.
+    const danger=b.vz*s< -7||zBall< -24;
+    const guard=OPEN.z-12;
+    const intercept=prediction(b,limit((-guard-b.z*s)/(b.vz*s||1),0,1.3),true);
+    if(m.rally===0){
+      x=q.x*.36;z=-guard;
+    }else if(danger){
+      x=limit(intercept.x*.91,-OPEN.mouth-4,OPEN.mouth+4);
+      z=limit(zBall-24,-OPEN.z+5,-45);
+    }else{
+      x=limit(q.x*.38+(q.x>0?-10:10),-20,20);
+      z=limit(zBall-49,-70,11);
+    }
+    boost=level>0&&danger&&hypot(p.x-x,own-z)>10&&p.tank>12;
+    jump=distance<9&&b.y>2.9&&b.vy<2;
+  }
+  if(m.map==='storm'&&m.waves&&level&&p.y<.03&&p.shield<=0&&p.titan<=0){
+    const crest=crestDistance(p.x,p.z,m.time);
+    if(crest>0&&crest<max(1.6,(11.6-p.vz)*.27))jump=true;
+  }
+  x=limit(x,-OPEN.x+1.7,OPEN.x-1.7);
+  z=limit(z,-OPEN.z+1.7,OPEN.z-1.7)*s;
+  if(m.reef){
+    const target=steerReef(p,x,z,b,level,true);
+    x=target.x;z=target.z;
+    if(target.detour)boost=false;
+  }
+  const dx=x-p.x,dz=z-p.z,d=hypot(dx,dz)||.001;
+  const speed=[.66,.86,.98][level]*min(1,d/(attack?1.95:4.7));
+  return {x:dx/d*speed,z:dz/d*speed,boost:boost&&d>2.3,jump};
+}
+
 function bot(m,p,attack,level){
+  if(m.open)return openBot(m,p,attack,level);
   const b=m.b,s=forward(p),distance=hypot(b.x-p.x,b.z-p.z);
   const lead=min([.27,.50,.66][level],distance/26);
-  const q=prediction(b,lead,m.open);
-  const depth=m.open?14:0;
+  const q=prediction(b,lead,false);
   const zBall=q.z*s,own=p.z*s;
   let x,z,boost=false,jump=false;
-  if(m.open&&b.owner===p.id){
-    const dx=-p.x,dz=s*52-p.z,d=hypot(dx,dz)||1;
-    return {x:dx/d,z:dz/d,boost:p.tank>10,jump:false};
-  }
   if(attack){
     const zRelative=zBall-own;
     const aim=.15*q.x;
     x=q.x+limit(aim,-2.35,2.35);
     z=zBall;
-    if(zRelative<.28&&zBall>-33.8-depth){
+    if(zRelative<.28&&zBall>-33.8){
       // Get behind a loose ball without driving it into our own net.
-      const signSide=abs(q.x)>(m.open?24:17)?-sign(q.x):p.x>q.x?1:-1;
+      const signSide=abs(q.x)>17?-sign(q.x):p.x>q.x?1:-1;
       x=q.x+signSide*3.55;
       z=zBall+(zRelative< -1.6&&abs(p.x-q.x)<3.05?.36:-3.8);
     }else if(zRelative>5.4&&abs(q.x)>5){
@@ -326,7 +447,7 @@ function bot(m,p,attack,level){
       x=q.x+limit(.12*q.x,-1.2,1.2);z=zBall+.6;
     }
     boost=distance>3.1&&zRelative>0&&p.tank>4&&
-      (level===2||level===1&&(distance<(m.open?21:14.5)||b.vz*s<-8||zBall<-16)||level===0&&zBall<-24);
+      (level===2||level===1&&(distance<14.5||b.vz*s<-8||zBall<-16)||level===0&&zBall<-24);
     const closingTime=distance/(hypot(p.vx-b.vx,p.vz-b.vz)||1);
     jump=b.y>2.66&&b.vy<4&&distance<7.4&&closingTime<.5;
     if(level>0&&p.y<.03&&distance<6.45&&distance>4.8&&zRelative>2.9&&
@@ -335,28 +456,24 @@ function bot(m,p,attack,level){
   }else{
     // Sweeper, then a wide outlet once the ball crosses the halfway line.
     const threat=b.vz*s<-5||zBall<-12;
-    const intercept=prediction(b,limit((-32-depth-b.z*s)/(b.vz*s||1),0,.83),m.open);
+    const intercept=prediction(b,limit((-32-b.z*s)/(b.vz*s||1),0,.83),false);
     if(m.rally===0){
       // Protect the direct shot from kick-off instead of rushing the ball
       // with both riders. Either side can make the opening challenge.
       x=q.x*.4;
-      z=-30-depth;
+      z=-30;
     }else if(threat){
-      x=limit(intercept.x*.85,m.open?-12:-9.6,m.open?12:9.6);
-      z=limit(zBall-(m.open?12:8),-34.9-depth,-19.5-depth*.52);
+      x=limit(intercept.x*.85,-9.6,9.6);
+      z=limit(zBall-8,-34.9,-19.5);
     }else{
       x=limit(q.x*.32+(q.x>0?-6:6),-10,10);
-      z=limit(zBall-20-depth*.6,-28-depth,3.8);
+      z=limit(zBall-20,-28,3.8);
     }
     boost=level>0&&threat&&hypot(p.x-x,own-z)>8&&p.tank>18;
     jump=distance<4.2&&b.y>2.9&&b.vy<2;
   }
-  if(m.open&&m.map==='storm'&&m.waves&&level&&p.y<.03&&p.shield<=0&&p.titan<=0){
-    const crest=crestDistance(p.x,p.z,m.time);
-    if(crest>0&&crest<max(1.6,(11.6-p.vz)*.27))jump=true;
-  }
-  const side=m.open?30.3:22.3;
-  const dx=limit(x,-side,side)-p.x,dz=limit(z,-36.3-depth,36.3+depth)*s-p.z;
+  const side=22.3;
+  const dx=limit(x,-side,side)-p.x,dz=limit(z,-36.3,36.3)*s-p.z;
   const d=hypot(dx,dz)||.001,speed=[.68,.855,.975][level]*min(1,d/(attack?1.7:3.3));
   return {x:dx/d*speed,z:dz/d*speed,boost:boost&&d>2.3,jump};
 }

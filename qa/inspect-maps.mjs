@@ -19,7 +19,7 @@ await page.addInitScript(()=>{
   };
   window.advance=(secs,cmds=[])=>{control(cmds);for(let n=0;n<Math.round(secs*30);n++)tick(1/30);};
 });
-const snap=async label=>{await page.screenshot({path:'qa/v4-'+label+'.jpg',type:'jpeg',quality:92,timeout:14000})};
+const snap=async label=>{await page.screenshot({path:'qa/v5-'+label+'.jpg',type:'jpeg',quality:92,timeout:14000})};
 try{
   await page.goto(new URL('../dist/laboratorio.html',import.meta.url).href);
   await page.evaluate(()=>document.fonts.ready);
@@ -39,7 +39,7 @@ try{
     },{map,mode,local});
     await page.waitForFunction(()=>lab.state==='playing'||lab.state==='home',null,{polling:50,timeout:14000});
     assert.equal(await run(()=>lab.state),'playing',spec+' '+errors.join(', '));
-    assert.deepEqual(await run(()=>[lab.match.map,lab.match.halfX,lab.match.halfZ,lab.match.local]),[map,mode===0?16:32,mode===0?24:52,!!local]);
+    assert.deepEqual(await run(()=>[lab.match.map,lab.match.halfX,lab.match.halfZ,lab.match.local]),[map,mode===0?16:[1,4,5].includes(mode)?64:32,mode===0?24:[1,4,5].includes(mode)?104:52,!!local]);
     await run(()=>{lab.step(3.43);tick(.016)});
     console.log(spec,await run(()=>[lab.match.mode,lab.match.halfX,lab.match.map,lab.view.renderer.info.render.calls]));
     await snap(spec);

@@ -4,6 +4,9 @@ const $=id=>document.getElementById(id);
 const names=['J1','J2','Nilo','Sol'];
 export function makeTelecast(){
   const layer=$('markers');
+  const locator=document.createElement('span');
+  locator.id='ballLock';locator.setAttribute('aria-hidden','true');
+  layer.append(locator);
   const tags=names.map((name,i)=>{
     const el=document.createElement('span');
     el.className='pilotTag'+(i%2?' coral':'');el.textContent=name;layer.append(el);return el;
@@ -25,7 +28,17 @@ export function makeTelecast(){
     const placed=[],shared=m.local||wide;
     for(const tag of tags)tag.hidden=true;
     const height=p=>m.open?swellY(p.x,p.z,m.time,m.wave,m.map):0;
-    const ball=view.project(m.b.x,ballAltitude(m.b.y,height(m.b)),m.b.z);
+    const centre=ballAltitude(m.b.y,height(m.b));
+    const ball=view.project(m.b.x,centre,m.b.z);
+    const edge=view.project(m.b.x+1.18,centre,m.b.z);
+    const radius=Math.abs(edge.x-ball.x);
+    locator.hidden=!m.open||m.mode!==1||ball.depth>1||ball.depth<0||m.b.owner>=0||radius>19;
+    if(!locator.hidden){
+      const size=Math.round(Math.max(19,2*radius+12));
+      locator.style.width=size+'px';
+      locator.style.opacity=String(Math.min(1,(19-radius)/6));
+      locator.style.transform='translate3d('+Math.round(ball.x)+'px,'+Math.round(ball.y)+'px,0) translate(-50%,-50%)';
+    }
     const r=clamp(innerHeight*.024,12,22);
     for(const p of m.ps){
       const tag=tags[p.id];

@@ -1,7 +1,8 @@
+import {OPEN} from './pitch.js';
 import {setupItems,stepItems} from './items.js';
 import {rideWave,crestDistance} from './swell.js';
 import {steerReef,OPEN_REEFS} from './navigation.js';
-import {setupPremier,boundSki,boostFlip,footballStep,planPremier} from './football.js';
+import {setupPremier,boundSki,boostFlip,footballStep,planPremier,planDuel} from './football.js';
 // Fixed-step aquatic sports simulation. World units are metres and seconds.
 export const DT=1/120, R=1.18, G=17.6, NET=3.15;
 export const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -41,8 +42,8 @@ function volleyFlight(b,dt,match){
 export class Match {
   constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,seed=45253}={}){
     this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
-    this.halfX=open?(mode===0?16:32):premier?24:14;
-    this.halfZ=open?(mode===0?24:52):premier?38:22;
+    this.halfX=open?(mode===0?16:mode===1?OPEN.x:32):premier?24:14;
+    this.halfZ=open?(mode===0?24:mode===1?OPEN.z:52):premier?38:22;
     this.reefs=open&&reef?OPEN_REEFS:null;
     this.premier=mode===1&&premier;this.remaining=120;this.overtime=false;
     this.mode=mode; this.local=local&&mode<2;this.reef=mode===1&&reef&&!this.premier;this.demolition=demolition; this.level=level;this.waves=waves;this.emit=emit;this.circuit=circuit;
@@ -59,9 +60,9 @@ export class Match {
     if(this.premier){this.b.y=R;setupPremier(this,pilot);}
     else if(this.mode===1){ this.b.y=R;this.ps[0].z=12;this.ps[1].z=-12;
       if(!this.local){this.ps[1].x=(this.random()-.5)*8;this.ps[1].z=-11.2-this.random()*3;}
-      if(this.round)this.b.x=(this.random()-.5)*10; }
+      if(this.round)this.b.x=(this.random()-.5)*(this.open?4.3:10); }
     if(this.open){
-      if(this.mode===1&&!this.premier){this.ps[0].z=26;this.ps[1].z=-26;}
+      if(this.mode===1&&!this.premier){this.ps[0].z=46;this.ps[1].z=-46;}
       if(this.mode>=2)this.ps[0].z=36;
       setupItems(this);
     }
@@ -76,6 +77,9 @@ export class Match {
   }
   serveBall(){
     this.phase='live';const b=this.b;
+    // The away starter sits at z=-52, on the very first breaker. Give
+    // both sides a moment to move before a passing wave can roll a hull.
+    if(this.open&&this.mode===1)this.breakerGrace=this.time+1.15;
     if(this.mode===0){
       const dur=2.05;
       b.vx=(this.round?(this.random()-.5)*12:0)/dur;
@@ -110,6 +114,7 @@ export class Match {
     const p=this.ps[1],b=this.b;this.think-=dt;this.aiDelay-=dt;
     if(this.think>0)return this.aiInput;
     this.think=[.13,.09,.055][this.level];
+    if(this.open&&this.mode===1)return this.aiInput=planDuel(this);
     let x=0,z=-12,jump=false,boost=false,go=false;
     if(this.mode===0){
       if(b.vz<0 && this.aiDelay<=0) {
@@ -159,8 +164,9 @@ export class Match {
     p.boost=turbo;
     if(!d&&turbo){dx=-Math.sin(p.angle);dz=-Math.cos(p.angle);}
     p.overdrive=Math.max(0,p.overdrive-dt);
-    const speed=this.premier||this.open&&this.mode!==0?(turbo?(p.overdrive>0?31:26.8):15.65):turbo?(p.overdrive>0?25.5:21.8):12.45;
-    p.tank=clamp(p.tank+(turbo?(p.overdrive>0?0:-34):16)*dt,0,100);
+    const fullPitch=this.open&&this.mode===1;
+    const speed=fullPitch?(turbo?(p.overdrive>0?47:38.5):21.5):this.premier||this.open&&this.mode!==0?(turbo?(p.overdrive>0?31:26.8):15.65):turbo?(p.overdrive>0?25.5:21.8):12.45;
+    p.tank=clamp(p.tank+(turbo?(p.overdrive>0?0:fullPitch?-28:-34):fullPitch?19:16)*dt,0,100);
     if(p.tank<=.05)p.empty=true;
     if(a.jump&&!p.held&&p.jumpLock<=0&&p.y<.03){
       p.canFlip=this.mode===1||this.open;

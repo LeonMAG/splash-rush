@@ -1,4 +1,5 @@
-import {ITEMS,itemPool} from './items.js';
+import {OPEN} from './pitch.js';
+import {ITEMS,itemPool,ROLL_STOPS,ROLL_TIME,LAND_TIME} from './items.js';
 import {crestDistance} from './swell.js';
 const $=id=>document.getElementById(id);
 export const maps={
@@ -30,34 +31,82 @@ const shape={
   titan:'M4 10V4h6M4 4l6 6m4 0 6-6m0 6V4h-6m0 10 6 6m0-6v6h-6m-4-6-6 6m0-6v6h6',
   ram:'M3 5l8 7-8 7M12 5l8 7-8 7',
   pulse:'M9 8q-5 4 0 8m6-8q5 4 0 8M6 4q-9 8 0 16M18 4q9 8 0 16M12 12h.2',
+  mystery:'M6 8a6 6 0 1 1 9 5q-3 1-3 4m0 4h.1',
   magnet:'M3 4v9a9 9 0 0 0 18 0V4h-6v9a3 3 0 0 1-6 0V4ZM3 9h6m6 0h6'
 };
 const icon=k=>'<svg viewBox="0 0 24 24"><path d="'+shape[k]+'"/></svg>';
 export function fieldGuide(mode,map,waves){
   if(mode===3)return '<p>La bonificación por salto es de 100 puntos. Conecta impactos en menos de 4,5 s para llegar a ×5. Cada carga que conserves al pasar de ronda suma otros 100 puntos.</p>';
   const list=itemPool(mode>3?1:mode,map,waves);
-  return '<p>Las cajas flotantes guardan un objeto. Actívalo con <kbd>Q</kbd>, <kbd>.</kbd> para J2 o el botón de objeto del mando (<kbd>LB</kbd> por defecto).'+(list.includes('magnet')?' Con el imán, apunta y pulsa de nuevo para lanzar.':'')+'</p><div class="objectList">'+list.map(k=>'<div>'+icon(k)+'<span><b>'+ITEMS[k].name+'</b> · '+ITEMS[k].duration.toLocaleString('es')+' s<br>'+desc[k]+'</span></div>').join('')+'</div>';
+  return '<p>Al recoger una caja, la ruleta gira un segundo. Pulsa antes de que pare para usar el objeto en cuanto salga o guárdalo para más tarde. Usa <kbd>Q</kbd>, <kbd>.</kbd> para J2 o el botón de objeto del mando (<kbd>LB</kbd> por defecto).'+(list.includes('magnet')?' Con el imán, apunta y pulsa de nuevo para lanzar.':'')+'</p><div class="objectList">'+list.map(k=>'<div>'+icon(k)+'<span><b>'+ITEMS[k].name+'</b> · '+ITEMS[k].duration.toLocaleString('es')+' s<br>'+desc[k]+'</span></div>').join('')+'</div>';
 }
-export function equipment(m,touch,itemKey,second){
+// Two slots either side of the cursor keep the belt full at both ends.
+// The belt follows the game clock, including pauses and dropped frames.
+function reel(m,p,reduce){
+  if(reduce)return '<div class="reel still">'+icon('mystery')+'</div>';
+  const list=p.rollPool||itemPool(m.mode,m.map,m.waves);
+  const items=list.length===1?[...list,'mystery']:list;
+  const winner=items.indexOf(p.item),n=ROLL_STOPS.length-1;
+  let strip='';
+  for(let i=-2;i<=n+2;i++){
+    const k=items[((winner+i-n)%items.length+items.length)%items.length];
+    strip+='<i class="token" data-kind="'+k+'">'+icon(k)+'</i>';
+  }
+  return '<div class="reel"><div class="belt">'+strip+'</div><i class="cursor"></i></div>';
+}
+const burst='<div class="confetti" aria-hidden="true">'+Array.from({length:10},(_,i)=>
+  '<i style="--spin:'+i*36+'deg;--reach:'+(i%2?2.36:1.75)+'em"></i>').join('')+'</div>';
+function spinCard(node,m,p,key,reduce){
+  if(node._rider!==p||node._rollItem!==p.item||node._reduced!==reduce){
+    node._rider=p;node._rollItem=p.item;node._reduced=reduce;
+    node.innerHTML=reel(m,p,reduce)+'<span><strong>Sorpresa</strong><small></small></span>';
+    node._caption=node.querySelector('small');node._html='';
+  }
+  const action=p.rollQueued?'Uso automático':key+' · Usar al salir';
+  if(node._caption.textContent!==action)node._caption.textContent=action;
+  const step=p.rollIndex,t=ROLL_TIME-p.rollTime;
+  const phase=(t-ROLL_STOPS[step])/(ROLL_STOPS[step+1]-ROLL_STOPS[step]);
+  const slide=step+Math.max(0,Math.min(1,phase));
+  node.style.setProperty('--shift',(-2.44*slide).toFixed(3)+'em');
+  node.style.setProperty('--time',String(t/ROLL_TIME));
+}
+export function equipment(m,touch,itemKey,second,reduce=false){
   const show=m.open&&m.mode!==3&&m.phase!=='point';
   for(let i=0;i<2;i++){
     const p=m.ps[i],node=$('item'+(i+1)),k=p.active||p.item,held=m.b.owner===p.id;
     const available=!!(show&&(i===0||m.local));
-    node.hidden=!available||!k&&!p.out&&!p.tumble;
+    const spinning=p.rollTime>0,blocked=p.out>0||p.tumble>0;
+    node.hidden=!available||!k&&!blocked;
     if(!i&&touch){
       const b=$('itemTouch');b.hidden=!available;
       b.classList.toggle('ready',!!p.item||held);
-      if(b.dataset.icon!==(k||'')){b.dataset.icon=k||'';b.innerHTML=k?icon(k):'Objeto';}
+      b.classList.toggle('pending',spinning&&p.rollQueued);
+      const token=spinning?'mystery':k||'';
+      if(b.dataset.icon!==token||b.dataset.held!==String(held)){
+        b.dataset.icon=token;b.dataset.held=String(held);b.innerHTML=token?icon(token):'Objeto';
+        b.setAttribute('aria-label',spinning?'Usar al salir':held?'Lanzar balón':'Usar objeto');
+      }
     }
+    const rolling=!!(available&&spinning&&!blocked);
+    const landing=!!(available&&!blocked&&!spinning&&k&&p.rollFlash>0&&!reduce);
+    node.classList.toggle('rolling',rolling);node.classList.toggle('landed',landing);
+    if(!rolling){node._rider=null;node._rollItem='';node._caption=null;}
     if(node.hidden)continue;
     const button=itemKey(second?1:i,second);
     const key=touch?'Toca':(i?'.':second?'Q o .':'Q')+(button?' / '+button:'');
+    if(rolling){spinCard(node,m,p,key,reduce);continue;}
     let html='';
-    if(p.out>0||p.tumble>0)html='<b>'+(p.out>0?'Reapareces':'Vuelco')+' · '+(p.out||p.tumble).toFixed(1)+' s</b>';
+    if(blocked)html='<b>'+(p.out>0?'Reapareces':'Vuelco')+' · '+(p.out||p.tumble).toFixed(1)+' s</b>';
     else{
       const title=held?'Lanzar':ITEMS[k].name;
       const sub=held?'Apunta · '+key:p.active?desc[k]:key+' · Usar';
-      html=icon(k)+'<span><strong>'+title+'</strong><small>'+sub+'</small></span>';
+      html=(landing?burst:'')+'<i class="prize" data-kind="'+k+'">'+icon(k)+'</i><span><strong>'+title+'</strong><small>'+sub+'</small></span>';
+    }
+    if(landing){
+      const progress=1-p.rollFlash/LAND_TIME;
+      node.style.setProperty('--bloom',String((1-progress)**2));
+      node.style.setProperty('--pop',String(Math.sin(Math.min(1,progress*2.35)*Math.PI)));
+      node.style.setProperty('--scatter',String(1-(1-progress)**3));
     }
     if(node._html!==html){node._html=html;node.innerHTML=html;}
     node.style.setProperty('--time',String(held?Math.max(0,1-p.carry/2.4):p.active?p.itemTime/ITEMS[k].duration:1));
@@ -82,16 +131,19 @@ export function openRadar(c,m){
   if(m.mode<2){
     c.fillStyle='#a1faff96';c.fillRect(-x,-1,2*x,2);
     if(m.mode===1){
-      c.fillStyle='#ff6761';c.fillRect(-19,-110,38,5);
-      c.fillStyle='#36cfff';c.fillRect(-19,105,38,5);
+      const post=scale*OPEN.mouth;
+      c.fillStyle='#ff6761';c.fillRect(-post,-110,post*2,5);
+      c.fillStyle='#36cfff';c.fillRect(-post,105,post*2,5);
       if(m.reef)for(const o of m.reefs)dot(o,5,'#ffa94e');
     }
   }
   if(m.wave&&m.map!=='lagoon'){
-    const z=-crestDistance(0,0,m.time)*scale;
-    c.fillStyle=m.map==='storm'?'#ffdab6bb':'#6dffff88';c.fillRect(-x,z-4,2*x,8);
+    const z=-crestDistance(0,0,m.time);
+    c.fillStyle=m.map==='storm'?'#ffdab6bb':'#6dffff88';
+    // The full-size pitch can show two travelling crests at once.
+    for(const lane of [z-172,z,z+172])if(Math.abs(lane)<=m.halfZ+4)c.fillRect(-x,lane*scale-3,2*x,6);
   }
-  for(const d of m.drops)if(!d.wait)dot(d,2.7,'#ffc1ff');
+  for(const d of m.drops)if(!d.wait)dot(d,m.mode===1?2.08:2.7,'#ffc1ff');
   if(m.mode===3){
     const d=m.demolition;
     for(const f of d.forts)if(f.hp>0)dot(f,5.6+f.hp,'#ff815e');

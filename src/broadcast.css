@@ -1,0 +1,28 @@
+/* The opening shot and the HUD share a match clock. Keep all controls live. */
+#opener,#wipe{pointer-events:none;position:absolute;inset:0;overflow:hidden}
+#opener{background:linear-gradient(0deg,#020a29ad,transparent 30%),linear-gradient(40deg,#0113418c,transparent 43%)}
+#gridTitle{position:absolute;bottom:7.6%;left:5.25%;color:white;text-shadow:0 .105em .38em #03134970;font-size:clamp(16px,min(2.26vw,4.15vh),46px);text-transform:uppercase}
+#gridTitle .caption{display:flex;align-items:center;font-weight:840;gap:.77em;font-size:.57em;letter-spacing:.145em}
+#gridTitle .caption:before{content:'';display:block;width:2.55em;height:.84em;background:repeating-linear-gradient(110deg,var(--acid) 0 .45em,transparent .48em .81em)}
+#eventPlace{font:var(--race);display:block;font-size:2.41em;line-height:1.04;margin:.13em 0;letter-spacing:-.04em;transform:skewX(-4deg);filter:drop-shadow(.028em .062em #051843)}
+#eventName{color:var(--acid)}
+#gridLine{height:.1em;background:#ecfaff60;display:block;position:relative;margin:.4em 0;transform:skewX(-16deg)}
+#gridBar{position:absolute;inset:0;transform-origin:left center;background:var(--acid);box-shadow:0 0 .21em #ecff3677}
+#eventWeather{font-weight:730;font-size:.55em;letter-spacing:.16em}
+#wipe{inset:-1% -24%;z-index:5;background:linear-gradient(90deg,transparent 2%,#008aff 2.2% 2.7%,transparent 2.7% 3.8%,#00e9ff 3.9% 5%,#0559ff 5% 13%,#052eab 13% 14%,#001a65 14% 35%,#04174b 35% 77%,#093fc3 77% 86%,#edff17 86% 89%,transparent 89.2% 90.5%,#fff 90.6% 91%,transparent 91.2%);will-change:transform}
+#wipe:after{content:'';display:block;position:absolute;left:45%;top:43%;width:10%;height:14%;background:repeating-linear-gradient(90deg,white 0 15%,transparent 15% 23%,#72faff 23% 38%,transparent 38% 46%,var(--acid) 46% 61%,transparent 61% 100%);transform:skewX(-15deg) translateX(18%)}
+#hud.onGrid>:not(#opener):not(#wipe):not(#callout):not(#touch){opacity:0}
+#hud.onGrid #callout{top:auto;left:auto;right:5.5%;bottom:7.4%;transform:skewX(-4deg);font-size:min(10vw,14vh);animation:none}
+#hud.onGrid #touch{opacity:.08}
+#hud:not(.onGrid)>:is(#scoreboard,#timing,#stage,.turbo,#radar,#charge){transition:opacity .2s ease-out}
+@media(max-aspect-ratio:4/5){#gridTitle{bottom:19%;font-size:min(4.5vw,3.8vh)}#eventPlace{font-size:1.9em}#hud.onGrid #callout{bottom:18.9%;font-size:9.6vw}}
+#hud.starting:not(.onGrid) #callout{top:26%;font-size:clamp(42px,min(7.7vw,10.8vh),102px)}
+/* Four open corners keep the ball visible when a pickup crosses its line. */
+#ballLock{position:absolute;left:0;top:0;aspect-ratio:1;border:2px solid #eeff43;border-radius:50%;filter:drop-shadow(0 1px 1.2px #021332);mask:conic-gradient(#0000 19deg,#000 20deg 70deg,#0000 71deg 109deg,#000 110deg 160deg,#0000 161deg 199deg,#000 200deg 250deg,#0000 251deg 289deg,#000 290deg 340deg,#0000 341deg)}
+#loading{background:#04103b;isolation:isolate;text-align:center;letter-spacing:-.02em}
+#loading:before{content:'';position:absolute;inset:-4%;z-index:-1;background:linear-gradient(180deg,#0715454d,#021341cf),var(--landscape) center/cover no-repeat;filter:blur(7px)}
+#loading span,#loading small{display:block;color:var(--acid);font:850 .43em Archivo,sans-serif;letter-spacing:.14em}
+#loading b{font:var(--race);font-size:min(7vw,10vh);line-height:1.55;text-shadow:0 .06em .02em #001340}
+#loading small{font-size:.295em;color:#d9faff}
+#loading i{display:block;width:min(17em,80vw);height:.065em;background:linear-gradient(105deg,#758adf66 32%,#16eaff 44%,#edff17 56%,#758adf66 66%) 100%/300% 100%;margin:0 auto .67em;animation:powerUp 1.12s infinite}
+@keyframes powerUp{to{background-position:0}}

@@ -56,7 +56,7 @@ export function matchBall(parent){
   const geo=new T.BufferGeometry();
   for(const [name,data] of [['position',points],['normal',normals],['color',colors]])geo.setAttribute(name,new T.Float32BufferAttribute(data,3));
   geo.setIndex(faces);
-  const body=new T.Mesh(geo,new T.MeshPhongMaterial({vertexColors:true,shininess:56,specular:0x385d85,emissive:0x141722}));
+  const body=new T.Mesh(geo,new T.MeshPhysicalMaterial({vertexColors:true,metalness:.085,roughness:.42,clearcoat:.44,clearcoatRoughness:.22,envMapIntensity:.73,emissive:0x101324}));
   const core=new T.Mesh(new T.SphereGeometry(R*.959,48,32),new T.MeshBasicMaterial({color:0x42ebff}));
   const edge=new T.Mesh(new T.SphereGeometry(R*1.037,48,32),new T.MeshBasicMaterial({color:0x13245b,side:T.BackSide}));
   ball.add(core,body,edge);

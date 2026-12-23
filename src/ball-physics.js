@@ -46,7 +46,7 @@ export function createBallPhysics(field,reefs=[]){
   }
   const {x,z,mouth,bar,post}=field;
   v.Set(x+10,1,z+10);
-  add(new J.BoxShape(v,.02),0,-1,0,.58);
+  const water=add(new J.BoxShape(v,.02),0,-1,0,.58);
   for(const s of [-1,1]){
     for(const side of [-1,1])add(new J.CapsuleShape(bar*.5,post),side*mouth,bar*.5,s*z,.86);
     add(new J.CapsuleShape(mouth,post),0,bar,s*z,.86,true);
@@ -63,6 +63,13 @@ export function createBallPhysics(field,reefs=[]){
     const before=sphere.GetPosition();
     if(Math.abs(before.GetX()-b.x)+Math.abs(before.GetY()-b.y)+Math.abs(before.GetZ()-b.z)>.0005)
       api.SetPosition(id,pos,J.EActivation_Activate);
+    // A steep entry loses more energy to spray than a skip. Set the
+    // coefficient on the water only, before Jolt creates the contact.
+    // The posts and buoys keep their independent material response.
+    if(b.vy<0&&b.y+b.vy*dt<1.38){
+      const plunge=Math.min(1,Math.max(0,(-b.vy-5)/17));
+      water.SetRestitution(.58-.14*plunge);
+    }
     api.SetLinearVelocity(id,v);
     engine.Step(dt,1);
     const loc=sphere.GetPosition(),vel=sphere.GetLinearVelocity();

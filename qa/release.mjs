@@ -17,7 +17,7 @@ async function test(engine,name,options){
   await p.context().setOffline(true);
   const by=id=>p.locator('#'+id),click=id=>by(id).click(),key=k=>p.keyboard.press(k);
   const snap=async label=>{
-    await p.screenshot({path:'qa/'+name+'-4-'+label+'.jpg',quality:94});
+    await p.screenshot({path:'qa/'+name+'-5-'+label+'.jpg',quality:94});
     console.log('Foto',name,label);
   };
   const home=async()=>{
@@ -51,7 +51,7 @@ async function test(engine,name,options){
     assert.equal(await by('record').isVisible(),timed);
     assert.equal(await by('players').isVisible(),!timed);
     const open=await by('location').getAttribute('class')!=='classic';
-    if(open)assert.ok((await by('mood').textContent()).includes(i===0?'32 × 48':'64 × 104'));
+    if(open)assert.ok((await by('mood').textContent()).includes(i===0?'32 × 48':timed?'64 × 104':'128 × 208'));
     await framed(['play','mapChoice','sport-'+i]);
     await click('play');
     await by('hud').waitFor({state:'visible'});
@@ -79,7 +79,7 @@ async function test(engine,name,options){
     assert.equal(await p.evaluate(()=>typeof window.lab),'undefined');
     assert.equal(await by('sports').getByRole('button').count(),6);
     assert.equal(await by('sport-5').getAttribute('aria-pressed'),'true');
-    assert.match(await p.title(),/Splash Rush 4/);
+    assert.match(await p.title(),/Splash Rush 5/);
     assert.equal(await by('mapName').textContent(),venues.coast);
     await snap('portada');
     await click('mapNext');assert.equal(await by('mapName').textContent(),venues.lagoon);
@@ -146,7 +146,7 @@ async function test(engine,name,options){
     console.log('PASS',name,browser.version(),'sin red, tres escenarios abiertos, seis modos clásicos, navegación, cámaras, HUD, luz, salto, turbo, puntos, pausa y reinicios');
   }catch(e){
     console.error('FAIL',name,e.stack,errors,network);
-    await p.screenshot({path:'qa/'+name+'-4-error.png'});process.exitCode=1;
+    await p.screenshot({path:'qa/'+name+'-5-error.png'});process.exitCode=1;
   }finally{await browser.close();}
 }
 if(!process.env.WEBKIT_ONLY)await test(chromium,'chrome',{channel:'chrome',args:['--enable-unsafe-swiftshader']});

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Match,DT,idle,R} from '../src/sim.js';
 import {prepareBall} from '../src/ball-physics.js';
-import {ITEMS} from '../src/items.js';
+import {ITEMS,ROLL_TIME} from '../src/items.js';
+import {OPEN} from '../src/pitch.js';
 import {openGates} from '../src/circuit.js';
 import {OPEN_REEFS} from '../src/navigation.js';
 import {crestDistance} from '../src/swell.js';
@@ -23,12 +24,12 @@ function game(t,settings={}){
 test('El campo abierto distribuye cajas entre ambas mitades sin solaparlas con los arrecifes',t=>{
   for(let seed=1;seed<=15;seed++){
     const {m}=game(t,{reef:true,seed:seed*2345});
-    assert.equal(m.halfX,32);assert.equal(m.halfZ,52);
+    assert.equal(m.halfX,64);assert.equal(m.halfZ,104);
     assert.deepEqual(m.pads,[]);
-    assert.equal(m.drops.length,12);
-    assert.equal(m.drops.filter(d=>d.z>0).length,6);
+    assert.equal(m.drops.length,40);
+    assert.equal(m.drops.filter(d=>d.z>0).length,20);
     for(const d of m.drops){
-      assert.ok(Math.abs(d.x)<31&&Math.abs(d.z)<51);
+      assert.ok(Math.abs(d.x)<OPEN.x-1&&Math.abs(d.z)<OPEN.z-1);
       assert.ok(OPEN_REEFS.every(r=>Math.hypot(d.x-r.x,d.z-r.z)>r.r+1.5));
     }
   }
@@ -38,8 +39,10 @@ test('El saque pasa por una caja. Se conserva hasta pulsar el botón y la nueva 
   const {m,p,run,seen}=game(t);
   const crate=m.drops[0],start=[crate.x,crate.z];
   run(88,{...idle,z:-1,boost:true});
-  assert.equal(seen('loot').length,1);assert.ok(ITEMS[p.item]);
-  const name=p.item;run(12);assert.equal(p.item,name);assert.equal(p.active,'');
+  assert.equal(seen('rollStart').length,1);assert.ok(ITEMS[p.item]);assert.ok(p.rollTime>0);
+  assert.equal(seen('loot').length,0);
+  const name=p.item;run(Math.ceil(ROLL_TIME/DT));assert.equal(p.item,name);assert.equal(p.active,'');
+  assert.equal(seen('loot').length,1);assert.equal(p.rollTime,0);
   run(1,{...idle,item:true});
   assert.equal(p.item,'');assert.equal(p.active,name);
   assert.equal(p.itemTime,ITEMS[name].duration);
@@ -71,19 +74,19 @@ test('El imán no permite retener la pelota hasta que se agote el partido',t=>{
 test('El turbo derriba de frente sin afectar al roce lateral. El piloto reaparece con protección',t=>{
   const a=game(t),b=game(t);
   for(const {p,q} of [a,b]){
-    Object.assign(p,{x:10,z:2.4,vz:-26});Object.assign(q,{x:10,z:0});
+    Object.assign(p,{x:10,z:2.4,vz:-38});Object.assign(q,{x:10,z:0});
   }
   a.run(1,{...idle,z:-1,boost:true});assert.equal(a.seen('knockout').length,1);
   assert.equal(a.q.struckBy,0);assert.ok(a.q.out>2);a.run(265);
   assert.ok(a.q.safe>1&&a.q.out===0);assert.equal(a.seen('respawn').length,1);
-  Object.assign(b.p,{vx:26,vz:0});
+  Object.assign(b.p,{vx:38,vz:0});
   b.run(1,{...idle,x:1,boost:true});assert.equal(b.seen('knockout').length,0);
 });
 
 test('Escudo, ariete, titán y pulso tienen efectos jugables distintos',t=>{
   const shield=game(t),ram=game(t),pulse=game(t),titan=game(t);
   for(const {p,q} of [shield,ram]){
-    Object.assign(p,{x:10,z:2.4,vz:-26});Object.assign(q,{x:10,z:0});
+    Object.assign(p,{x:10,z:2.4,vz:-38});Object.assign(q,{x:10,z:0});
   }
   shield.q.item='shield';shield.run(1,{...idle,z:-1,boost:true},{...idle,item:true});
   assert.equal(shield.seen('block').length,1);assert.equal(shield.q.out,0);
@@ -98,23 +101,23 @@ test('Escudo, ariete, titán y pulso tienen efectos jugables distintos',t=>{
 });
 
 test('El retorno de cada turbina frena gradualmente, levanta la bola y la devuelve antes de escapar',t=>{
-  for(const side of [-1,1])for(const lane of [-36,-12,12,36]){
+  for(const side of [-1,1])for(const lane of [-72,-24,24,72]){
     const {b,run,seen}=game(t);
-    Object.assign(b,{x:23.5*side,z:lane,vx:54*side});
-    run(8);assert.ok(b.vx*side>30&&b.vx*side<53);
+    Object.assign(b,{x:51.5*side,z:lane,vx:77*side});
+    run(8);assert.ok(b.vx*side>44&&b.vx*side<75);
     let extent=0;for(let i=0;i<41;i++){run(1);extent=Math.max(extent,Math.abs(b.x));}
-    assert.ok(extent>28&&extent<32.5);
-    assert.ok(b.vx*side< -24&&b.y>R+.5);
+    assert.ok(extent>60&&extent<64);
+    assert.ok(b.vx*side< -38&&b.y>R+.5);
     assert.equal(seen('fan').length,1);
-    assert.equal(b.fanX,side*34);assert.equal(b.fanZ,lane);
+    assert.equal(b.fanX,side*66);assert.equal(b.fanZ,lane);
   }
 });
 
 test('Jolt resuelve los marcos a toda velocidad, distingue la red y respeta el paso de gol',t=>{
   for(const s of [-1,1]){
-    for(const [x,y,score] of [[8.7,3,false],[0,7,false],[0,11,false],[0,4,true]]){
+    for(const [x,y,score] of [[12.7,3,false],[0,9.4,false],[0,14,false],[0,4,true]]){
       const {m,b,run}=game(t);
-      Object.assign(b,{x,y,z:s*49,vz:s*54});
+      Object.assign(b,{x,y,z:s*101,vz:s*80});
       run(20);
       assert.equal(m.phase,score?'point':'live');
       if(score)assert.equal(m.winner,s<0?0:1);
@@ -125,11 +128,13 @@ test('Jolt resuelve los marcos a toda velocidad, distingue la red y respeta el p
 });
 
 test('Arrecife usa cuerpos de Jolt para las ocho boyas y evita colisiones fantasma por encima',t=>{
-  for(const h of [R,5]){
-    const {b,run,seen}=game(t,{reef:true});
-    Object.assign(b,{x:6,z:15,vx:44,y:h});run(17);
-    if(h===R){assert.ok(b.vx<0&&b.vy>0);assert.equal(seen('bumper').length,1);}
-    else assert.ok(b.vx>0);
+  for(const o of OPEN_REEFS)for(const h of [R,5]){
+    const {m,b,run,seen}=game(t,{reef:true});
+    const s=Math.sign(o.x);
+    Object.assign(b,{x:o.x-s*(o.r+4.4),z:o.z,vx:s*68,y:h});run(17);
+    if(h===R){assert.ok(s*b.vx<0&&b.vy>0);assert.equal(seen('bumper').length,1);}
+    else assert.ok(s*b.vx>0);
+    m.dispose();
   }
 });
 
@@ -149,7 +154,7 @@ test('El mismo paso de simulación combina dos golpes opuestos y una demolición
   Object.assign(p,{z:2.55,vz:-15});Object.assign(q,{z:-2.55,vz:15});
   run(1,{...idle,z:-1},{...idle,z:1});
   assert.equal(seen('clash').length,1);assert.equal(b.last,-1);assert.ok(b.vy>7);
-  Object.assign(p,{x:13,z:1.26,vz:-26});Object.assign(q,{x:13,z:-1.26,vz:26});
+  Object.assign(p,{x:13,z:1.26,vz:-38});Object.assign(q,{x:13,z:-1.26,vz:38});
   run(1,{...idle,z:-1,boost:true},{...idle,z:1,boost:true});
   assert.equal(seen('knockout').length,2);assert.ok(p.out>0&&q.out>0);
 });

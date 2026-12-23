@@ -1,3 +1,4 @@
+import {makeBroadcast} from './broadcast.js';
 import {maps,rules,tips,fieldGuide,equipment,openRadar} from './voyage.js';
 import {prepareBall} from './ball-physics.js';
 import {ITEMS} from './items.js';
@@ -34,6 +35,7 @@ prefs.level=clamp(prefs.level|0,0,2);prefs.lapBest=Math.max(0,prefs.lapBest|0);p
 function save(){try{localStorage.setItem('splashrush.v1',JSON.stringify(prefs));}catch{}}
 let lastLap=1,view=null,m=null,mode=5,local=false,state='home',modal='',returnTo='',last=0,acc=0,notice='',expiry=0,goUntil=0,booting=false;
 const telecast=makeTelecast(),sound=createSound(),dialog=$('modal'),inputs=createInputs($,onKey,()=>sound.unlock());
+const broadcast=makeBroadcast($,sound);
 const isTouch=matchMedia('(pointer:coarse)').matches;
 const show=(id,on)=>$(id).hidden=!on;
 const say=(id,txt)=>{if($(id).textContent!==String(txt))$(id).textContent=txt;};
@@ -66,7 +68,7 @@ function homeMode(next=mode){
   mode=next;const def=modes[mode];
   const [name,condition]=maps[prefs.map];
   $('location').className=prefs.map;
-  say('mapName',name);say('mood',(openSea()&&!prefs.waves?'Sin oleaje':condition)+(openSea()?(mode===0?' · 32 × 48 m':' · 64 × 104 m'):'')+(timed()&&openSea()?' · Récord '+prefs[recordKey()]+' pts':''));
+  say('mapName',name);say('mood',(openSea()&&!prefs.waves?'Sin oleaje':condition)+(openSea()?(mode===0?' · 32 × 48 m':timed()?' · 64 × 104 m':' · 128 × 208 m'):'')+(timed()&&openSea()?' · Récord '+prefs[recordKey()]+' pts':''));
   $('mapChoice').setAttribute('aria-label',name+' · Elegir escenario');
   for(const i of lineup)$('sport-'+i).title=openSea()?rules[i]:modes[i].rule;
   document.body.classList.toggle('openSea',openSea());
@@ -127,6 +129,7 @@ function guide(){
   <span>Turbo</span><span><kbd>Mayús izq.</kbd></span><span><kbd>Mayús der.</kbd></span>
   <span>Saltar</span><span><kbd>Espacio</kbd></span><span><kbd>Intro</kbd></span></div>
   <p>En solitario también puedes usar las flechas. Con mando, conduce con el stick izquierdo, salta con el botón inferior y usa el gatillo derecho para el turbo.</p>
+  ${openSea()&&[1,4,5].includes(mode)?'<p><strong>Altura del tiro</strong> · Entra de frente en agua tranquila para tirar raso. Para elevar la pelota, cruza su trayectoria en diagonal o golpéala mientras subes por la cara de una ola. Si la alcanzas al caer, puedes picarla hacia el agua.</p>':''}
   ${openSea()?fieldGuide(mode,prefs.map,prefs.waves):''}
   ${timed()&&openSea()?'<p>En el duelo se juega por turnos en el mismo escenario. Podéis compartir teclado o mando. Si hay dos mandos, el segundo pilota en el turno de J2. Gana la puntuación más alta.</p>':''}
   <p>Cambia de escenario en el menú con <kbd>Q</kbd> y <kbd>E</kbd> o las flechas de la foto. En el mar bravo, salta la cresta o usa turbo de frente.</p>
@@ -188,6 +191,11 @@ function finish(){
 }
 function noticeFor(text,duration=1){notice=text;expiry=m.time+duration;}
 function emit(name,id=0,pos){
+  const human=id===0||m?.local&&id===1;
+  if(name==='rollTick'||name==='rollStart'){
+    if(human)sound.event(name,id,{pan:m.local?(id?.42:-.42):0,volume:m.local?.78:1,step:pos.rollIndex});
+    return;
+  }
   if(name==='smashHull'){sound.event('hit',0);view.event('smash',0,pos);return;}
   if(name==='point'&&(m.premier||m.open))sound.event('goalCrowd');
   let field=null;
@@ -196,12 +204,11 @@ function emit(name,id=0,pos){
     const distance=Math.hypot(dx,dz);
     field={pan:clamp((m.local?pos.x:dx)/22,-.82,.82),volume:m.local?.85:.19+.81/(1+(distance/15)**2)};
   }
-  sound.event(name,m.premier&&pos===m.ps[id]?id%2:id,field);
+  if(name!=='loot'||human)sound.event(name,m.premier&&pos===m.ps[id]?id%2:id,field);
   view.event(name,id,pos,field?.volume??1);
   if(m.open){
     const who=id===0||m.local&&id===1;
-    const prefix=m.local?'J'+(id+1)+' · ':'';
-    if(name==='loot'&&who)noticeFor(prefix+ITEMS[pos.item].name+' · Listo',.72);
+    if(name==='loot'&&who&&!m.local&&!pos.rollQueued&&pos.item)noticeFor(ITEMS[pos.item].name+' · Listo',.72);
     if(name==='catch'&&who)noticeFor('Apunta y vuelve a usar el objeto',1.38);
     if(name==='knockout'&&(pos.struckBy===0||m.local&&pos.struckBy===1))noticeFor('¡Derribo!',.87);
     if(name==='block'&&who)noticeFor('¡Escudo!',.63);
@@ -229,7 +236,8 @@ function emit(name,id=0,pos){
 function start(pass=false){
   if(booting)return;
   if(!pass){firstScore=null;duelSeed=(Math.random()*4294967296)>>>0;}
-  booting=true;dismiss();inputs.clear();state='loading';show('loading',true);
+  booting=true;dismiss();inputs.clear();state='loading';
+  $('loading').className=prefs.map;say('loadingSport',modes[mode].name);say('loadingMap',maps[prefs.map][0]);show('loading',true);
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     try{
       m?.dispose();m=null;
@@ -271,7 +279,8 @@ function radar(){
   c.strokeStyle='#042c60';c.lineWidth=6;c.stroke();c.fillStyle='#fff';c.fill();
 }
 function hud(){
-  radar();telecast(m,view,prefs.wide);equipment(m,isTouch&&!m.local,inputs.itemKey,second());
+  broadcast(m,prefs.reduce,modes[mode].name,maps[prefs.map][0],prefs.waves?maps[prefs.map][1]:'Sin oleaje');
+  radar();telecast(m,view,prefs.wide);equipment(m,isTouch&&!m.local,inputs.itemKey,second(),prefs.reduce);
   if(timed()){
     const c=mode===3?m.demolition:m.circuitState;
     if(mode===3){say('stageName','Oleada '+c.stage);say('progress',Math.min(c.goal,c.cleared)+' / '+c.goal);$('progressBar').style.transform='scaleX('+clamp(c.cleared/c.goal,0,1)+')';}
@@ -284,6 +293,7 @@ function hud(){
   if(m.phase==='count')title=String(Math.ceil(m.timer));
   else if(m.phase==='point'&&!view.replay)title=(mode===0?'Punto ':'¡Gol ')+(m.winner===0?'azul':'coral')+(m.mode===1?'!':'');
   else if(m.time<goUntil)title='¡Ya!';
+  $('hud').classList.toggle('starting',m.phase==='count'&&m.round===0&&m.open&&!prefs.reduce);
   const pop=$('callout');
   show('callout',!!title);
   if(title!==pop.textContent){pop.textContent=title;pop.classList.remove('bump');void pop.offsetWidth;pop.classList.add('bump');}
@@ -350,7 +360,7 @@ function frame(now){
       inputs.endStep();acc-=DT;
     }
     const p=m.ps[0];
-    sound.update(dt,{playing:m.phase!=='over',speed:clamp(Math.hypot(p.vx,p.vz)/21.8,0,1),boost:p.boost&&m.phase==='live',air:Math.min(1,p.y*.52)});
+    sound.update(dt,{playing:m.phase!=='over',speed:clamp(Math.hypot(p.vx,p.vz)/(m.open&&m.mode===1?44:21.8),0,1),boost:p.boost&&m.phase==='live',air:Math.min(1,p.y*.52)});
     view.draw(m,dt,prefs.wide,prefs.reduce);hud();if(m.phase==='over')finish();
   }
   requestAnimationFrame(frame);

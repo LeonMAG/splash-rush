@@ -1,3 +1,4 @@
+import {makeSkyProbe} from './sky-probe.js';
 import * as T from 'three';
 import {Layer,basic,mul,paint,flareSheet} from './bay.js';
 import {mapIndex} from './seascape.js';
@@ -6,9 +7,9 @@ const TAU=2*PI;
 const color=hex=>new T.Color(hex);
 const terrain=[
   // horizon, zenith, ocean and shallows, sun colour & position
-  [0xc1f7ff,0x087ee9,0x005899,0x11eed4,0xfff7dc,[-.39,.31,-1],0x246e65,0x329d70],
-  [0xffab86,0x5c42ae,0x143292,0x13bfc0,0xffcd6c,[.37,.102,-1],0x2d5063,0x5eaa6a],
-  [0x7055b4,0x0a0936,0x090d4d,0x1589b2,0xa0eaff,[-.29,.155,-1],0x231845,0x363882]
+  [0xd4faff,0x0866cf,0x00417e,0x0ae7c3,0xffe6af,[-.39,.27,-1],0x246e65,0x329d70],
+  [0xffbc8b,0x522da3,0x062265,0x07c1c6,0xffae51,[.37,.124,-1],0x2d5063,0x5eaa6a],
+  [0x6641ae,0x080934,0x061346,0x127dad,0x9fe0ff,[-.29,.165,-1],0x231845,0x363882]
 ];
 export function seaLighting(scene,map){
   const i=mapIndex(map),[h,sky,deep,shallow,sun,dir]=terrain[i];
@@ -17,10 +18,22 @@ export function seaLighting(scene,map){
     shallows:{value:color(shallow)},sunlight:{value:color(sun)},sun:{value:new T.Vector3(...dir).normalize()},
     flash:{value:0},clock:{value:0}
   };
-  scene.background=color(h);scene.fog=new T.Fog(h,85,i===2?259:236);
-  const hemisphere=new T.HemisphereLight([0xe5faff,0xffefeb,0xd4e6ff][i],[0x3abbdc,0x68b4ee,0x4284ee][i],i===2?1.63:1.88);
+  scene.background=color(h);
+  scene.fog=new T.Fog(h,74,260);
+  // Light is evaluated in linear space. A warm key on the horizon, cool
+  // overhead fill and an opposing rim keep the contour visible in shadow.
+  const probe=makeSkyProbe(uniforms);
+  scene.environment=probe;
+  scene.environmentIntensity=[.57,.71,.78][i];
+  uniforms.radiance={value:probe};
+  const ambient=[1.29,1.31,1.17][i];
+  const hemisphere=new T.HemisphereLight([0xe5faff,0xffe9f1,0xc0d4ff][i],[0x46c6dc,0x36a5c4,0x116bb3][i],ambient);
   scene.add(hemisphere);
-  for(const [hex,power,x,y,z] of [[i===1?0xffdec6:0xfff5fd,2.38,-17,27,19],[i===1?0xff8247:0x45dfff,1.78,18,14,-27],[i===2?0xa330fa:0x9cc8ff,.92,-6,9,-31]]){
+  for(const [hex,power,x,y,z] of [
+    [[0xffedcd,0xffb875,0xa1deff][i],[2.65,3.55,3.15][i],dir[0],.48,-1],
+    [[0xfffaff,0xffdfdd,0xd4eaff][i],[1.81,1.56,1.56][i],-.56,1.1,.86],
+    [[0x53cbff,0x65e5ff,0xb649ff][i],[.85,1.24,2.1][i],i===1?-1:1,.26,-.46]
+  ]){
     const l=new T.DirectionalLight(hex,power);l.position.set(x,y,z);scene.add(l);
   }
   const skyDome=new T.Mesh(new T.SphereGeometry(1,32,20),new T.ShaderMaterial({
@@ -41,24 +54,38 @@ export function seaLighting(scene,map){
         vec2 p=vec2(atan(d.x,-d.z),d.y);
         vec2 cloud=p*vec2(3.5,17.)+vec2(.014*clock+2.,3.);
         float density=noise(cloud)*.54+noise(cloud*2.7)*.28+noise(cloud*5.2)*.13+noise(cloud*13.)*.05;
-        float coverage=smoothstep(.45,.69,density+.14*max(.0,.13-h));
+        // The high stratum drifts more slowly than the sharp, low shelf.
+        float veil=noise(cloud*vec2(1.71,2.22)+vec2(-.021*clock,1.94));
+        float low=noise(cloud+vec2(.036,-.104));
+        float coverage=smoothstep(.45,.71,density+.14*max(.0,.13-h)+.066*(veil-.46));
+        float litEdge=max(0.,low-density)*smoothstep(.31,.62,density);
+        float fringe=(1.-smoothstep(.105,.74,md))*coverage;
+        float veilShadow=smoothstep(.44,.77,veil)*(1.-coverage);
         if(venue<.5){
-          col=mix(col,vec3(.93,.975,1.),coverage*smoothstep(.052,.15,h));
+          col=mix(col,mix(vec3(.41,.69,.92),vec3(1.,.992,.959),smoothstep(.37,.75,veil+litEdge)),coverage*smoothstep(.041,.135,h));
+          col+=vec3(.19,.178,.14)*veilShadow+.37*litEdge;
           col=mix(col,vec3(.008,.165,.79),smoothstep(.26,.65,h)*.61);
         }else if(venue<1.5){
           col+=vec3(.37,.043,.115)*exp(-abs(h-.13)*12.);
           col=mix(col,mix(vec3(.79,.123,.331),vec3(.19,.035,.28),smoothstep(.08,.27,h)),coverage*.81);
-          col+=vec3(.44,.19,.026)*exp(-abs(density-.57)*46.)*(1.-smoothstep(.16,.33,h));
+          col+=vec3(.74,.244,.056)*exp(-abs(density-.57)*38.)*(1.-smoothstep(.16,.33,h));
+          col+=vec3(.37,.087,.07)*veilShadow+vec3(1.,.56,.14)*litEdge*(.5+1.6*fringe);
         }else{
           col=mix(col,vec3(.025,.011,.11),coverage*.93);
           col+=vec3(.085,.045,.23)*exp(-abs(density-.53)*19.)*(1.-smoothstep(.11,.34,h));
           vec2 star=p*135.;float shine=hash21(floor(star));
           col+=smoothstep(.093,.31,h)*step(.976,shine)*(1.-smoothstep(.01,.22,length(fract(star)-.5)))*vec3(.53,.71,1.);
           col+=vec3(.33,.51,1.)*flash*(.31+.69*coverage);
+          col+=vec3(.11,.094,.36)*litEdge+vec3(.052,.028,.14)*veilShadow;
+          col+=vec3(.10,.51,.85)*exp(-abs(h-.135-.031*sin(p.x*7.+.06*clock))*27.)*veilShadow;
         }
-        col+=sunlight*exp(-md*8.)*(venue>1.5?.71:1.24);
+        col+=sunlight*exp(-md*8.)*(venue>1.5?.69:1.1);
+        col+=sunlight*(.21+.29*veil)*exp(-md*4.5)*(1.-.84*coverage);
+        float layer=exp(-abs(d.y-sun.y)*98.);
+        col+=sunlight*layer*.24*exp(-md*2.35);
         float radius=venue<.5?.036:venue<1.5?.075:.046;
-        col=mix(col,mix(sunlight,vec3(1.),.42+smoothstep(.08,.18,h)*.3),1.-smoothstep(radius-.001,radius,md));
+        vec3 disc=mix(sunlight,vec3(1.),clamp(.24+(d.y-sun.y)/radius*.45+.36,0.,1.));
+        col=mix(col,disc,1.-smoothstep(radius-.001,radius,md));
         col+=sunlight*(.15*exp(-abs(md-radius*1.1)*195.)+.09*exp(-abs(md-radius*1.47)*176.));
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
@@ -71,7 +98,10 @@ export function seaLighting(scene,map){
     const j=(clock+4.4)%16.7;
     const flash=i===2&&!reduce?.47*Math.exp(-((j-.53)**2)/.011)+.32*Math.exp(-((j-.91)**2)/.019):0;
     uniforms.flash.value=flash;
-    hemisphere.intensity=(i===2?1.63:1.88)+flash*1.6;
+    hemisphere.intensity=ambient+flash*1.68;
+    const scale=m.mode===1?2:1,altitude=camera.position.y;
+    scene.fog.near=Math.hypot(69*scale,altitude);
+    scene.fog.far=Math.hypot((i===2?232:245)*scale,altitude);
   }};
 }
 
@@ -137,10 +167,15 @@ function palm(g,x,y,z,h,rand){
 }
 function hotel(g,x,y,z,w,h,rand){
   g.box(x,y+h/2-1,z,w,h+2,7.6,0x704278,0xffffff);
+  for(const s of [-1,1]){
+    g.box(x+s*w*.49,y+h*.51,z+3.68,.37,h*1.03,1.2,0xfcc59b);
+    g.box(x+s*w*.49,y+h*.52,z+4.3,.092,h, .11,0xfffbc3);
+  }
   const floorH=1.54;
   for(let j=0;j*floorH<h;j++){
     const a=y+j*floorH-.14;
     g.box(x,a,z,w+.66,.28,8.35,0xf8a592,0xfff8cc);
+    g.box(x,a+.35,z+4.095,w-.11,.28,.11,0x41306e,0xffd0b1);
     for(let k=0;k<6;k++){
       const u=x-w/2+w/6*(k+.5);
       g.box(u,a+.74,z+3.83,w*.135,1.1,.08,rand()>.72?0xffe6a3:0x44326e);
@@ -159,8 +194,46 @@ function cabin(g,x,y,z,h,rand){
   }
   for(const s of [-1,1])g.quad([x-h*.72,y+.67*h,z+s*.5*h],[x+h*.72,y+.67*h,z+s*.5*h],[x,y+1.34*h,z+s*.5*h],[x,y+1.34*h,z+s*.5*h],0x945447,0xc28361);
   g.box(x-.4*h,y+h,z-.21*h,.16*h,.77*h,.16*h,0x60435a);
+  g.box(x,y+.28*h,z+.513*h,.22*h,.56*h,.039,0x4f302d);
+  g.box(x,y+.18,z+.68*h,1.56*h,.29,h*.31,0xc17b4c);
+  for(const sign of [-1,1]){
+    g.box(x+sign*h*.66,y+.31*h,z+.77*h,.11,h*.61,.11,0xd78f66);
+    g.box(x+sign*h*.37,y+.45*h,z+.534*h,.43*h,.11,.08,0xffe6ac);
+  }
 }
 
+function cabana(g,x,y,z,h,index){
+  const c=[0xff3048,0x0d81ff,0xff8024,0x0da495][index%4];
+  g.rod([x,y-1.6,z],[x,y+h,z],.086,0x54254a,5);
+  for(let i=0;i<12;i++){
+    const a=TAU*i/12,b=TAU*(i+1)/12;
+    const P=(u,r,v)=>[x+h*r*cos(u),y+h*v,z+h*r*sin(u)];
+    const color=i%2?c:0xfff1d0;
+    g.quad(P(a,.79,.7),P(b,.79,.7),P(b,.21,.97),P(a,.21,.97),color,mul(color,.86));
+    g.quad(P(a,.21,.97),P(b,.21,.97),[x,y+h,z],[x,y+h,z],color);
+    g.quad(P(a,.79,.7),P(b,.79,.7),P(b,.79,.59),P(a,.79,.59),mul(color,.74));
+  }
+  for(const s of [-1,1]){
+    g.box(x+s*.74,y+.21,z+.35,.76,.14,2.1,0x774552,0xffeae0);
+    g.box(x+s*.74,y+.31,z-.11,.63,.1,1.15,c);
+  }
+}
+function marina(g,x,z,fx,night){
+  const sea=night?0x24386c:0xb06342;
+  g.box(x,.86,z,23,.46,2.75,sea,0xffc089);
+  for(let j=0;j<=8;j++){
+    const a=x-11.2+j*2.8;
+    g.rod([a,-1.7,z+1.23],[a,1.76,z+1.23],.13,0x573847,6);
+    g.rod([a,1.23,z+1.23],[a,1.61,z+1.23],.15,0xfcf1da,6);
+    if(j%2===0){
+      g.rod([a,1.63,z+1.23],[a,3.86,z+1.23],.054,0x394977,5);
+      g.rod([a,3.85,z+1.23],[a,4.23,z+1.23],.24,night?0x53fcff:0xfff9b9,8,.31);
+      g.rod([a,4.23,z+1.23],[a,4.49,z+1.23],.35,0x243867,7,.01);
+      fx([a,4.07,z+1.42],1.7,1.7,night?0x74dcff:0xffbf5d);
+    }
+    if(j<8)g.box(a+1.4,1.49,z+1.21,2.8,.063,.071,0xfbe9d8);
+  }
+}
 function island(g,rand,x,z,r,w,h,venue){
   const storm=venue===2;
   const colors=storm?[0x1d1b49,0x272556,0x423268,0x2b275b]:venue===1?[0xff9673,0xffc478,0xbb8354,0x6bb73e]:[0x568787,0x92c4ab,0x4a9d60,0x67bc56];
@@ -200,7 +273,7 @@ function sail(g,x,z,h,index,night){
   }
 }
 function beacon(scene,g,fx,rand){
-  const x=35,z=-83;
+  const x=38,z=-78;
   island(g,rand,x,z,19,14,4.2,2);
   for(let i=0;i<8;i++){
     const a=4+i*2.35,b=a+2.35;
@@ -276,7 +349,7 @@ export function landscape(scene,map,rand,fx,uniforms){
       const a=j*TAU/16,x=94*sin(a),z=94*cos(a);
       island(g,rand,x,z,11+rand()*8,8+rand()*5,3+rand()*7,id);
       for(let i=0;i<3;i++){
-        const h=5+rand()*13,u=x+i*5-5,v=z+4*rand(),dx=(rand()-.5)*8,dz=(rand()-.5)*7;
+        const h=(5+rand()*13)*(x>25&&x<50&&z<-68?.31:1),u=x+i*5-5,v=z+4*rand(),dx=(rand()-.5)*8,dz=(rand()-.5)*7;
         const tint=[0x302353,0x372b5f,0x211c42][i];
         g.rod([u,-1,v],[u+dx,h*.68,v+dz],6.1,tint,7,3.8);
         g.rod([u+dx,h*.68,v+dz],[u+dx*1.41,h,v+dz*.7],3.8,tint,7,1.01);
@@ -284,9 +357,43 @@ export function landscape(scene,map,rand,fx,uniforms){
       }
     }
   }
+  for(const s of [-1,1]){
+    if(id===1){
+      for(let j=0;j<9;j++){
+        const x=s*(31+j*4.86),z=-70.9-.94*sin(j+.2)-.026*(j-4)**2;
+        cabana(g,x,1.52,z,2.17+.42*cos(j),j+(s<0?2:0));
+      }
+      marina(g,s*30,-65.7,fx,false);
+    }else if(id===0)marina(g,s*32,-63.9,fx,false);
+    else marina(g,s*44,-70.2,fx,true);
+  }
   for(const s of [-1,1])for(let j=0;j<6;j++){
     sail(g,s*(j<2?14+12*j:46+rand()*7),j<2?-63-j*1.6:-42+(j-2)*27+rand()*6,4.6+rand()*4.25,j,id===2);
   }
-  g.bake(scene,basic(),'Islas, orilla y cordillera');
+  tintShore(g.bake(scene,basic(),'Islas, orilla y cordillera'),uniforms);
   return ()=>{for(const fn of anims)fn(uniforms.clock.value,uniforms.flash.value);};
+}
+
+
+// One lighting bake per static island mesh. Its quads have unique vertices,
+// so each façade, palm leaf and mountain facet can retain a separate normal.
+// Winding varies between procedural generators. Pick the face looking in.
+function tintShore(mesh,u){
+  const pos=mesh.geometry.attributes.position,color=mesh.geometry.attributes.color;
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3();
+  const day=u.venue.value===0,night=u.venue.value===2;
+  for(let i=0;i<pos.count;i+=4){
+    a.fromBufferAttribute(pos,i);b.fromBufferAttribute(pos,i+1);c.fromBufferAttribute(pos,i+2);
+    n.crossVectors(b.sub(a),c.sub(a)).normalize();
+    if(Math.abs(n.y)>.75?n.y<0:n.x*a.x+n.z*a.z>0)n.negate();
+    const direct=Math.max(0,n.dot(u.sun.value)),sky=Math.max(0,n.y);
+    const ambient=night?.73:day?.82:.81;
+    const red=ambient+direct*(day?.25:night?.14:.74)+sky*.18;
+    const green=ambient+direct*(day?.35:.31)+sky*.27;
+    const blue=ambient+.15+direct*(night?.82:.15)+sky*.22;
+    for(let j=i;j<i+4;j++){
+      const ao=.62+.38*T.MathUtils.smoothstep(pos.getY(j),-.02,2.2);
+      color.setXYZ(j,color.getX(j)*red*ao,color.getY(j)*green*ao,color.getZ(j)*blue*ao);
+    }
+  }
 }

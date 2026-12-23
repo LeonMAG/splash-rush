@@ -182,7 +182,7 @@ export function createFX(scene){
     for(let i=0;i<2;i++){
       const age=(f-.11*i)*1.13;
       if(age<=0||age>=1)continue;
-      const s=i?1:-1,x=premier?s*8.15:max(-11,min(11,p.x+s*3.8)),z=world.open?Math.sign(p.z)*(world.halfZ-1.1):premier?Math.sign(p.z)*36.9:max(-19,min(19,p.z));
+      const s=i?1:-1,x=world.open&&world.mode===1?s*13.8:premier?s*8.15:max(-11,min(11,p.x+s*3.8)),z=world.open?Math.sign(p.z)*(world.halfZ-1.1):premier?Math.sign(p.z)*36.9:max(-19,min(19,p.z));
       for(let j=0;j<(premier?31:13);j++){
         const a=j*2.39996+p.seed,h=(premier?8:4.4)+3.8*(.5+.5*sin(j*4.82)),r=age*(3+1.65*sin(j*5));
         const u=x+r*cos(a),v=.15+max(.2,p.y)+h*age*(2.5-1.6*age),w=z+r*sin(a);

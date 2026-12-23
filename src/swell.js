@@ -34,7 +34,7 @@ export function rideWave(m,p,dt){
   p.surf=Math.max(0,(p.surf||0)-dt);
   const d=crestDistance(p.x,p.z,m.time),last=p.crest;
   p.crest=d;
-  if(!m.wave||m.map==='lagoon'||p.out>0||p.tumble>0)return;
+  if(!m.wave||m.map==='lagoon'||m.time<m.breakerGrace||p.out>0||p.tumble>0)return;
   const storm=m.map==='storm';
   if(d<5&&d>-6&&p.y<.2)p.vz+=dt*(storm?7.3:3.1)*Math.cos(d*.26);
   if(last===undefined||last<=0||d>0||d< -3)return;

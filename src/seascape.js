@@ -1,3 +1,4 @@
+import {OPEN} from './pitch.js';
 import * as T from 'three';
 import {createWater,waterContact} from './water.js';
 import {swellGLSL,swellY} from './swell.js';
@@ -30,9 +31,12 @@ function grid(){
 }
 
 const vertex=waterContact+swellGLSL+/* glsl */`
-uniform float venue;
+uniform float venue,mode;
+uniform vec3 sun;
+varying float shade;
 void main(){
-  vec2 p=position.xz;
+  float scale=mode>.5&&mode<1.5?2.:1.;
+  vec2 p=position.xz*scale;
   vec4 kx=vec4(.50,-1.15,1.75,.30);
   vec4 kz=vec4(.92,.43,.90,-2.36);
   vec4 phases=kx*p.x+kz*p.y+vec4(-2.27,-1.68,2.60,2.87)*t;
@@ -40,17 +44,27 @@ void main(){
   vec2 k5=vec2(3.20,.33);
   float phi5=dot(k5,p)-2.5*t;
   float smallFactor=venue<.5?.73:venue<1.5?1.:1.26;
-  smallFactor*=1.-smoothstep(66.,158.,length(p));
+  smallFactor*=1.-smoothstep(66.,158.,length(p)/scale);
   float y=(dot(ampl,sin(phases))+.018*sin(phi5))*smallFactor;
   vec4 d=ampl*cos(phases);
   slope=(vec2(dot(d,kx),dot(d,kz))+.018*k5*cos(phi5))*smallFactor;
   float height=swellY(p,t,wave,venue);
   vec2 shift=vec2(.13,0.);
   vec2 gradient=(vec2(swellY(p+shift,t,wave,venue),swellY(p+shift.yx,t,wave,venue))-height)/.13;
-  float decay=1.-smoothstep(51.,110.,max(abs(p.x),abs(p.y)));
+  float decay=1.-smoothstep(56.,110.,max(abs(p.x),abs(p.y))/scale);
   y+=height*decay;
   slope+=gradient*decay;
   interact(p,slope);
+  // A soft penumbra follows the boat rather than a fixed screen point.
+  shade=0.;
+  vec2 along=normalize(sun.xz);
+  for(int i=0;i<4;i++){
+    vec2 delta=p-actors[i].xy;
+    if(wet[i].x<=0.||dot(delta,delta)>81.)continue;
+    float lengthScale=venue<.5?2.45:3.85;
+    vec2 local=vec2(dot(delta,along)/lengthScale+.87,dot(delta,vec2(-along.y,along.x))/1.18);
+    shade=max(shade,wet[i].x*(1.-smoothstep(.15,1.14,dot(local,local))));
+  }
   crest=max(.0,height*.44+max(0.,-gradient.y)*.65)*decay+.65*contact.x;
   surface=vec3(p.x,y,p.y);
   gl_Position=projectionMatrix*viewMatrix*vec4(surface,1.);
@@ -58,10 +72,14 @@ void main(){
 
 const fragment=/* glsl */`
 uniform float venue,mode,flash;
+uniform sampler2D radiance;
+varying float shade;
+const vec2 pitchHalf=vec2(${OPEN.x.toFixed(1)},${OPEN.z.toFixed(1)});
+const float mouth=${OPEN.mouth.toFixed(1)},bar=${OPEN.bar.toFixed(1)};
 uniform vec3 sun,skyHigh,haze,deeps,shallows,sunlight;
 float blip(float x,float r){float f=x/r;return 1./(1.+f*f);}
 float edgeAt(vec2 xy,vec2 extent){
-  float r=mode<.5?.55:8.;
+  float r=mode<.5?.55:mode<1.5?${OPEN.corner.toFixed(1)}:8.;
   vec2 a=abs(xy)-extent+r;
   return r-length(max(a,0.))-min(max(a.x,a.y),0.);
 }
@@ -77,19 +95,23 @@ vec3 markings(vec2 p,float edge){
     float sideline=rule(edge-1.,.111);
     markings+=line*(.55*attack+.91*sideline);
   }else if(mode<1.5){
-    float midway=max(rule(p.y,.128),rule(ring-9.2,.166));
-    float box=length(max(q*vec2(1.,-1.)+vec2(-7.3,52.),0.));
-    float zone=rule(box-11.,.188);
-    float sideline=rule(edge-.8,.112)*(1.-smoothstep(50.,52.,q.y)*(1.-smoothstep(9.,9.2,q.x)));
-    float spot=1.-smoothstep(.31,.44,min(ring,length(vec2(p.x,q.y-41.))));
-    markings+=line*(midway*.75+spot*.95)+(.3+accent*.48)*max(zone,sideline);
-    markings+=accent*(.105*blip(box-11.,.79)+.035*blip(ring-9.2,.84));
+    float midway=max(rule(p.y,.198),rule(ring-16.5,.245));
+    float box=length(max(q*vec2(1.,-1.)+vec2(-mouth,pitchHalf.y),0.));
+    float zone=rule(box-18.5,.29);
+    float sideline=rule(edge-1.3,.19)*(1.-smoothstep(pitchHalf.y-3.,pitchHalf.y,q.y)*(1.-smoothstep(mouth-.25,mouth,q.x)));
+    float spot=1.-smoothstep(.57,.74,min(ring,length(vec2(p.x,q.y-pitchHalf.y+18.5))));
+    // Short, broken tactical lines make the far half legible at speed.
+    float wing=rule(q.y-48.,.116)*smoothstep(16.,34.,q.x)*(1.-smoothstep(2.2,2.4,mod(q.x,4.6)));
+    markings+=line*(midway*.75+spot*.95)+(.3+accent*.48)*max(zone,sideline)+accent*.33*wing;
+    markings+=accent*(.105*blip(box-18.5,1.26)+.035*blip(ring-16.5,1.35));
   }
   return markings*(1.-smoothstep(-.16,.19,-edge));
 }
 
 void main(){
-  vec2 p=surface.xz,extent=mode<.5?vec2(16.,24.):vec2(32.,52.);
+  bool football=mode>.5&&mode<1.5;
+  float scale=football?2.:1.;
+  vec2 p=surface.xz,extent=mode<.5?vec2(16.,24.):football?pitchHalf:vec2(32.,52.);
   float wall=edgeAt(p,extent);
   vec3 eye=normalize(cameraPosition-surface);
   vec4 a=texture2D(atlas,p*vec2(.049,.071)+t*vec2(.006,-.021));
@@ -100,7 +122,8 @@ void main(){
   vec3 normal=normalize(vec3(-n.x,1.,-n.y));
   vec3 ray=reflect(-eye,normal);
   float grazing=1.-clamp(dot(eye,normal),0.,1.);
-  float fresnel=grazing*grazing;
+  float f2=grazing*grazing;
+  float fresnel=.026+.974*f2*f2*grazing;
   vec2 bed=p-(.42+.07*surface.y)*eye.xz+.6*slope+.23*warp+.054*tiny;
   vec2 uv=bed*.052+warp*.032+t*vec2(.003,.005);
   vec4 c=texture2D(atlas,uv);
@@ -113,13 +136,15 @@ void main(){
   water+=vec3(.067,.224,.183)*caustic*(.57+.53*depth)*(venue>1.5?.58:1.);
   vec3 tapeMarks=markings(bed,edgeAt(bed,extent));
   vec3 accent=team(p.y);
-  float cutoff=1.-smoothstep(52.,116.,length(p));
+  float cutoff=1.-smoothstep(52.,116.,length(p)/scale);
   water+=accent*(.071*shelf+.024*a.a)*cutoff;
-  // Analytic reflections from sky, shoreline and the buoy lights.
-  vec3 sky=mix(haze,skyHigh,smoothstep(.016,.44,ray.y));
-  float forest=.063+.043*sin(ray.x*14.+ray.z*7.)+.027*sin(ray.z*51.+ray.x*22.);
-  vec3 hilly=mix(deeps*.5,skyHigh*.59,.28+.56*a.a);
-  sky=mix(hilly,sky,smoothstep(forest-.05,forest+.11,ray.y));
+  // Angular light probe. Correct parallax at the shore, retaining the
+  // true direction of the distant sky. No mirror pass or screen readback.
+  vec3 probeRay=normalize(ray+vec3(p.x,0.,p.y)*(1.-smoothstep(.16,.51,ray.y))/(86.*scale));
+  vec2 lookup=vec2(atan(probeRay.z,probeRay.x)*.15915494+.5,asin(clamp(probeRay.y,-1.,1.))*.31830989+.5);
+  vec3 light=texture2D(radiance,lookup).rgb;
+  vec3 sky=mix(light,skyHigh,.07);
+  // Nearby moving rotors, floating beacons and luminous goalposts.
   vec2 distanceToSides=(extent-sign(ray.xz)*p)/max(abs(ray.xz),vec2(.001));
   float travel=max(.001,min(distanceToSides.x,distanceToSides.y));
   vec3 rail=surface+ray*travel;
@@ -128,32 +153,53 @@ void main(){
   float width=mix(extent.x*.125,extent.y*.125,side);
   float hotspot=blip(abs(fract(span/width+.5)-.5),.084);
   vec3 tape=team(rail.z)*blip(rail.y-.3,.5)*(.14+.94*hotspot);
-  float turbines=blip(abs(mod(rail.z+(mode<.5?12.:24.),mode<.5?12.:24.)-(mode<.5?6.:12.))-3.,.84);
-  tape+=vec3(.059,.58,.94)*side*turbines*blip(rail.y-4.,3.);
+  float spacing=mode<.5?12.:football?48.:24.;
+  float radius=mode<.5?2.56:football?5.95:3.88;
+  vec2 wheel=vec2(mod(rail.z,spacing)-spacing*.5,rail.y-radius);
+  float turbines=blip(length(wheel)-radius,.83)*side;
+  tape+=vec3(.078,.64,1.)*turbines;
   if(mode>.5&&mode<1.5){
-    float frame=max(blip(abs(rail.x)-9.,.79)*(1.-smoothstep(7.5,9.,rail.y)),
-                    blip(rail.y-7.6,.68)*(1.-smoothstep(8.7,10.,abs(rail.x))));
+    float frame=max(blip(abs(rail.x)-mouth,.87)*(1.-smoothstep(bar-.1,bar+1.4,rail.y)),
+                    blip(rail.y-bar,.76)*(1.-smoothstep(mouth-.3,mouth+1.,abs(rail.x))));
     tape+=(1.-side)*team(rail.z)*frame*1.52;
   }
-  sky+=tape*cutoff*(.42+.93*glitter);
-  water=mix(water,sky,min(.86,.053+.85*fresnel));
+  sky+=tape*cutoff*(.42+.93*glitter)*smoothstep(-2.,.4,wall);
+  // Sunlight is occluded by the shroud near each lane. Direction and
+  // softness of the contact shadows follow the sky and local wave slope.
+  vec2 fan=vec2(abs(p.x)-extent.x-1.9,mod(p.y,spacing)-spacing*.5);
+  fan+=vec2(sign(p.x)*sun.x,sun.z)*(radius*1.03);
+  float distanceToRotor=length(fan/vec2(.74,1.14))/radius;
+  float occlusion=max(.46*shade,.44*(1.-smoothstep(.5,1.28,distanceToRotor))*(1.-smoothstep(extent.y,extent.y+2.,abs(p.y))));
+  float bands=.92+.08*smoothstep(-.8,.85,sin(.098*p.y+.054*p.x+1.3*a.a+t*.103));
+  water*=bands*(1.-occlusion);
+  water=mix(water,sky,min(.91,.077+.86*fresnel+.22*f2));
   float angle=max(.0,dot(ray,sun));
-  float path=pow(angle,85.)*.38+pow(angle,560.)*1.98;
+  float path=pow(angle,44.)*.29+pow(angle,295.)*.76+pow(angle,1120.)*4.43;
+  vec3 flatRay=vec3(-eye.x,eye.y,-eye.z);
+  float spread=max(0.,dot(normalize(flatRay.xz+vec2(.0001)),normalize(sun.xz)));
+  float corridor=pow(spread,49.)*(1.-smoothstep(.16,.8,eye.y));
+  float translucence=smoothstep(.15,.83,crest)*max(.0,dot(-eye.xz,sun.xz));
   float sparkle=smoothstep(.21,.41,abs(n.x)+abs(n.y)*.65)*smoothstep(.65,.91,b.a+.27*a.b);
-  water+=sunlight*(path+.47*sparkle);
+  water+=sunlight*(path+.33*sparkle+corridor*(.06+.28*glitter))*(1.-occlusion);
+  water+=vec3(.059,.34,.275)*translucence*(.51+.49*glitter);
+  water+=vec3(.032,.122,.16)*blip(abs(p.x)-extent.x,.42)*turbines;
   water+=tapeMarks*(.85-.15*fresnel);
   water+=vec3(.047,.128,.162)*smoothstep(.12,.33,n.y+.16*warp.x)*(.18+.82*glitter);
   float broken=blip(wall+1.11*dot(n,p/max(.01,length(p)))-.15,.88);
-  float crossgate=mode>.5&&mode<1.5?smoothstep(8.9,9.12,abs(p.x)):1.;
+  float crossgate=mode>.5&&mode<1.5?smoothstep(mouth-.1,mouth+.15,abs(p.x)):1.;
   water+=accent*broken*(.17+.43*glitter)*crossgate;
   float grain=b.a*.36+a.a*.28+.18*a.b+.18*b.b;
   float froth=blip(wall-.14+.28*warp.x,.154)*smoothstep(.26,.65,grain);
   float cap=smoothstep(.46,1.12,crest+.22*(a.a-.5))*smoothstep(.15,.55,grain);
   water=contactColor(water,grain,n);
   water=mix(water,vec3(.67,.934,1.),clamp(.86*froth*crossgate+.93*cap,0.,1.));
-  float horizon=smoothstep(113.,264.,length(p));
+  float horizon=smoothstep(113.,264.,length(p)/scale);
   water=mix(water,haze,horizon*.91);
   water+=flash*vec3(.17,.28,.52)*(.21+.79*fresnel);
+  // Compress only the shoulder. Highlights keep their hue without
+  // flattening midtones or clipping bright cloud reflections to white.
+  vec3 headroom=max(water-.68,0.);
+  water=min(water,vec3(.68))+.32*(1.-exp(-headroom*3.125));
   gl_FragColor=vec4(water,1.);
   #include <colorspace_fragment>
 }`;
@@ -172,9 +218,9 @@ export function makeSea(scene,uniforms){
 // Released from the moving lip at their own birth time, the droplets retain
 // forward momentum and fall back under gravity as the swell passes them.
 function breakerMist(scene,uniforms){
-  const count=630,attributes=new Float32Array(count*3);
+  const count=1890,attributes=new Float32Array(count*3);
   for(let i=0;i<count;i++){
-    attributes[i*3]=(i*.61803398875%1-.5)*89;
+    attributes[i*3]=(i*.61803398875%1-.5)*156;
     attributes[i*3+1]=i*.7548776662%1;
     attributes[i*3+2]=i*.569840291%1;
   }
@@ -183,20 +229,24 @@ function breakerMist(scene,uniforms){
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms,
     vertexShader:swellGLSL+/* glsl */`
-      uniform float clock,venue;
+      uniform float clock,venue,mode;
       varying float strength;
       void main(){
         float x=position.x,seed=position.y,power=position.z;
         float age=fract(clock*(1.9+seed*.9)+seed*15.3);
         float birth=clock-age*(.4+.22*power);
         float z=-crestDistance(vec2(x,0.),birth);
+        // A 208 m field can contain both the breaking wave and its successor.
+        bool big=mode>.5&&mode<1.5;
+        if(big&&abs(z)>49.&&mod(float(gl_VertexID),2.)>.5)z-=172.*sign(z);
         float y=swellY(vec2(x,z),birth,1.,venue);
         float scale=venue>1.5?1.:.54;
         vec3 p=vec3(x+.55*age*sin(115.*seed),y+scale*age*(1.-age)*(1.12+power*4.4),z+age*(2.1+3.*seed));
         vec4 v=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(scale*(87.+79.*power)/max(2.,-v.z),1.,21.);
-        strength=sin(age*3.141592)*(.33+.5*seed)*(1.-smoothstep(54.,70.,abs(z)));
+        float fade=1.-smoothstep(big?105.:54.,big?123.:70.,abs(z));
+        strength=sin(age*3.141592)*(.29+.45*seed)*fade*(1.-smoothstep(big?65.:32.,big?75.:43.,abs(x)));
       }`,
     fragmentShader:/* glsl */`
       varying float strength;

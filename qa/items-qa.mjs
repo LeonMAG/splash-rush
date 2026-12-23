@@ -26,7 +26,7 @@ const read=()=>run(()=>{
     a:panel('item1'),b:panel('item2'),notice:panel('message'),
   };
 });
-async function start(local,loot){
+async function start(local,loot,hold=false){
   await run(local=>{
     const click=id=>document.getElementById(id).click();
     if(lab.state==='playing'){click('pause');click('exit');}
@@ -34,7 +34,7 @@ async function start(local,loot){
   },local);
   await page.waitForFunction(()=>window.lab?.state==='playing',null,{polling:50,timeout:20000});
   const ready=await run(rolls=>{
-    lab.step(2.94);
+    lab.step(lab.match.timer+.075);
     const m=lab.match;
     if(!m.open||!m.premier||m.ps.length!==4||m.phase!=='live')throw Error('Missing open Premier match');
     m.botClock=20;m.botInputs=m.ps.map(()=>({x:0,z:0,jump:false,boost:false}));
@@ -55,9 +55,24 @@ async function start(local,loot){
   assert.deepEqual(s.active,['','','','']);
   assert.ok(s.a.on&&s.a.icon);
   assert.equal(s.b.on,local);
-  assert.ok(s.notice.on);
-  assert.match(s.notice.text,/Listo/);
-  return s;
+  assert.match(s.a.text,/Sorpresa.*Usar al salir/);
+  if(local)assert.match(s.b.text,/Sorpresa.*Usar al salir/);
+  assert.doesNotMatch(s.notice.text,/Listo/);
+  if(hold)return s;
+  await run(()=>lab.step(.32));
+  const pending=await read();
+  assert.ok(pending.a.time>.29&&pending.a.time<.38);
+  if(local)await snap('rolling-local');
+  else await snap('rolling-'+await run(()=>innerWidth));
+  await run(()=>lab.step(.72));
+  const result=await read();
+  assert.doesNotMatch(result.a.text,/Sorpresa/);
+  assert.deepEqual(result.items,loot);
+  if(!local){
+    assert.ok(result.notice.on);
+    assert.match(result.notice.text,/Listo/);
+  }
+  return result;
 }
 async function aimBall(id){
   await run(id=>{
@@ -96,7 +111,7 @@ async function open(touch=false){
     window.padsSim=[];
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>padsSim});
   });
-  await page.goto(new URL('../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL(process.env.LAB_HTML||'../dist/laboratorio.html',import.meta.url).href);
   await run(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important}'});
 }
@@ -140,7 +155,27 @@ async function touchControls(){
 
 try{
   await open();
-  let s=await start(false,['pulse','shield','turbo','shield']);
+  let s=await start(true,['magnet','pulse','turbo','shield'],true);
+  await key('q',true);await key('q',false);
+  await run(()=>lab.step(.37));
+  s=await read();
+  assert.match(s.a.text,/Uso automático/);
+  assert.match(s.b.text,/Usar al salir/);
+  await page.keyboard.press('Escape');
+  await tick();await tick();
+  assert.equal((await read()).a.time,s.a.time);
+  await page.keyboard.press('Escape');
+  await run(()=>lab.step(.6));
+  s=await read();
+  assert.equal(s.active[0],'magnet');assert.equal(s.items[1],'pulse');
+  await snap('queued');
+  await run(()=>{const click=id=>document.getElementById(id).click();click('pause');click('opts');click('opt-reduce');click('ok');click('resume');});
+  await start(false,['pulse','shield','turbo','shield'],true);
+  assert.equal(await run(()=>document.querySelectorAll('#item1 .belt').length),0);
+  assert.equal(await run(()=>document.querySelectorAll('#item1 .reel.still').length),1);
+  await run(()=>{lab.step(1.05);const click=id=>document.getElementById(id).click();click('pause');click('opts');click('opt-reduce');click('ok');click('resume');});
+  console.log('Queued use, pause, independent second player, reduced motion OK.');
+  s=await start(false,['pulse','shield','turbo','shield']);
   assert.match(s.a.text,/Pulso/);
   await key('q',true);await key('q',false);
   await run(()=>lab.step(.93));
@@ -154,7 +189,7 @@ try{
   s=await start(true,['magnet','shield','turbo','shield']);
   assert.match(s.a.text,/Imán.*Q.*LB.*Usar/);
   assert.match(s.b.text,/Escudo.*\..*LB.*Usar/);
-  assert.match(s.notice.text,/J2.*Escudo/);
+  assert.doesNotMatch(s.notice.text,/J2.*Escudo/);
   await snap('local');
   await aimBall(0);
   await key('q',true);

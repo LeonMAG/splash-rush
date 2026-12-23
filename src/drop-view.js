@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {FOOTBALL_DROPS} from './items.js';
 import {mesh,texture} from './arena.js';
 
 const {sin,cos,PI}=Math;
@@ -12,6 +13,9 @@ function treasure(){
     c.lineJoin='round';
     c.lineWidth=12;c.strokeStyle='#e2ffff';c.strokeRect(12,12,232,232);
     c.lineWidth=7;c.strokeStyle='#25237e';c.strokeRect(24,24,208,208);
+    // The foiled upper bevel reads as a corner even at long range.
+    c.fillStyle='#c9ffff4d';c.beginPath();c.moveTo(20,21);c.lineTo(219,21);c.lineTo(20,110);c.fill();
+    c.fillStyle='#2218738e';c.beginPath();c.moveTo(235,168);c.lineTo(235,235);c.lineTo(106,235);c.fill();
     c.translate(128,129);
     c.beginPath();
     for(let i=0;i<8;i++){
@@ -26,8 +30,14 @@ function treasure(){
 
 export function createDrops(parent){
   const pool=new T.Group();parent.add(pool);
-  const crate=new T.InstancedMesh(new RoundedBoxGeometry(1.48,1.48,1.48,2,.19),new T.MeshBasicMaterial({map:treasure()}),18);
-  const ring=new T.InstancedMesh(new T.RingGeometry(1.07,1.22,32),new T.MeshBasicMaterial({color:0x93faff,transparent:true,opacity:.87,depthWrite:false,side:T.DoubleSide}),18);
+  const foil=treasure();
+  const crate=new T.InstancedMesh(new RoundedBoxGeometry(1.48,1.48,1.48,2,.19),new T.MeshPhongMaterial({map:foil,emissiveMap:foil,emissive:0xffffff,emissiveIntensity:.32,specular:0xa8efff,shininess:54}),FOOTBALL_DROPS);
+  const ring=new T.InstancedMesh(new T.RingGeometry(1.07,1.22,32),new T.MeshBasicMaterial({color:0x93faff,transparent:true,opacity:.87,depthWrite:false,side:T.DoubleSide}),FOOTBALL_DROPS);
+  // At most four pilots can each be collecting a crate in this half-second.
+  const shards=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({toneMapped:false}),48);
+  const gold=new T.Color(0xfff463),cyan=new T.Color(0x75fbff),rose=new T.Color(0xf19bff);
+  for(let i=0;i<48;i++)shards.setColorAt(i,i%3===0?gold:i%3===1?cyan:rose);
+  shards.frustumCulled=false;pool.add(shards);
   const tmp=new T.Object3D();
   crate.frustumCulled=ring.frustumCulled=false;pool.add(crate,ring);
   const effects=Array.from({length:4},()=>{
@@ -51,17 +61,33 @@ export function createDrops(parent){
     pool.visible=!!m.open&&m.mode!==3;
     if(!pool.visible)return;
     const t=reduce?0:m.time;
-    let count=0;
+    let count=0,pieces=0;
+    const size=m.mode===1?1.19:m.mode===0?.81:1;
     for(const d of m.drops){
-      if(d.wait>0)continue;
+      if(d.wait>0){
+        const age=(m.time-d.collectedAt)/.49;
+        if(!reduce&&age>=0&&age<1&&pieces<48){
+          const h=surface(d.x,d.z)+1.4;
+          for(let j=0;j<12;j++){
+            const angle=j*PI/6+.72*age;
+            const r=(.62+age*(2.5+.43*(j%3)))*size;
+            tmp.position.set(d.x+r*sin(angle),h+age*(4+j%4)-5*age*age,d.z+r*cos(angle));
+            tmp.rotation.set(angle+age*7,j+age*12,angle*.6);
+            const k=.27*(1-age)*size;tmp.scale.set(k*.55,k*1.72,k*.68);tmp.updateMatrix();
+            shards.setMatrixAt(pieces++,tmp.matrix);
+          }
+        }
+        continue;
+      }
       const {x,z}=d,y=surface(x,z);
       tmp.position.set(x,y+1.53+sin(t*3+x)*.18,z);
       tmp.rotation.set(.21+sin(z+t)*.084,t*.88+x,.18);
-      tmp.scale.setScalar(m.mode===0?.81:1);tmp.updateMatrix();
+      tmp.scale.setScalar(size);tmp.updateMatrix();
       crate.setMatrixAt(count,tmp.matrix);
       tmp.position.y=y+.13;tmp.rotation.set(-PI/2,0,0);
-      tmp.scale.setScalar(1+.12*sin(t*4+z));tmp.updateMatrix();ring.setMatrixAt(count++,tmp.matrix);
+      tmp.scale.setScalar(size*(1+.12*sin(t*4+z)));tmp.updateMatrix();ring.setMatrixAt(count++,tmp.matrix);
     }
+    shards.visible=pieces>0;shards.count=pieces;if(pieces)shards.instanceMatrix.needsUpdate=true;
     for(const mesh of [ring,crate]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;}
     effects.forEach(({root,aim,bubble,trail},i)=>{
       const p=m.ps[i],key=p?.active||(p?.safe>0?'shield':'');

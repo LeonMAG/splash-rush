@@ -21,7 +21,7 @@ const SCORE = [
 ];
 const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 const unit = x => Math.max(0, Math.min(1, x || 0));
-const cooldown = {tap:.035, turbo:.21, wave:1.2, splash:.13, pickup:.07, win:1, lose:1,
+const cooldown = {rollTick:.024,rollStart:.06,loot:.08,tap:.035, turbo:.21, wave:1.2, splash:.13, pickup:.07, win:1, lose:1,
   break:.072, clear:.6, bumper:.13};
 
 export function createSound() {
@@ -295,6 +295,52 @@ export function createSound() {
       mallet(fx, t + interval * i, n, level, i === notes.length-1 ? tail : interval * 2.7));
 
     switch (name) {
+      case 'walkout': {
+        // A two-beat sting in the same key as the music. A short swell
+        // leaves room for the first countdown number and the starter.
+        const left=bus(fx,.76,-.55),right=bus(fx,.76,.55);
+        tone(fx,t,bass,147,73,.2,.6,.011);
+        wash(left,t,340,2700,.19,.66,.23,.72);
+        wash(right,t+.05,510,4900,.17,.76,.29,.8);
+        for(const [i,n] of [57,62,69,74].entries()){
+          const t0=t+.089*i,f=hz(n);
+          tone(i%2?left:right,t0,strings,f*.968,f,.106,.47,.026,.13);
+          mallet(fx,t0,n+12,.072,.33);
+        }
+        break;
+      }
+      case 'wipe': {
+        const left=bus(fx,1,-.56),right=bus(fx,1,.56);
+        wash(left,t,430,4800,.21,.17,.053,.67);
+        wash(right,t+.045,5200,380,.24,.199,.046,.74);
+        tone(fx,t+.084,'sine',345,65,.112,.156,.003);
+        break;
+      }
+      case 'rollStart': {
+        const out=local();
+        tone(out,t,'sine',275,790,.147,.122,.003,.84);
+        wash(out,t,1200,6200,.16,.135,.009,1.3);
+        break;
+      }
+      case 'rollTick': {
+        const out=local(),i=Math.max(0,Math.min(8,(field?.step??1)-1));
+        const note=[66,69,71,74,76,78,81,83,85][i];
+        const f=hz(note);
+        // Brief, pitched ratchet teeth. No future tooth is scheduled,
+        // so pausing or losing the crate cannot leave a phantom reveal.
+        tone(out,t,'triangle',f*1.28,f,.165+.007*i,.065+.004*i,.002,.16);
+        wash(out,t,5300,2100,.105,.027,.001,1.55);
+        break;
+      }
+      case 'loot': {
+        const out=local();
+        tone(out,t,bass,220,110,.095,.24,.002);
+        mallet(out,t,74,.11,.3);
+        mallet(out,t+.029,81,.089,.29);
+        mallet(out,t+.068,86,.112,.42);
+        wash(out,t,1900,7600,.108,.26,.057,1.4);
+        break;
+      }
       case 'tap':
         tone(fx, t, 'sine', 830, 565, .114, .087, .002);
         tone(fx, t + .017, 'sine', 1500, 1210, .046, .069);
@@ -366,7 +412,6 @@ export function createSound() {
         break;
       }
       case 'reload':
-      case 'loot':
       case 'surf':
       case 'pickup':
         chime([74, 81, 86], .067, .117*(field?.volume??1), .37);
@@ -425,7 +470,7 @@ export function createSound() {
         break;
       default: return;
     }
-    if (song && ['point','smash','go','pickup','clear'].includes(name)) {
+    if (song && ['point','smash','go','pickup','clear','loot','walkout'].includes(name)) {
       const gain = song.beat.gain;
       gain.cancelScheduledValues(t);
       gain.setTargetAtTime(.55, t, .015);
