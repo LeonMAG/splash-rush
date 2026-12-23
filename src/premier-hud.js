@@ -1,0 +1,55 @@
+const $=id=>document.getElementById(id);
+const names=['J1','J2','Nilo','Sol'];
+const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
+export function makeTelecast(){
+  const layer=$('markers');
+  const tags=names.map((name,i)=>{
+    const el=document.createElement('span');
+    el.className='pilotTag'+(i%2?' coral':'');el.textContent=name;layer.append(el);return el;
+  });
+  return (m,view,wide)=>{
+    const playing=m.premier&&m.phase!=='over';
+    const replay=playing&&view.replay;
+    const show=playing&&!replay&&m.phase!=='point';
+    layer.hidden=!show;
+    $('replay').hidden=!replay;document.body.classList.toggle('replaying',!!replay);
+    if(!playing)return;
+    const seconds=Math.ceil(m.remaining);
+    $('goal').textContent=m.overtime?'ORO':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    $('goal').classList.toggle('urgent',seconds<=15);
+    if(replay){$('velocity').textContent=replay.speed+' km/h';return;}
+    if(!show)return;
+    const placed=[],shared=m.local||wide;
+    const ball=view.project(m.b.x,m.b.y,m.b.z);
+    const r=clamp(innerHeight*.024,12,22);
+    for(const p of m.ps){
+      const tag=tags[p.id];
+      const q=view.project(p.x,p.y+(shared?1.95:2.55),p.z);
+      let y=q.y-3;
+      tag.hidden=(!shared&&!p.id)||q.depth>1||q.depth<0||q.x<.025*innerWidth||q.x>.975*innerWidth||y<30||y>.98*innerHeight;
+      if(tag.hidden)continue;
+      if(p.id===1)tag.textContent=m.local?'J2':'Kai';
+      if(!p.id)tag.textContent=m.local?'J1':'Tú';
+      if(Math.abs(q.x-ball.x)<r*2.2&&Math.abs(y-ball.y)<r*2)y=ball.y-r*2;
+      for(const [x,py] of placed)if(Math.abs(x-q.x)<3*r&&Math.abs(y-py)<1.36*r)y=py-r*1.52;
+      placed.push([q.x,y]);tag.style.transform='translate3d('+Math.round(q.x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)';
+      tag.classList.toggle('small',shared&&p.id>=(m.local?2:1)||(!shared&&p.flip>0));
+    }
+  };
+}
+export function mapTeams(c,m){
+  c.save();
+  c.scale(2.84,2.84);
+  c.beginPath();c.roundRect(-24,-38,48,76,8);
+  c.fillStyle='#153979ba';c.fill();c.strokeStyle='#77eaff99';c.lineWidth=.6;c.stroke();
+  c.beginPath();c.moveTo(-24,0);c.lineTo(24,0);c.moveTo(7,0);c.arc(0,0,7,0,Math.PI*2);c.stroke();
+  c.fillStyle='#ff6761';c.fillRect(-7.5,-39,15,2);
+  c.fillStyle='#36cfff';c.fillRect(-7.5,37,15,2);
+  for(const pad of m.pads)if(pad.wait<=0){c.fillStyle='#f9ff61';c.fillRect(pad.x-.65,pad.z-.65,1.3,1.3);}
+  for(const p of m.ps){
+    c.save();c.translate(p.x,p.z);c.rotate(p.angle);
+    c.beginPath();c.moveTo(0,-4);c.lineTo(2.75,2.6);c.lineTo(0,1.65);c.lineTo(-2.75,2.6);c.closePath();
+    c.fillStyle=p.id%2?'#ff5362':'#24caff';c.strokeStyle=p.id?'#071344':'white';c.lineWidth=1.5;c.stroke();c.fill();c.restore();
+  }
+  c.beginPath();c.arc(m.b.x,m.b.z,2.7,0,Math.PI*2);c.lineWidth=1.1;c.strokeStyle='#020b32';c.stroke();c.fillStyle='#fff';c.fill();c.restore();
+}

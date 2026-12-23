@@ -1,0 +1,13 @@
+import {build} from 'esbuild';
+import fs from 'node:fs';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+const read=path=>fs.readFileSync(path,'utf8');
+const inline=(file,type)=>'data:'+type+';base64,'+fs.readFileSync('assets/'+file).toString('base64');
+const css=read('src/style.css').replace('COVERART',inline('cover.png','image/png')).replace('BAYART',inline('bay.jpg','image/jpeg')).replace('RACEFONT',inline('race.woff2','font/woff2')).replace('UIFONT',inline('archivo.woff2','font/woff2'));
+const dev=process.argv.includes('--dev');
+const r=await build({entryPoints:['src/main.js'],bundle:true,format:'iife',target:'es2020',minify:!dev,legalComments:'inline',write:false,external:['node:module'],define:{__LAB__:String(dev),'globalThis.process':'undefined','import.meta.url':'document.baseURI'}});
+const licenses=fs.readdirSync('terceros').filter(f=>!f.startsWith('barlow-')).sort().map(f=>f+'\n'+read('terceros/'+f)).join('\n\n');
+const html=read('src/shell.html').replace('/*STYLE*/',()=>css).replace('/*CODE*/',()=>r.outputFiles[0].text.replaceAll(/<\/script/gi,'<\\/script')).replace('</html>',()=>'<!--\n'+licenses.replaceAll('--','—')+'\n-->\n</html>');
+fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/'+(dev?'laboratorio':'Splash-Rush')+'.html',html);
+console.log('HTML autónomo · '+Math.round(Buffer.byteLength(html)/1024)+' KiB');

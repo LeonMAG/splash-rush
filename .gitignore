@@ -1,0 +1,16 @@
+node_modules/
+.env*
+.vercel/
+*.pem
+*.key
+.DS_Store
+splashrush/
+envio/
+verificacion/
+dist/
+outputs/
+qa/*
+!qa/*.mjs
+assets/Barlow*
+assets/barlow*
+*.log
