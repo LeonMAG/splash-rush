@@ -1,8 +1,10 @@
 import {chromium} from 'playwright';
-import fs from 'node:fs';
+import assert from 'node:assert/strict';
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1366,height:768},deviceScaleFactor:1});
-page.on('pageerror',err=>console.error(err.message));page.on('console',e=>{if(e.type()==='error')console.error(e.text().slice(0,480))});
+const errors=[];
+page.on('pageerror',err=>errors.push(err.message));
+page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,480));});
 await page.context().setOffline(true);
 await page.addInitScript(()=>{
   let todo=[],now=0;
@@ -25,6 +27,7 @@ try{
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important}'});
   const run=fn=>page.evaluate(fn);
+  await run(()=>{for(const id of ['mapChoice','map-classic'])document.getElementById(id).click();});
   const start=async local=>{
     await page.evaluate(local=>{
       const click=id=>document.getElementById(id).click();control([]);
@@ -32,6 +35,7 @@ try{
       click('sport-5');click(local?'local':'cpu');click('play');tick();tick();
     },local);
     await page.waitForFunction(()=>lab.state==='playing',null,{polling:50,timeout:10000});
+    assert.deepEqual(await run(()=>[lab.match.map,lab.match.open,lab.match.premier]),['classic',false,true]);
     await run(()=>lab.step(3.2));
   };
   await start(false);
@@ -47,11 +51,17 @@ try{
     m.botClock=3;m.botInputs=m.ps.map(()=>({x:0,z:0,boost:false,jump:false}));
     lab.step(1.32);
   });
-  const result=async()=>console.log(await run(()=>[lab.match.phase,lab.match.timer,lab.match.score,lab.view.replay?.speed,lab.match.b.z,lab.match.remaining]));
-  await result();await snap('goal');
-  await run(()=>lab.step(.86));await result();await snap('replay');
-  await run(()=>lab.step(.88));await result();await snap('replay2');
-  await run(()=>lab.step(1.14));await result();await snap('new');
+  const result=async(phase,replaying=false)=>{
+    const state=await run(()=>[lab.match.phase,lab.match.timer,lab.match.score,lab.view.replay?.speed,lab.match.b.z,lab.match.remaining]);
+    console.log(state);
+    assert.equal(state[0],phase);
+    assert.deepEqual(state[2],[1,0]);
+    assert.equal(state[3]>0,replaying);
+  };
+  await result('point');await snap('goal');
+  await run(()=>lab.step(.86));await result('point',true);await snap('replay');
+  await run(()=>lab.step(.88));await result('point',true);await snap('replay2');
+  await run(()=>lab.step(1.14));await result('count');await snap('new');
   await start(true);await snap('local');
   await start(false);
   await run(()=>{document.querySelector('#hud').hidden=true;document.querySelector('#tools').hidden=true;lab.step(.15);});
@@ -60,4 +70,5 @@ try{
   for(const [width,height] of [[390,844],[844,390]]){
     await page.setViewportSize({width,height});await page.waitForTimeout(100);await run(()=>{tick(.1);tick(.1);});await snap('premier'+width);
   }
+  assert.deepEqual(errors,[]);
 }finally{await browser.close();}

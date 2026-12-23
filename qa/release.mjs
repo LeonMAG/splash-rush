@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 
 const target=pathToFileURL(resolve(process.argv[2]||'dist/Splash-Rush.html')).href;
+const venues={coast:'Costa Coral',lagoon:'Lago Esmeralda',storm:'Cabo Tormenta',classic:'Estadios clásicos'};
 const names=['Vóley','Fútbol','Circuito','Demolición','Arrecife','Premier'];
 async function test(engine,name,options){
   const browser=await engine.launch({headless:true,...options});
@@ -16,12 +17,32 @@ async function test(engine,name,options){
   await p.context().setOffline(true);
   const by=id=>p.locator('#'+id),click=id=>by(id).click(),key=k=>p.keyboard.press(k);
   const snap=async label=>{
-    await p.screenshot({path:'qa/'+name+'-3-'+label+'.jpg',quality:94});
+    await p.screenshot({path:'qa/'+name+'-4-'+label+'.jpg',quality:94});
     console.log('Foto',name,label);
   };
   const home=async()=>{
     await key('Escape');await click('exit');await by('home').waitFor({state:'visible'});
   };
+  async function map(id){
+    await click('mapChoice');
+    await by('modal').waitFor({state:'visible'});
+    assert.equal(await p.locator('#modal .destination').count(),4);
+    assert.equal(await p.locator('#modal .destination.chosen').count(),1);
+    assert.equal(await p.locator('#modal .chosen b').textContent(),await by('mapName').textContent());
+    await click('map-'+id);
+    await by('modal').waitFor({state:'hidden'});
+    assert.equal(await by('mapName').textContent(),venues[id]);
+    assert.equal(await by('location').getAttribute('class'),id);
+  }
+  async function framed(ids){
+    const viewport=p.viewportSize();
+    for(const id of ids){
+      const box=await by(id).boundingBox();
+      assert.ok(box&&box.width>0&&box.height>0&&box.x>=-1&&box.y>=-1&&
+        box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,
+        id+' fuera de la pantalla en '+viewport.width+'×'+viewport.height+' '+JSON.stringify(box));
+    }
+  }
   async function start(i){
     const timed=i===2||i===3;
     await click('sport-'+i);
@@ -29,6 +50,9 @@ async function test(engine,name,options){
     assert.equal(await by('play').getAttribute('aria-label'),'Jugar a '+names[i]);
     assert.equal(await by('record').isVisible(),timed);
     assert.equal(await by('players').isVisible(),!timed);
+    const open=await by('location').getAttribute('class')!=='classic';
+    if(open)assert.ok((await by('mood').textContent()).includes(i===0?'32 × 48':'64 × 104'));
+    await framed(['play','mapChoice','sport-'+i]);
     await click('play');
     await by('hud').waitFor({state:'visible'});
     assert.equal(await by('timing').isVisible(),timed);
@@ -39,6 +63,12 @@ async function test(engine,name,options){
       assert.equal(await by('points2').textContent(),'0');
     }
     await p.waitForFunction(()=>document.querySelector('#callout').hidden);
+    await framed(['world','hud','pause','cam','turbo1',timed?'timing':'scoreboard']);
+    assert.equal(await by('charge').isVisible(),open&&i===3);
+    assert.equal(await by('radar').isVisible(),i===5||open&&i!==0);
+    if(open&&i===3)await framed(['charge','stage']);
+    if(open&&i!==0)await framed(['radar']);
+    assert.deepEqual(errors,[]);
   }
   async function light(label){
     await click('opt-light');
@@ -49,10 +79,29 @@ async function test(engine,name,options){
     assert.equal(await p.evaluate(()=>typeof window.lab),'undefined');
     assert.equal(await by('sports').getByRole('button').count(),6);
     assert.equal(await by('sport-5').getAttribute('aria-pressed'),'true');
+    assert.match(await p.title(),/Splash Rush 4/);
+    assert.equal(await by('mapName').textContent(),venues.coast);
     await snap('portada');
+    await click('mapNext');assert.equal(await by('mapName').textContent(),venues.lagoon);
+    await click('mapPrev');assert.equal(await by('mapName').textContent(),venues.coast);
+    await click('mapChoice');await snap('escenarios');await key('Escape');
+    await by('modal').waitFor({state:'hidden'});
     await click('audio');assert.equal(await by('audio').getAttribute('aria-pressed'),'false');await click('audio');
     await click('prefs');await click('opt-waves');await click('opt-waves');await click('ok');
 
+    // Keep this path on the standalone release bundle. No test hooks or
+    // simulated clock, including when switching map with an existing scene.
+    await map('coast');await start(5);await snap('coast-premier');
+    await key('c');await by('radar').waitFor({state:'hidden'});await snap('coast-panorama');
+    await key('c');await by('radar').waitFor({state:'visible'});await home();
+    await map('lagoon');await p.setViewportSize({width:1024,height:768});
+    await start(0);await snap('lagoon-voley');await home();
+    await map('storm');await p.setViewportSize({width:1280,height:720});
+    await start(5);await snap('storm-premier');await home();
+    await start(3);assert.match(await by('charge').textContent(),/Cargas [0-9]+ \/ [0-9]+/);
+    await snap('storm-demolicion');await home();
+    await p.setViewportSize({width:1366,height:768});
+    await map('classic');
     await start(5);
     await p.waitForFunction(()=>document.querySelector('#goal').textContent!=='2:00');
     await snap('premier');await click('cam');await snap('premier-wide');await click('cam');await home();
@@ -94,10 +143,10 @@ async function test(engine,name,options){
       parseInt(document.querySelector('#timeNum').textContent)===45);
     await home();
     assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
-    console.log('PASS',name,browser.version(),'sin red, seis modos, luz, salto, turbo, puntos, pausa y reinicios');
+    console.log('PASS',name,browser.version(),'sin red, tres escenarios abiertos, seis modos clásicos, navegación, cámaras, HUD, luz, salto, turbo, puntos, pausa y reinicios');
   }catch(e){
-    console.error('FAIL',name,e.message,errors,network);
-    await p.screenshot({path:'qa/'+name+'-3-error.png'});process.exitCode=1;
+    console.error('FAIL',name,e.stack,errors,network);
+    await p.screenshot({path:'qa/'+name+'-4-error.png'});process.exitCode=1;
   }finally{await browser.close();}
 }
 if(!process.env.WEBKIT_ONLY)await test(chromium,'chrome',{channel:'chrome',args:['--enable-unsafe-swiftshader']});

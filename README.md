@@ -1,39 +1,71 @@
-# Splash Rush 3 · Bahía Neón
+# Splash Rush 4 · Aguas abiertas
 
-Un arcade 3D de motos de agua para una o dos personas. Extrae el ZIP y abre **Splash-Rush-3.html** con Chrome o Edge de escritorio. Basta con copiar ese archivo para llevar la demo de Mac a PC. No hace falta instalar Node, montar un servidor ni iniciar sesión para jugar.
+[Jugar en el navegador](https://splashrush.vercel.app/) · [Tareas y próximos prototipos](https://github.com/LeonMAG/splash-rush/issues)
 
-El estadio se dibuja en tiempo real con [Three.js y WebGL 2](https://threejs.org/docs/pages/WebGLRenderer.html). Si la piscina no se abre, comprueba la aceleración gráfica del navegador.
+Seis deportes sobre motos de agua, para una o dos personas en la misma pantalla. Elige deporte, escenario y número de jugadores. La primera partida propone **Premier en Costa Coral**, con la cámara detrás de la moto. Para jugar sin conexión, abre el archivo **Splash-Rush-4.html** de la entrega en Chrome o Edge de escritorio. Los gráficos necesitan WebGL 2 y aceleración gráfica. El archivo funciona por sí solo e incluye música, imágenes, geometrías, fuentes y física.
 
-## Primera partida
+## Elige el agua
 
-La opción inicial es **Premier**. Elige uno o dos jugadores y pulsa **Jugar**. El azul empieza en el lado cercano y ataca la portería coral. En solitario juegas con un compañero automático contra dos rivales. En local, J1 y J2 compiten en equipos opuestos y cada uno tiene un compañero automático. El reloj corre durante dos minutos de juego efectivo. Si hay empate, gana el siguiente gol.
+| Escenario | Cómo afecta al juego |
+|---|---|
+| Lago Esmeralda | El agua se mueve poco. Es el lugar más fácil para practicar el imán y ensayar trayectorias. |
+| Costa Coral | Las crestas desvían los balones bajos. Salta al pasar la cresta para ganar impulso y hasta 25 de turbo. |
+| Cabo Tormenta | Una rompiente puede volcar la moto durante 1,12 s. Sáltala, atraviésala de frente con turbo o usa protección. |
+| Estadios clásicos | Conserva los recintos y reglas anteriores, incluida la Bahía Neón de Premier. |
 
-**Para rematar en el aire**, salta una vez, suelta el botón, apunta y vuelve a pulsar salto antes de caer. El impulso extra te permite cambiar de trayectoria, tocar el balón más arriba o bloquear un tiro. La maniobra funciona en Premier, Fútbol y Arrecife. Un toque oblicuo da efecto al balón. Al chocar a la vez se combinan los impulsos de las motos. Si dos golpes frontales se neutralizan, el balón sale hacia arriba.
+Los tres escenarios nuevos admiten los seis deportes. El campo mide **64 × 104 m**, salvo la pista de **Vóley de 32 × 48 m**. La pista corta da tiempo a alcanzar un remate antes del bote. En los partidos las turbinas laterales frenan y devuelven los tiros que se abren. La ola que se ve en pantalla y la que detecta el piloto siguen la misma trayectoria. Se puede desactivar el oleaje especial en Ajustes.
 
-Bahía Neón tiene un campo de 48 × 76 metros con esquinas curvas, ocho boyas de recarga y dos marcadores. El minimapa indica dónde están los rivales y tu compañero. La repetición de cada gol incluye la velocidad al cruzar la línea. Al activar **Reducir movimiento** se desactivan la repetición, la sacudida de la cámara y el giro visual de la moto. El impulso se conserva.
+## Cómo se juega
 
-Elige otros modos en la fila de cinco iconos o con las flechas. En Ajustes puedes cambiar la dificultad, el oleaje, la cámara, el movimiento y el sonido. Premier siempre se juega de noche. En los otros modos puedes alternar entre mediodía y atardecer. Con «Según el modo», el sol se pone en Arrecife y Circuito.
+- **Premier** enfrenta a dos parejas durante dos minutos de juego efectivo. Si hay empate, gana el siguiente gol. En local, J1 y J2 juegan en equipos opuestos, cada uno con un compañero automático. El azul empieza cerca de la cámara y ataca la portería coral.
+- **Fútbol** es un uno contra uno al primero que marque tres goles. Apunta al costado del balón para darle efecto. Si dos impactos de frente se compensan, el balón sale hacia arriba.
+- **Arrecife** añade ocho flotadores al campo de fútbol. Puedes buscar un rebote, saltar por encima de un obstáculo o usarlo para impulsarte.
+- **Vóley** se juega a cinco puntos. La sombra crece al bajar el balón. El círculo que señala la recepción tiene en cuenta las turbinas y aparece al final del vuelo, salvo en Fácil. Colócate debajo y dirige la devolución. Salta con turbo para rematar.
+- **Circuito** tiene un trazado distinto de 15 aros en cada escenario abierto. Empiezas con 45 segundos y cada quinto aro añade uno. Un aro vale 100 puntos y cruzar el diamante central añade 50 antes del multiplicador. El margen para encadenar aciertos empieza en 2,5 s y disminuye con cada vuelta. Los aros también se estrechan.
+- **Demolición** exige derribar de tres a cinco fortalezas por oleada. Empiezas con 22 segundos y dos cargas de un máximo de tres. Coge una batería verde para ganar hasta dos cargas y llenar el turbo. Acércate con velocidad y golpea de frente con turbo. Una embestida válida gasta una carga y quita una capa de blindaje, o dos si golpeas en el aire. Después del rebote vuelve a tomar distancia. Las oleadas tienen cada vez más blindaje y menos tiempo, hasta un mínimo de 8,5 segundos.
+
+En **Demolición**, cada impacto suma 100 puntos si la fortaleza aguanta o 300 si cae. El golpe aéreo añade 100. Encadena impactos en menos de 4,5 segundos para multiplicar esos puntos hasta ×5. Completar la oleada suma otros 500 puntos más 100 por número de oleada y 100 por cada carga conservada. Los fragmentos que vuelan después del impacto no suman puntos adicionales.
+
+En **Circuito y Demolición**, elige **Duelo por turnos** para comparar dos partidas en el mismo escenario con idénticas condiciones iniciales. J2 ve la puntuación que debe superar. Se puede compartir un mando o usar el segundo mando en el turno de J2. Reiniciar devuelve el duelo al turno de J1. Cada escenario abierto guarda sus récords por separado en el navegador.
+
+## Controles
 
 | Acción | Azul · J1 | Coral · J2 | Mando estándar |
 |---|---|---|---|
 | Conducir | W A S D | Flechas | Stick izquierdo o cruceta |
 | Turbo | Mayús izquierda o E | Mayús derecha | Gatillo derecho |
-| Salto | Espacio | Intro | Botón inferior |
+| Salto y voltereta | Espacio | Intro | Botón inferior |
+| Usar objeto o lanzar | Q | Punto | LB |
 | Pausa | Esc o P | Esc o P | Menú |
 
-- **Demolición.** Sobrevive a oleadas de 18 segundos al principio y hasta 3,5 segundos al final. Si se agota el tiempo antes de alcanzar la cuota, termina la partida. El reloj se detiene entre oleadas. Pulsa W y Mayús para embestir la primera. La barra inferior derecha indica la cuota de derribos. Cada bloque da 20 puntos y cada bloque con estrella da 75 y recarga el turbo. Encadena impactos en menos de 1,6 s para aumentar el multiplicador hasta ×5. Cada oleada superada recarga parte del turbo y añade puntos. Desde la segunda, el mapa de seguimiento muestra los bloques pendientes y la posición de tu moto.
-- **Arrecife.** Variante de fútbol a 3 goles. Aprovecha los cuatro flotadores para realizar tiros de rebote, sáltalos para acortar camino o aterriza sobre ellos para impulsarte. Los pilotos tienen el mismo alcance y la máquina puede calcular desvíos alrededor de las boyas.
-- **Vóley.** La sombra se hace pequeña cuando el balón sube y crece al bajar. El círculo amarillo señala dónde caerá el balón y aparece en el último tramo del vuelo salvo en Fácil. El arco exterior se va vaciando y cambia a verde cuando la moto está a distancia de golpeo. Colócate dentro antes del bote. La moto golpea automáticamente al entrar en contacto. Gira a izquierda o derecha al recibir para buscar un hueco. Salta justo antes de recibir y combina el salto con el turbo para hacer un superremate. El primer jugador que consiga 5 puntos gana.
-- **Fútbol.** Ataca la portería del otro color. Golpea de frente con el turbo para un tiro tenso, o salta para elevar el balón. Las cuatro boyas con rayo llenan el depósito y dan un impulso extra durante 2,2 segundos. Tardan 7 segundos en recargarse. Gana quien marque 3 goles.
-- **Circuito.** Atraviesa los arcos iluminados en orden. Empiezas con 45 segundos y sumas 1 segundo cada cinco aros. La primera vuelta da 2 segundos entre aros para llegar hasta ×5. Cada vuelta estrecha los aros y reduce el margen de combo hasta 0,88 segundos. Sigue la flecha que flota en el agua. La marca personal y los ajustes se guardan en el navegador cuando el almacenamiento local está disponible.
+Suelta salto, apunta y vuelve a pulsarlo en el aire para dar una voltereta. El turbo se regenera al soltarlo. En solitario también funcionan las flechas y los controles táctiles. En el menú cambia de deporte con izquierda y derecha, de jugadores con arriba y abajo y de mapa con Q y E. Pulsar sobre la foto abre todos los destinos.
 
-Con oleaje especial, las crestas desplazan la moto y permiten saltar más alto. El turbo se regenera al soltarlo. En solitario también funcionan las flechas. La cámara compartida mantiene los dos extremos a la vista. Se pueden usar dos mandos o un mando y las flechas del teclado. En pantallas táctiles hay controles para una persona.
+**C** alterna entre seguimiento y panorámica individual. La selección se guarda. En un partido con dos jugadores simultáneos se comparte la vista de toda la pista. **F** cambia a pantalla completa, **M** silencia y **R** reinicia la partida. Perder el foco o desconectar un mando pausa el juego. La opción Reducir movimiento quita la repetición de los goles, la sacudida de la cámara y el giro visual de la voltereta, manteniendo el impulso.
 
-**C** alterna la cámara en solitario, **F** cambia a pantalla completa, **M** silencia el juego y **R** reinicia la partida. Perder el foco o desconectar un mando pausa el juego. El multijugador es local y comparte una pantalla.
+## Objetos y derribos
+
+Recoge una caja flotante para guardar un objeto. Conservas uno hasta activarlo, perder la moto o terminar el punto. Las cajas reaparecen en distintos lugares. Cada deporte reparte únicamente objetos que tienen efecto en esa partida.
+
+| Objeto | Uso |
+|---|---|
+| Superturbo | Llena el depósito y permite acelerar sin gasto durante 4,5 s. |
+| Escudo | Protege de las rompientes hasta 7 s y absorbe un derribo. |
+| Titán | Aumenta tamaño y alcance durante 6 s. Protege de las olas y de los derribos normales. |
+| Ariete | Permite derribar a menor velocidad durante 6 s y vence a Titán. |
+| Pulso | Amplía el radio de golpeo durante 5 s. |
+| Imán | Actívalo antes de tocar el balón. Apunta con la dirección y vuelve a pulsar para lanzar. Hay hasta 6 s para usarlo y un máximo de 2,4 s de retención. |
+
+En Premier, Fútbol y Arrecife, una embestida frontal a gran velocidad con turbo puede derribar al rival. Reaparece a los 2,15 s con 1,55 s de protección. Vóley usa Superturbo, Titán y Pulso. Circuito usa Superturbo. En ambos puede salir Escudo si hay rompientes. Demolición utiliza cargas y baterías propias.
+
+## Decisión de motor
+
+Se mantiene [Three.js con WebGL 2](https://threejs.org/docs/pages/WebGLRenderer.html) y se amplía [Jolt para WebAssembly](https://github.com/jrouwe/JoltPhysics.js). Las torres y el balón de fútbol comparten el módulo de física. La esfera utiliza detección continua de colisiones para resolver postes, largueros, agua y flotadores. El juego calcula el efecto, las fuerzas de las turbinas, las olas y los contactos simultáneos con pilotos. El vóley conserva un vuelo parabólico con desvíos laterales. El círculo de recepción y los rivales calculan esos mismos desvíos.
+
+La superficie usa un modelo de oleaje para juego de acción. La rompiente viaja a través del campo y se puede anticipar. El coste de simular un fluido completo en tres dimensiones no se justifica para este tipo de control. La próxima decisión se tomará tras [medir rendimiento en Mac y Windows](https://github.com/LeonMAG/splash-rush/issues/11) y [probar un piloto y una moto hechos en Blender](https://github.com/LeonMAG/splash-rush/issues/13). Si en el futuro priman la distribución nativa y el trabajo con un editor de escenas, conviene comparar las versiones web de [Unity](https://docs.unity3d.com/6000.0/Documentation/Manual/webgl-browsercompatibility.html) y [Godot](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) con una escena equivalente.
 
 ## Desarrollo
 
-El HTML de la raíz es la entrega jugable. El código editable está en esta misma carpeta. Con Node y npm, ejecuta desde aquí las siguientes órdenes. La instalación de dependencias de desarrollo requiere acceso al registro de npm o una caché previa.
+Desde la raíz del repositorio, con Node y npm, ejecuta las siguientes órdenes. La instalación de dependencias de desarrollo requiere acceso al registro de npm o una caché previa.
 
 ```sh
 npm ci
@@ -45,6 +77,11 @@ El resultado aparece en `dist/Splash-Rush.html`. La compilación combina los mó
 
 | Módulo en src | Responsabilidad |
 |---|---|
+| archipelago.js, horizon.js, seascape.js | Pistas abiertas, paisajes, turbinas y materiales del agua |
+| swell.js | Perfil de las crestas, flotación, salto y vuelco |
+| ball-physics.js, open-ball.js | Mundo de Jolt, pelota, postes, aire, oleaje y portería |
+| items.js, drop-view.js, voyage.js | Inventario, derribos, escenarios, efectos e indicadores |
+| siege.js, siege-art.js | Fortalezas, blindaje, cargas, derrumbes y puntuación |
 | football.js | Colisiones simultáneas, rebotes, acrobacias y estrategia por parejas |
 | camera.js | Seguimiento con amortiguación, encuadre y memoria circular para las repeticiones |
 | bay.js, baywater.js | Estadio de noche, público, focos, puerto, marcadores, redes y reflejos calculados |
@@ -54,7 +91,7 @@ El resultado aparece en `dist/Splash-Rush.html`. La compilación combina los mó
 | challenges.js | Materiales y modelos de torres, plataformas y flotadores |
 | optimizer.js | Geometría compactada del estadio con meshoptimizer |
 | fx.js, atardecer.js | Efectos de conducción e impactos, iluminación y reflejos al atardecer |
-| sports-art.js | Ilustraciones de los cinco modos clásicos |
+| sports-art.js | Ilustraciones de los seis deportes |
 | sim.js | Reglas, conducción, IA, colisiones y reloj fijo a 120 Hz |
 | main.js, input.js | Menús, HUD, teclado, mandos, control táctil y pausa |
 | view.js, arena.js | Cámara, campo, pelota, red, porterías, sombra y estelas |
@@ -73,12 +110,14 @@ node build.mjs --dev
 node qa/probe-camera.mjs
 node qa/controls.mjs
 node qa/playtest.mjs
+node qa/items-qa.mjs
+node qa/duel.mjs
 node qa/release.mjs
 ```
 
 La última prueba usa el HTML de distribución. Las de controles y partidas usan `dist/laboratorio.html`, que añade un acceso al estado de simulación para las comprobaciones. Esta variante de desarrollo se genera solo bajo demanda. La entrega jugable no lo incluye.
 
-Para reproducir la toma de demostración en Chrome tras compilar el laboratorio, ejecuta `node qa/director.mjs` y luego `node qa/film3.mjs`. El primer programa selecciona una secuencia de entradas que acaba en gol en una simulación. El segundo reproduce esa secuencia en el juego y exporta fotogramas a 30 por segundo y sonido estéreo PCM de 16 bits a 44,1 kHz. La imagen de la tarjeta de Premier procede de una captura del propio estadio.
+Para reproducir las seis jugadas del vídeo de la versión 4, crea el directorio de salida con `mkdir -p ../outputs` y ejecuta `node qa/film4.mjs` tras generar el laboratorio. Requiere Chrome, Playwright y FFmpeg. Las imágenes de los escenarios en el menú provienen de la escena 3D del juego.
 
 El simulador funciona a 120 pasos por segundo. El dibujo sigue la frecuencia de la pantalla y puede reducir su resolución si la máquina tarda en dibujar los fotogramas. Las repeticiones usan una memoria local de 84 muestras de las posiciones de los pilotos y el balón. No se guarda vídeo de las partidas del usuario. La prueba de encuadre mide la posición de las motos y el balón, sin evaluar posibles obstáculos entre ellos y la cámara.
 
@@ -86,7 +125,7 @@ El simulador funciona a 120 pasos por segundo. El dibujo sigue la frecuencia de 
 
 El código de juego, el escenario, los modelos, la música, el diseño de interfaz y los efectos se crearon para esta demo con asistencia de IA. La ilustración de portada se generó con la herramienta integrada ImageGen de OpenAI y se guarda en `assets/cover.png`. El texto de generación está en `PORTADA.txt`. Los personajes del juego son mallas animadas. Las licencias de Jolt, Recast, meshoptimizer, Three.js, esbuild y las fuentes Kanit y Archivo están en `terceros`.
 
-El documento `REEL.md` identifica los diez repositorios y las integraciones de esta segunda edición. El documento `ORIGEN.md` resume la investigación sobre CREATOR, las decisiones que inspiró y los límites de las pruebas.
+El documento `REEL.md` identifica los diez repositorios y las integraciones de la segunda edición. El documento `ORIGEN.md` resume la investigación sobre CREATOR, las decisiones que inspiró y los límites de las pruebas.
 
 ## Mandos
 

@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read=path=>fs.readFileSync(path,'utf8');
 const inline=(file,type)=>'data:'+type+';base64,'+fs.readFileSync('assets/'+file).toString('base64');
-const css=read('src/style.css').replace('COVERART',inline('cover.png','image/png')).replace('BAYART',inline('bay.jpg','image/jpeg')).replace('RACEFONT',inline('race.woff2','font/woff2')).replace('UIFONT',inline('archivo.woff2','font/woff2'));
+const css=read('src/style.css').replace('COVERART',inline('cover.png','image/png')).replace('BAYART',inline('bay.jpg','image/jpeg')).replace('LAGOONART',inline('lagoon.jpg','image/jpeg')).replace('COASTART',inline('coast.jpg','image/jpeg')).replace('STORMART',inline('storm.jpg','image/jpeg')).replace('RACEFONT',inline('race.woff2','font/woff2')).replace('UIFONT',inline('archivo.woff2','font/woff2'));
 const dev=process.argv.includes('--dev');
 const r=await build({entryPoints:['src/main.js'],bundle:true,format:'iife',target:'es2020',minify:!dev,legalComments:'inline',write:false,external:['node:module'],define:{__LAB__:String(dev),'globalThis.process':'undefined','import.meta.url':'document.baseURI'}});
 const licenses=fs.readdirSync('terceros').filter(f=>!f.startsWith('barlow-')).sort().map(f=>f+'\n'+read('terceros/'+f)).join('\n\n');

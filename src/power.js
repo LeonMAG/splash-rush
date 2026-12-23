@@ -47,11 +47,11 @@ export function makeStreak(scene) {
   const streak=mesh(scene,geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,forceSinglePass:true,side:T.DoubleSide,depthWrite:false}));
   streak.frustumCulled=false;
   const path=[],up=new T.Vector3(),eye=new T.Vector3(),dir=new T.Vector3();
-  return (m,cam,reset)=>{
+  return (m,cam,reset,position)=>{
     const b=m.b;
     if(reset||m.phase!=='live'||m.mode===2||b.hot<=.02||path[0]?.last!==b.last){path.length=0;streak.visible=false;}
     if(m.phase!=='live'||m.mode===2||b.hot<=.02)return;
-    const p=new T.Vector3(b.x,b.y,b.z);
+    const p=position.clone();
     path.unshift({p,t:m.time,last:b.last});if(path.length>N)path.pop();
     const length=b.hot>.78?.35:.26;
     while(path.length&&m.time-path[path.length-1].t>length)path.pop();

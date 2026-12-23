@@ -1,4 +1,6 @@
+import {ballAltitude} from './swell.js';
 import * as T from 'three';
+import {openWaterY} from './archipelago.js';
 import {waterY} from './water.js';
 
 // One transparent draw for every layer, including every pilot. Strokes
@@ -11,7 +13,7 @@ const teams=[
   [color(0x1f19bd),color(0x008aff),ice],
   [color(0xff1859),color(0xff8738),color(0xffe98a)]
 ];
-const life={bump:.36,dodge:.42,clash:.53,turbo:.38,jump:.54,splash:.78,hit:.23,smash:.53,pickup:.64,point:1.55,
+const life={knockout:.72,block:.41,launch:.5,loot:.39,respawn:.56,fan:.41,use:.41,capsize:.72,surf:.54,armor:.56,reload:.56,bump:.36,dodge:.42,clash:.53,turbo:.38,jump:.54,splash:.78,hit:.23,smash:.53,pickup:.64,point:1.55,
   break:.52,clear:1.42,bumper:.44};
 
 function batch(scene){
@@ -53,7 +55,8 @@ export function createFX(scene){
   const {vertex,quad,flush}=batch(scene);
   const right=new T.Vector3(),up=new T.Vector3();
   const bursts=[],paths=[[],[],[],[]];
-  let time=0,swell=0,premier=false;
+  let time=0,swell=0,premier=false,world;
+  const water=(x,z)=>world.open?openWaterY(x,z,time,swell,world.map):waterY(x,z,time,swell,premier);
   function reset(){
     bursts.length=0;for(const path of paths)path.length=0;
     flush();
@@ -83,8 +86,8 @@ export function createFX(scene){
     for(let i=0;i<=steps;i++){
       const f=i/steps,t=start+f*sweep,dx=cos(t),dy=sin(t),k=solid?1:sin(f*PI);
       const u=wet?dx:right.x*dx+up.x*dy,v=wet?0:right.y*dx+up.y*dy,w=wet?dy:right.z*dx+up.z*dy;
-      const x=p.x+u*r,z=p.z+w*r,y=wet?waterY(x,z,time,swell,premier)+.126:p.y+v*r;
-      const opacity=wet&&(Math.abs(x)>(premier?24:14)||Math.abs(z)>(premier?38:22))?0:a;
+      const x=p.x+u*r,z=p.z+w*r,y=wet?water(x,z)+.126:p.y+v*r;
+      const opacity=wet&&(Math.abs(x)>world.halfX||Math.abs(z)>world.halfZ)?0:a;
       const h=width*k;
       vertex(x-u*h,y-v*h,z-w*h,c,opacity*(solid?.95:.2));
       vertex(x,y,z,c,opacity);
@@ -103,7 +106,7 @@ export function createFX(scene){
   function receiver(m){
     const q=m.landing(),j=q.z<0?1:0;
     if(j&&!m.local)return;
-    const p=m.ps[j],radius=(p.boost?3.35:2.88)+(p.kick>0?.48:0);
+    const p=m.ps[j],radius=(p.boost?3.35:2.88)+(p.kick>0?.48:0)+(p.titan>0?1.2:0)+(p.pulse>0?2:0);
     const ready=hypot(q.x-p.x,q.z-p.z)<radius;
     const sweep=TAU*min(1,max(.001,q.t/1.82));
     // Keep a small gap outside the rotating decal on the pool.
@@ -111,7 +114,7 @@ export function createFX(scene){
     arc(q,r,.22,-PI*.5,sweep,ink,.87,true,true);
     arc(q,r-.025,.145,-PI*.5,sweep,ready?lime:gold,.98,true,true);
     const x=q.x+sin(sweep)*(r-.09),z=q.z-cos(sweep)*(r-.09);
-    glint(x,waterY(x,z,time,swell,premier)+.17,z,.24,ready?lime:gold,1);
+    glint(x,water(x,z)+.17,z,.24,ready?lime:gold,1);
   }
   function trail(p){
     const history=paths[p.id],sn=sin(p.angle),cs=cos(p.angle);
@@ -122,7 +125,7 @@ export function createFX(scene){
     if(on||history.length&&history[0].on){
       if(history.length<2||time-history[1].time>.014)history.unshift({});
       const x=p.x+sn*1.54,z=p.z+cs*1.54;
-      Object.assign(history[0],{x,y:waterY(p.x,p.z,time,swell,premier)+p.y+.26,z,time,sn,cs,hot,on});
+      Object.assign(history[0],{x,y:water(p.x,p.z)+p.y+.26,z,time,sn,cs,hot,on});
     }
     if(history.length<2)return;
     const [rim,tint]=teams[p.id%2];
@@ -131,9 +134,9 @@ export function createFX(scene){
         const q=history[j],f=(time-q.time)/span,fade=1-f;
         const spread=side*(.43+.75*f+.09*sin(f*12+time*12));
         const x=q.x+q.cs*spread,z=q.z-q.sn*spread;
-        const y=max(q.y+.12*sin(f*9+side+time*13),waterY(x,z,time,swell,premier)+.14);
+        const y=max(q.y+.12*sin(f*9+side+time*13),water(x,z)+.14);
         const width=(q.hot?.44:.37)*Math.sqrt(fade);
-        const a=q.on&&Math.abs(x)<(premier?24:14)&&Math.abs(z)<(premier?38:22)?min(1,fade*1.55):0;
+        const a=q.on&&Math.abs(x)<world.halfX&&Math.abs(z)<world.halfZ?min(1,fade*1.55):0;
         const edge=q.hot?amber:rim,core=q.hot?gold:tint;
         const dx=q.cs*width*side,dz=-q.sn*width*side,dy=q.sn*side*.15*fade;
         vertex(x-dx,y-dy,z-dz,edge,.24*a);
@@ -179,7 +182,7 @@ export function createFX(scene){
     for(let i=0;i<2;i++){
       const age=(f-.11*i)*1.13;
       if(age<=0||age>=1)continue;
-      const s=i?1:-1,x=premier?s*8.15:max(-11,min(11,p.x+s*3.8)),z=premier?Math.sign(p.z)*36.9:max(-19,min(19,p.z));
+      const s=i?1:-1,x=premier?s*8.15:max(-11,min(11,p.x+s*3.8)),z=world.open?Math.sign(p.z)*(world.halfZ-1.1):premier?Math.sign(p.z)*36.9:max(-19,min(19,p.z));
       for(let j=0;j<(premier?31:13);j++){
         const a=j*2.39996+p.seed,h=(premier?8:4.4)+3.8*(.5+.5*sin(j*4.82)),r=age*(3+1.65*sin(j*5));
         const u=x+r*cos(a),v=.15+max(.2,p.y)+h*age*(2.5-1.6*age),w=z+r*sin(a);
@@ -197,9 +200,9 @@ export function createFX(scene){
         if(splash)ripple(p,r*.72,k*.8,ice,p.seed-.44*f);
         break;
       }
-      case 'clash':case 'bump':case 'dodge':case 'bumper':case 'pickup':case 'hit':case 'smash': {
+      case 'block':case 'armor':case 'reload':case 'launch':case 'loot':case 'respawn':case 'fan':case 'use':case 'capsize':case 'surf':case 'knockout':case 'clash':case 'bump':case 'dodge':case 'bumper':case 'pickup':case 'hit':case 'smash': {
         const smash=p.name==='smash'||p.name==='clash',pad=p.name==='pickup'||p.name==='bumper';
-        const c=p.name==='clash'?white:pad?gold:team[1],size=p.name==='bump'?1.5:smash?3.9:pad?3:2.07;
+        const c=p.name==='clash'?white:pad||p.name==='loot'||p.name==='armor'?gold:team[1],size=p.name==='knockout'?5:p.name==='bump'?1.5:smash?3.9:pad?3:2.07;
         punch(p,f,size,c,smash?17:11);
         if(pad)ripple(p,.7+2.55*(1-k*k),k,c,p.seed+.7*f);
         for(let i=0;i<3;i++){
@@ -225,7 +228,7 @@ export function createFX(scene){
     }
   }
   function update(m,dt,reduce,camera){
-    time=m.time;swell=m.wave||0;premier=m.premier;
+    world=m;time=m.time;swell=m.wave||0;premier=m.premier;
     right.setFromMatrixColumn(camera.matrixWorld,0);up.setFromMatrixColumn(camera.matrixWorld,1);
     if(m.phase==='count'){reset();return;}
     if(m.showLanding())receiver(m);
@@ -235,7 +238,7 @@ export function createFX(scene){
       if(m.phase==='live'){
         trail(m.ps[0]);
         if(m.mode<2)for(let i=1;i<m.ps.length;i++)trail(m.ps[i]);
-        if(m.mode<2&&m.b.hot>.12)hotBall(m.b);
+        if(m.mode<2&&m.b.hot>.12)hotBall(m.open?{...m.b,y:ballAltitude(m.b.y,water(m.b.x,m.b.z))}:m.b);
       }
       for(let i=bursts.length-1;i>=0;i--){
         const p=bursts[i];p.age+=dt;

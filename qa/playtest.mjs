@@ -29,8 +29,8 @@ try {
     if(i!==3&&i!==2)await click(local?'local':'cpu');
     await click('play');await p.waitForFunction(()=>lab.state==='playing');
     assert.deepEqual(await p.evaluate(()=>{
-      const m=lab.match;return [m.mode,m.reef,m.local,m.sunset];
-    }),[i===4||i===5?1:i,i===4,local,i===4||i===2]);
+      const m=lab.match;return [m.mode,m.reef,m.local,m.sunset,m.map,m.open];
+    }),[i===4||i===5?1:i,i===4,local,i===4||i===2,'classic',false]);
   }
   async function exit(){
     await key('Escape');await click('exit');await p.waitForFunction(()=>lab.state==='home');
@@ -42,6 +42,7 @@ try {
     assert.equal(await p.evaluate(()=>lab.match.phase),'over');
   };
 
+  await click('mapChoice');await click('map-classic');
   await snap('portada');
   await click('guide');await snap('help');await key('Escape');
   await click('prefs');await click('opt-level');await click('opt-level');await click('opt-level');await key('Escape');

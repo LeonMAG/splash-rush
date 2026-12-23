@@ -30,6 +30,10 @@ async function open({width=960,height=540,touch=false}={}){
   });
   await p.goto(file);
   await p.waitForFunction(()=>window.lab?.state==='home');
+  for(const id of ['mapChoice','map-classic']){
+    const button=p.locator('#'+id);
+    if(touch)await button.tap();else await button.click();
+  }
   return p;
 }
 
@@ -44,6 +48,7 @@ const pads=(p,...states)=>p.evaluate(async a=>{
 },states);
 const ready=async p=>{
   await p.waitForFunction(()=>window.lab.state==='playing');
+  assert.deepEqual(await p.evaluate(()=>[lab.match.map,lab.match.open]),['classic',false]);
   await p.evaluate(()=>{window.lab.step(2.95);});
   assert.equal(await p.evaluate(()=>window.lab.match.phase),'live');
 };

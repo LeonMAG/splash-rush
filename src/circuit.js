@@ -1,11 +1,19 @@
 import * as THREE from 'three';
+import {openWaterY} from './seascape.js';
 
 // A figure eight. The long diagonals cross in open water, with room to
 // turn well before each wall. The two far bends end in a time gate.
-const route = [
+const tracks = {
+  lagoon:[[0,22],[-11,6],[-20,-9],[-23,-28],[-12,-41],[7,-42],[22,-33],[22,-15],[9,-4],[-8,4],[-22,16],[-20,34],[-4,43],[15,39],[21,22]],
+  coast:[[0,22],[10,7],[20,-9],[21,-28],[9,-40],[-8,-41],[-21,-30],[-21,-12],[-8,-1],[10,6],[23,19],[20,36],[4,43],[-15,40],[-24,22]],
+  storm:[[0,22],[-9,7],[7,-7],[20,-23],[15,-41],[-3,-44],[-20,-33],[-23,-15],[-11,0],[6,9],[22,19],[23,36],[7,44],[-10,41],[-22,26]]
+};
+const classic = [
   [0, 3.5], [-7.6, -5], [-5.2, -14.4], [4.6, -15], [7.8, -6.8],
   [0, 0], [-7.8, 6.8], [-4.6, 15], [5.2, 14.4], [7.6, 7.2]
-].map(([x, z], i, points) => {
+];
+function makeRoute(points){
+return points.map(([x, z], i, points) => {
   const [ax, az] = points[(i + points.length - 1) % points.length];
   const [bx, bz] = points[(i + 1) % points.length];
   // Face the racing line, but keep the opening readable from the +Z camera.
@@ -15,6 +23,11 @@ const route = [
   yaw = i === 0 ? 0 : THREE.MathUtils.clamp(yaw, -.58, .58);
   return {x, z, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw), clock: i % 5 === 4};
 });
+}
+const routes=Object.fromEntries(Object.entries({classic,...tracks}).map(([name,pts])=>[name,makeRoute(pts)]));
+export const openGates=map=>routes[map]||routes.coast;
+const wideFactor=1.38,openWindow=2.5;
+const fit=(open,lap)=>open?Math.max(.61,1-.085*lap)*wideFactor:Math.max(.48,1-.10*lap);
 
 // A fast turbo lap takes just under four seconds. Two one-second awards
 // keep the run finite while leaving the number of laps unrestricted.
@@ -199,7 +212,18 @@ function createView(group) {
   const flash = burst.mesh('Destellos de paso',true);
   group.add(flash);
 
-  function place(index) {
+  const diamond=new THREE.Group(),beacons=new THREE.Group();
+  const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.55),new THREE.MeshPhongMaterial({
+    color:0x50faff,emissive:0x038dca,specular:0xf2ffff,shininess:54,flatShading:true}));
+  const wire=new THREE.LineSegments(new THREE.EdgesGeometry(crystal.geometry),new THREE.LineBasicMaterial({color:white}));
+  diamond.add(crystal,wire);group.add(diamond,beacons);
+  const road=[];
+  for(let i=0;i<6;i++){
+    const a=arrows();a.geometry.rotateX(-Math.PI/2);a.material.transparent=true;a.material.depthWrite=false;
+    beacons.add(a);road.push(a);
+  }
+
+  function place(index,route) {
     const g = route[index], n = route[(index+1) % route.length];
     current.position.set(g.x,0,g.z);
     current.rotation.y = g.yaw;
@@ -209,12 +233,17 @@ function createView(group) {
     preview.position.set(n.x,0,n.z);
     preview.rotation.y = n.yaw;
   }
-  function draw(t, state) {
-    const g = route[state.index];
+  function draw(t,state,route,m) {
+    const open=state.open;
+    const g=route[state.index],next=route[(state.index+1)%route.length];
+    const yAt=(x,z)=>open?openWaterY(x,z,t,m?.wave??0,m?.map??state.map):0;
+    const sea=yAt(g.x,g.z);
+    const tall=open?1.32:1;
+    current.scale.y=tall;preview.scale.y=tall;
     current.scale.x=state.scale;
-    preview.scale.x=Math.max(.48,1-.10*(state.lap+(state.index===route.length-1?1:0)));
-    current.position.y = .052*Math.sin(2.6*t);
-    preview.position.y = .05*Math.sin(2.6*t+.6);
+    preview.scale.x=fit(open,state.lap+(state.index===route.length-1?1:0));
+    current.position.y = sea+.052*Math.sin(2.6*t);
+    preview.position.y = yAt(next.x,next.z)+.05*Math.sin(2.6*t+.6);
     preview.material.opacity = .68+.08*Math.sin(3.1*t);
     glow.material.opacity = .82+.18*Math.sin(t*5);
     meter.visible = state.combo > 0 && state.time > 0;
@@ -224,13 +253,31 @@ function createView(group) {
       meter.material.color.setHex(left <= 3 ? coral : g.clock ? gold : lime);
     }
     const badge = g.clock ? clock : mark;
-    badge.position.set(g.x,4.58+.105*Math.sin(4.5*t),g.z);
+    badge.position.set(g.x,sea+4.58*tall+.105*Math.sin(4.5*t),g.z);
+    badge.scale.setScalar(tall);
+    diamond.visible=beacons.visible=open;
+    if(open){
+      diamond.position.set(g.x,sea+2.04+.24*Math.sin(t*3.3),g.z);
+      diamond.rotation.set(.16*Math.sin(3*t),t*2,.1);
+      diamond.scale.set(1,1.52,1);
+      // Six travelling marks give a readable bend even when the next
+      // checkpoint is outside the camera or hidden behind a large wave.
+      const ax=next.x-g.x,az=next.z-g.z;
+      for(let i=0;i<road.length;i++){
+        const f=.1+.78*((i+t*1.1)%road.length)/road.length;
+        const x=g.x+ax*f,z=g.z+az*f,a=road[i];
+        a.position.set(x,yAt(x,z)+.39,z);
+        a.rotation.y=Math.atan2(ax,az);
+        a.scale.setScalar(.78);a.material.opacity=.88*Math.sin(Math.PI*f);
+      }
+    }
     const dx = g.x-state.x, dz = g.z-state.z, distance = Math.hypot(dx,dz);
     const size = THREE.MathUtils.clamp((distance-2.65)/2.3,0,1);
     guide.visible = size > .05 && state.time > 0;
     if (guide.visible) {
-      const f = Math.min(4.5+.15*Math.sin(5.5*t),distance-.7)/distance;
-      guide.position.set(state.x+dx*f,.78+.035*Math.sin(t*6),state.z+dz*f);
+      const f = Math.min((open?6.6:4.5)+.15*Math.sin(5.5*t),distance-.7)/distance;
+      const x=state.x+dx*f,z=state.z+dz*f;
+      guide.position.set(x,yAt(x,z)+.78+.035*Math.sin(t*6),z);
       guide.rotation.y = Math.atan2(dx,dz);
       guide.scale.setScalar(size);
     }
@@ -238,9 +285,9 @@ function createView(group) {
     if (flash.visible) {
       const prev = route[(state.index+route.length-1) % route.length];
       const u = state.burstAge/BURST;
-      flash.position.set(prev.x, .8*u-1.3*u*u, prev.z);
+      flash.position.set(prev.x,yAt(prev.x,prev.z)+.8*u-1.3*u*u,prev.z);
       flash.rotation.y = prev.yaw;
-      flash.scale.set(1+.36*u,1+.28*u,1+4*u);
+      flash.scale.set(state.scale*(1+.36*u),tall*(1+.28*u),1+4*u);
       flash.material.opacity = 1-u*u;
     }
   }
@@ -252,20 +299,27 @@ export function createCircuit(scene) {
   group.name = 'Splash Rush · Contrarreloj';
   scene.add(group);
   const view = createView(group);
-  let state;
+  let state,route;
 
-  function reset() {
-    state = {index:0, lap:0, scale:1, window:WINDOW, score:0, time:45, combo:0, gap:0, x:0, z:14, burstAge:BURST};
-    view.place(0);
+  function reset(m) {
+    const open=!!m?.open,map=open?m.map||'coast':'classic';
+    route=openGates(map);
+    state = {open,map,index:0, lap:0, scale:fit(open,0), window:open?openWindow:WINDOW, score:0, time:45, combo:0, gap:0, x:0, z:open?36:14, burstAge:BURST};
+    view.place(0,route);
     draw(0);
   }
 
   function update(dt, p) {
     const s = state;
-    let pickup = false;
+    let pickup=false,perfect=false,gain=0;
     if (s.time > 0) {
       const g = route[s.index];
-      const fraction = entry(g,s.x,s.z,p.x-s.x,p.z-s.z,s.scale);
+      const dx=p.x-s.x,dz=p.z-s.z;
+      const fraction = entry(g,s.x,s.z,dx,dz,s.scale);
+      if(s.open&&fraction<=1){
+        const cross=(s.x+fraction*dx-g.x)*g.cos-(s.z+fraction*dz-g.z)*g.sin;
+        perfect=Math.abs(cross)<.82*s.scale;
+      }
       s.x = p.x;
       s.z = p.z;
       s.burstAge += dt;
@@ -273,16 +327,17 @@ export function createCircuit(scene) {
         const elapsed = fraction*dt;
         pickup = true;
         s.combo = s.gap + elapsed <= s.window ? Math.min(MAX_COMBO,s.combo+1) : 1;
-        s.score += 100*s.combo;
+        gain=(perfect?150:100)*s.combo;
+        s.score+=gain;
         if (g.clock) s.time += BONUS;
         s.gap = s.burstAge = dt - elapsed;
         s.index = (s.index + 1) % route.length;
         if(!s.index){
           s.lap++;
-          s.scale=Math.max(.48,1-.10*s.lap);
-          s.window=Math.max(.88,WINDOW-.22*s.lap);
+          s.scale=fit(s.open,s.lap);
+          s.window=s.open?Math.max(1.05,openWindow-.22*s.lap):Math.max(.88,WINDOW-.22*s.lap);
         }
-        view.place(s.index);
+        view.place(s.index,route);
       } else {
         s.gap += dt;
       }
@@ -290,12 +345,12 @@ export function createCircuit(scene) {
       s.time -= dt;
       if (s.time < 1e-9) s.time = 0;
     }
-    const {x,z} = route[s.index];
-    return {lap:s.lap+1,window:s.window,scale:s.scale,score:s.score, time:s.time, combo:s.combo, pickup, done:s.time===0, target:{x,z}};
+    const {x,z} = route[s.index],n=route[(s.index+1)%route.length];
+    return {index:s.index,total:route.length,next:{x:n.x,z:n.z},perfect:pickup&&perfect,gain,lap:s.lap+1,window:s.window,scale:s.scale,score:s.score, time:s.time, combo:s.combo, pickup, done:s.time===0, target:{x,z}};
   }
 
-  function draw(t) {
-    view.draw(t,state);
+  function draw(t,m) {
+    view.draw(t,state,route,m);
   }
 
   reset();

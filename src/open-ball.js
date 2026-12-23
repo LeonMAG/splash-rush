@@ -1,0 +1,91 @@
+import {createBallPhysics} from './ball-physics.js';
+import {OPEN_REEFS} from './navigation.js';
+import {crestDistance,swellY} from './swell.js';
+
+export const OPEN={x:32,z:52,corner:8,mouth:9,bar:7.6,post:.25};
+const {abs,min,max,sign,hypot,sin,cos}=Math;
+const R=1.18;
+
+// An overlapping pressure field rather than a hard side collision. Each
+// rotor has its own centreline. Off-centre shots pick up spin and a cross
+// current, while a head-on strike banks back along the same channel.
+function airflow(m,b,dt){
+  const x=abs(b.x),z=abs(b.z);
+  b.fanCooldown=max(0,(b.fanCooldown||0)-dt);
+  const sx=sign(b.x),sz=sign(b.z);
+  if(x>23.5){
+    const lane=max(-36,min(36,24*Math.floor(b.z/24)+12)),offset=b.z-lane;
+    const spread=1/(1+offset*offset/155);
+    const swirl=abs(offset)>12?0:sin(offset*Math.PI/12);
+    const outward=b.vx*sx;
+    const push=min(630,(x-23.5)**2*(6.55+3.75*spread));
+    const dv=dt*push*(outward>=0?1:.80);
+    b.vx-=sx*dv;
+    b.vz+=dv*swirl*.125;
+    if(outward>0&&b.vx*sx<=0&&b.fanCooldown<=0){
+      b.fanCooldown=.53;
+      b.curve=max(-.38,min(.38,b.curve*-.47+sx*.18*swirl));
+      if(b.y<4)b.vy=max(b.vy,min(7.7,1.55+push*.011));
+      b.fanX=sx*34;b.fanZ=lane;
+      m.emit('fan',-1,b);
+    }
+    // Only an exceptional external impulse or teleport can cross the
+    // catchment. Bring it back into the pressure field before the next tick.
+    if(x>33.75){b.x=sx*33.75;b.vx=-sx*max(9,abs(b.vx)*.82);}
+  }
+  // Buoy jets at the baseline leave the posts and the scoring lane open.
+  // An over-the-bar lob must be returned even if it drops behind the frame.
+  const beyond=x>OPEN.mouth+R+OPEN.post||b.y>OPEN.bar+R+OPEN.post;
+  if(z>46&&beyond){
+    const push=min(680,22*(z-46)**2);
+    b.vz-=sz*dt*push*(b.vz*sz>0?1:.78);
+    b.vx-=sx*dt*push*.083;
+  }
+}
+function waves(m,b){
+  const d=crestDistance(b.x,b.z,m.time),last=b.crest;
+  b.crest=d;
+  if(!m.wave||last===undefined||last<0||d>0||d< -3||b.y>R+.75||b.vy>3)return;
+  const h=swellY(b.x,b.z,m.time,m.wave,m.map);
+  if(h<.5)return;
+  b.vy=max(b.vy,min(10.2,2.4+h*1.72));
+  b.vz+=min(4.5,h*1.31);
+  b.vx+=h*.71*cos(b.x*.119+m.time*.41);
+  m.emit('splash',-1,b);
+}
+export function openStep(m,dt){
+  const b=m.b;
+  m.ballPhysics??=createBallPhysics(OPEN,m.reef?OPEN_REEFS:[]);
+  b.wallLock-=dt;
+  const angle=b.curve*dt,damping=Math.exp(-dt*(b.y<=R+.01?.28:.067));
+  const cs=cos(angle)*damping,sn=sin(angle)*damping,vx=b.vx;
+  b.vx=vx*cs-b.vz*sn;b.vz=b.vz*cs+vx*sn;
+  b.curve*=Math.exp(-dt*(b.y<=R+.01?2.16:.96));
+  airflow(m,b,dt);
+  waves(m,b);
+  const oldX=b.vx,oldY=b.vy,oldZ=b.vz,oldHeight=b.y;
+  m.ballPhysics.step(b,dt);
+  const horizontal=hypot(oldX-b.vx,oldZ-b.vz);
+  const impulse=hypot(horizontal,oldY-17.6*dt-b.vy);
+  if(impulse>2.65){
+    if(oldHeight<R+.55&&oldY< -2.95&&b.vy>0&&horizontal<.5)m.emit('splash',-1,b);
+    else if(b.wallLock<=0&&(horizontal>.5||oldHeight>R+.55)){
+      b.curve*=-.59;b.wallLock=.09;
+      if(m.reef&&abs(b.z)<42){
+        b.vy=max(b.vy,min(5,impulse*.13));
+        b.hot=max(b.hot,.38);m.emit('bumper',-1,b);
+      }else m.emit('hit',-1,b);
+    }
+  }
+  // The wet ball cannot retain all the vertical energy of a glancing
+  // crossbar strike. Bound exceptional launches without altering flat shots.
+  if(b.vy>21)b.vy=21+2*Math.tanh((b.vy-21)*.5);
+  if(abs(b.z)>=OPEN.z){
+    const s=sign(b.z);
+    if(abs(b.x)<OPEN.mouth&&b.y<OPEN.bar&&b.vz*s>0){
+      m.point(s<0?0:1);return true;
+    }
+    b.z=s*(OPEN.z-.015);b.vz=-s*max(4,abs(b.vz)*.79);b.curve*=-.42;
+  }
+  return false;
+}

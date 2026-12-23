@@ -1,3 +1,6 @@
+import {ballAltitude} from './swell.js';
+import {createArchipelago,openWaterY} from './archipelago.js';
+import {createDrops} from './drop-view.js';
 import {createRig,createReplay} from './camera.js';
 import {matchBall} from './matchball.js';
 import {createBay} from './bay.js';
@@ -15,6 +18,7 @@ import {createCourt,makeBall,makeMarks,mesh} from './arena.js';
 
 const {sin,cos,abs,hypot,PI}=Math;
 const random=Math.random;
+const sea=(m,x,z)=>m.open?openWaterY(x,z,m.time,m.wave,m.map):waterY(x,z,m.time,m.wave,m.premier);
 const tmp=new T.Object3D(),color=new T.Color(),v=new T.Vector3();
 const palette=[0xfffb38,0x06e8ff,0xff4175,0xffffff,0x2457ff];
 function sprayFX(scene){
@@ -27,7 +31,7 @@ function sprayFX(scene){
   }
   function burst(name,team,p){
     if(!p)return;
-    const goal=name==='point',spark=name==='clash'||name==='bump'||name==='dodge'||name==='smash'||name==='hit'||name==='pickup',splash=name==='splash';
+    const goal=name==='point',spark=['knockout','block','launch','capsize','surf','loot','use','fan','respawn','armor','reload'].includes(name)||name==='clash'||name==='bump'||name==='dodge'||name==='smash'||name==='hit'||name==='pickup',splash=name==='splash';
     if(!(goal||spark||splash||name==='jump'))return;
     const n=goal?185:spark?38:54;
     for(let i=0;i<n;i++){
@@ -38,14 +42,14 @@ function sprayFX(scene){
   }
   function draw(dt,m){
     for(const p of m.ps){
-      if(p.id&&m.mode>=2)continue;
+      if(p.id&&m.mode>=2||p.out>0||p.tumble>0)continue;
       const s=hypot(p.vx,p.vz),amt=clamp(s/13,0,1.35);
       if(amt<.06||p.y>.15||m.phase!=='live')continue;
       const n=Math.floor(amt*dt*228+random());
       for(let j=0;j<n;j++){
         const side=random()>.5?1:-1,r=side*(.28+random()*.52),f=random()*1.7-.56,cs=cos(p.angle),sn=sin(p.angle);
         const x=p.x+sn*f+cs*r,z=p.z+cs*f-sn*r;
-        put(x,waterY(x,z,m.time,m.wave,m.premier)+.04,z,sn*4+cs*5*r,amt*random()*4.65,cs*4-sn*5*r,.05+random()*.115,random()<.2?0x91f6ff:0xffffff,.26+random()*.39,0);
+        put(x,sea(m,x,z)+.04,z,sn*4+cs*5*r,amt*random()*4.65,cs*4-sn*5*r,.05+random()*.115,random()<.2?0x91f6ff:0xffffff,.26+random()*.39,0);
       }
     }
     let count=0;
@@ -87,7 +91,7 @@ function wake(scene,team){
         const idx=i*M+j,f=(j-4)*.25;
         const w=f*(.91+life*3.1+.13*sin(37*q.t+j));
         const x=q.x+q.dx*w,z=q.z+q.dz*w;
-        pos.setXYZ(idx,x,waterY(x,z,t,m.wave,m.premier)+.064,z);
+        pos.setXYZ(idx,x,sea(m,x,z)+.064,z);
         const a=[0,.88,.14,.42,.98,.42,.14,.88,0][j]*alpha*(.8+.2*sin(q.t*45+j*2));
         if(q.b&&Math.abs(f)<.26)col.setXYZW(idx,team?1:.7,team?.27:1,team?.39:.035,a);
         else col.setXYZW(idx,.73,.996,1,a);
@@ -96,13 +100,13 @@ function wake(scene,team){
     pos.needsUpdate=col.needsUpdate=true;
   };
 }
-function conform(mark,t,wave,premier){
+function conform(mark,m){
   const pos=mark.geometry.attributes.position;
   mark.updateMatrix();
   const a=mark.matrix.elements;
   for(let i=0;i<pos.count;i++){
     const u=pos.getX(i),v=pos.getY(i),x=a[0]*u+a[4]*v+a[12],z=a[2]*u+a[6]*v+a[14];
-    pos.setZ(i,(waterY(x,z,t,wave,premier)+.038-a[13])/a[9]);
+    pos.setZ(i,(sea(m,x,z)+.038-a[13])/a[9]);
   }
   pos.needsUpdate=true;
 }
@@ -112,9 +116,10 @@ export function shadowScale(y){
 export function createView(canvas){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.15,380);
-  const court=createCourt(scene),water=createWater(scene),resort=createResort(scene),circuit=createCircuit(scene);
+  const court=createCourt(scene),water=createWater(scene),resort=createResort(scene);
   const actors=new T.Group(),rig=createRig(camera),film=createReplay();
-  const sunset=createSunset(scene),fx=createFX(actors),challenges=makeChallenges(scene);
+  const sunset=createSunset(scene),fx=createFX(actors),challenges=makeChallenges(actors),circuit=createCircuit(actors);
+  const waters=new Map(),drops=createDrops(actors);
   const jets=Array.from({length:4},(_,i)=>createRider(i%2,i>1));
   const wakes=jets.map((_,i)=>wake(actors,i%2)),volley=makeBall(actors),football=matchBall(actors),{shade,target}=makeMarks(actors);
   const power=makePower(actors),streak=makeStreak(actors),particles=sprayFX(actors);actors.add(...jets);
@@ -128,7 +133,13 @@ export function createView(canvas){
   }
   resize();addEventListener('resize',resize);
   function event(name,id,p,strength=1){
-    particles.burst(name,id,p);fx.event(name,id,p);challenges.event(name,p);
+    if(prev?.open&&p&&Number.isFinite(p.x+p.z)){
+      const y=(p.y||0)+sea(prev,p.x,p.z);
+      const pose={...p,y};
+      particles.burst(name,id,pose);fx.event(name,id,pose);
+    }else{particles.burst(name,id,p);fx.event(name,id,p);}
+    challenges.event(name,p);
+    if(['knockout','capsize','block','armor'].includes(name))shake=Math.max(shake,.19*strength);
     if(name==='break')shake=Math.max(shake,.08);if(name==='clear'||name==='bumper')shake=.16;
     if(name==='clash'||name==='smash'||name==='point')shake=Math.max(shake,.16*strength);
     else if(name==='bump'||name==='dodge')shake=Math.max(shake,.082*strength);
@@ -147,7 +158,7 @@ export function createView(canvas){
     if(change||m.phase!=='count')prevRound=m.phase==='count'?m.round:-1;
     if(shot&&!wasShot){fx.reset();particles.clear();}
     if(shot)m=Object.assign(Object.create(m),{ps:shot.ps,b:shot.b,time:shot.clock});
-    if(m.premier&&m.phase==='point'&&!reduce){
+    if((m.premier||m.open&&m.mode===1)&&m.phase==='point'&&!reduce){
       // Let the net absorb the shot after the line has been crossed. This is
       // display-only, so a rebound can never award an extra point.
       const dtGoal=shot?Math.max(0,.17-m.timer):Math.min(.6,2.6-m.timer);
@@ -155,18 +166,23 @@ export function createView(canvas){
       if(dtGoal>0){
         const depth=Math.min(3.2,Math.abs(b.vz)*dtGoal)*Math.exp(-1.5*Math.max(0,dtGoal-.16));
         const carry=Math.min(.09,dtGoal);
-        const pose={...b,x:clamp(b.x+b.vx*carry,-6.32,6.32),z:b.z+Math.sign(b.z)*depth,
-          y:clamp(b.y+b.vy*carry-6*dtGoal*dtGoal,R,5.62)};
+        const pose={...b,x:clamp(b.x+b.vx*carry,m.open?-7.82:-6.32,m.open?7.82:6.32),z:b.z+Math.sign(b.z)*depth,
+          y:clamp(b.y+b.vy*carry-6*dtGoal*dtGoal,R,m.open?6.42:5.62)};
         m=Object.assign(Object.create(m),{b:pose});
       }
     }
     const p=m.ps[0],b=m.b,t=m.time,w=m.wave,solo=m.mode>=2,fort=m.mode===3;
-    const big=m.premier;
+    const big=m.premier&&!m.open;
+    if(m.open&&!waters.has(m.map)){
+      const env=new T.Scene();
+      waters.set(m.map,{env,draw:createArchipelago(env,m.map,m.mode)});
+    }
+    const island=m.open?waters.get(m.map):null;
     if(big&&!bay){bay=new T.Scene();bayDraw=createBay(bay);bayWater=createWater(bay,true);}
-    const stage=big?bay:scene;
+    const stage=island?island.env:big?bay:scene;
     if(actors.parent!==stage)stage.add(actors);
     shake*=Math.exp(-dt*9.9);
-    if(m.mode===1)rig(m,dt,wide||m.local,reduce,change,shake,shot);
+    if(m.open||m.mode===1)rig(m,dt,wide||m.local,reduce,change,shake,shot);
     else{
       const f=reset?1:1-Math.exp(-dt*5.2);
       let cx,cy,cz,angle,fov;
@@ -222,15 +238,19 @@ export function createView(canvas){
       camera.rotation.set(-pitch+(reduce?0:shake*.042*sin(t*93)),0,(reduce?0:shake*.047*cos(t*84)),'YXZ');
       camera.updateMatrixWorld();
     }
-    if(big){
+    if(island)island.draw(m,dt,camera,reduce);
+    else if(big){
       bayDraw(m,dt,camera,reduce);bayWater(t,w,m);
     }else{
-      court(m.mode,camera);resort(t);water(t,w,m);circuit.group.visible=m.mode===2;if(m.mode===2)circuit.draw(t);
-      sunset(m.sunset,t);challenges.draw(m,dt,reduce,reset);
+      court(m.mode,camera);resort(t);water(t,w,m);
+      sunset(m.sunset,t);
     }
-    const surface=(x,z)=>waterY(x,z,t,w,big);
+    const surface=(x,z)=>sea(m,x,z);
+    circuit.group.visible=m.mode===2;if(m.mode===2)circuit.draw(t,m);
+    challenges.draw(m,dt,reduce,reset);
+    drops(m,surface,reduce);
     for(let i=0;i<jets.length;i++){
-      const jet=jets[i],s=m.ps[i],sh=shade[i];jet.visible=sh.visible=!!s&&!(i&&solo);
+      const jet=jets[i],s=m.ps[i],sh=shade[i];jet.visible=sh.visible=!!s&&!(i&&solo)&&!(s.out>0);
       if(!jet.visible){wakes[i](m,null,true);continue;}
       const y=surface(s.x,s.z),sp=hypot(s.vx,s.vz)/21.8;
       const cs=cos(s.angle),sn=sin(s.angle),tilt=(surface(s.x-sn,s.z-cs)-surface(s.x+sn,s.z+cs))*.45;
@@ -238,8 +258,11 @@ export function createView(canvas){
       const u=1-s.flip/.46,bend=reduce?0:sin(u*PI),roll=reduce?0:2*PI*s.flipSide*u*u*(3-2*u);
       const bank=-s.turn*.275-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i);
       const angle=.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
-      jet.rotation.set(angle,s.angle,bank+roll,'YXZ');
-      jet.position.set(s.x,y+s.y+.012,s.z);
+      const tumble=s.tumble>0?sin(PI*s.tumble/1.12):0;
+      const scale=s.titan>0?1+.44*clamp(Math.min(6-s.titan,s.titan)*6,0,1):1;
+      jet.scale.setScalar(scale);sh.scale.set(scale,scale,1);
+      jet.rotation.set(angle-tumble*.19,s.angle,bank+roll+tumble*(reduce?.34:1.77),'YXZ');
+      jet.position.set(s.x,y+s.y+.012+tumble*.37,s.z);
       // Roll around the wet mass of hull and pilot, not the waterline.
       if(s.flip>0&&!reduce){
         jet.position.y+=.82;
@@ -252,12 +275,13 @@ export function createView(canvas){
     volley.visible=m.mode===0;football.visible=m.mode===1;
     const ball=football.visible?football:volley;
     const shadow=shade[4];shadow.visible=!solo;
-    ball.position.set(b.x,b.y+Math.max(0,1.95-b.y)*surface(b.x,b.z),b.z);
+    const seaLevel=surface(b.x,b.z);
+    ball.position.set(b.x,m.open?ballAltitude(b.y,seaLevel):b.y+clamp(1.95-b.y,0,1)*seaLevel,b.z);
     if(football.visible)football.userData.roll(b,shot?dt*.71:m.phase==='live'?dt:0,change);
     else ball.rotation.set(b.spin*.76,b.spin*.57,-.49+b.x*.25);
     halo.visible=!solo&&b.hot>.12;halo.position.copy(ball.position);halo.material.opacity=Math.min(.91,b.hot*1.45);
     halo.material.color.setHex(b.last===1?0xff4034:b.last===0?0xfaff1f:0xffffff);
-    shadow.position.set(b.x,surface(b.x,b.z)+.09,b.z);const size=shadowScale(b.y);
+    shadow.position.set(b.x,seaLevel+.09,b.z);const size=shadowScale(m.open?ball.position.y-seaLevel:b.y);
     shadow.scale.set(size,size,1);
     shadow.material.opacity=.56+.34*size;
     target.visible=m.showLanding();
@@ -265,10 +289,10 @@ export function createView(canvas){
       const l=m.landing();target.position.set(l.x,surface(l.x,l.z)+.1,l.z);
       target.rotation.z=t*.86;target.scale.setScalar(.85+clamp(l.t,0,1)*.19+.03*sin(t*14));
       target.material.opacity=l.z>0||m.local?.94:.49;
-      conform(target,t,w,big);
+      conform(target,m);
     }
-    for(const sh of shade)if(sh.visible)conform(sh,t,w,big);
-    power(m);streak(m,camera,change);particles.draw(dt,m);
+    for(const sh of shade)if(sh.visible)conform(sh,m);
+    power(m);streak(m,camera,change,ball.position);particles.draw(dt,m);
     fx.update(m,dt,reduce,camera);
     if(dt>.002&&dt<.16){frameTime+=dt;frames++;}
     if(frames>=60){

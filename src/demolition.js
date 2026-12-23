@@ -1,8 +1,9 @@
-import JoltFactory from 'jolt-physics/wasm-compat';
+import {prepareBall} from './ball-physics.js';
+import {createSiege} from './siege.js';
 
 let instance,J;
 export function prepareDemolition(){
-  return instance??=JoltFactory().then(api=>{J=api;}).catch(err=>{instance=null;throw err;});
+  return instance??=prepareBall().then(api=>{J=api;}).catch(err=>{instance=null;throw err;});
 }
 
 // Three contact layers. Only the dynamic bricks interact with the kinematic
@@ -44,8 +45,9 @@ function physics(){
   }};
 }
 
-export function createDemolition(emit=()=>{}){
+export function createDemolition(emit=()=>{},open=false){
   if(!J)throw new Error('Falta iniciar Jolt.');
+  if(open)return createSiege(physics(),emit);
   const world=physics(),{box,remove,engine,api,pos,rot,v}=world;
   const hull=box(0,.84,14,2.52,0,0,0,2);
   const blocks=[],platforms=[],supports=[];

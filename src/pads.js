@@ -1,5 +1,5 @@
 // The browser reports logical controls, not the USB or Bluetooth transport.
-const labels={left:'Izquierda',right:'Derecha',up:'Arriba',down:'Abajo',jump:'Salto / aceptar',boost:'Turbo',pause:'Pausa',back:'Volver',camera:'Cámara'};
+const labels={left:'Izquierda',right:'Derecha',up:'Arriba',down:'Abajo',jump:'Salto / aceptar',boost:'Turbo',item:'Objeto',pause:'Pausa',back:'Volver',camera:'Cámara'};
 const names={standard:'Estándar web',xbox:'Xbox / XInput',ps:'PlayStation',ns:'Switch',raw:'Genérico / DirectInput'};
 const key=p=>'splash.pad.1.'+JSON.stringify([p.id,p.mapping,p.axes.length,p.buttons.length]);
 const button=(p,i)=>Number(!!p.buttons[i]?.pressed||p.buttons[i]?.value>.45);
@@ -11,7 +11,7 @@ export function preset(p){
   const sony=type==='ps',ns=type==='ns';
   const map={left:['-0'],right:['+0'],up:['-1'],down:['+1'],
     jump:[sony?'b1':'b0'],back:[sony?'b2':'b1'],pause:[p.buttons.length>9?'b9':'b7'],
-    boost:p.buttons.length>9?['b7','b5',sony?'b0':'b2']:['b5','b2'],camera:['b3']};
+    boost:p.buttons.length>9?['b7','b5',sony?'b0':'b2']:['b5','b2'],item:['b4'],camera:['b3']};
   const hat=!standard&&p.axes.length>=10&&Math.abs(axis(p,9))>1;
   if(hat||(!standard&&p.axes.length>=10&&p.buttons.length<16)){
     for(const [i,k] of ['up','right','down','left'].entries())map[k].push('h9/'+i*2);
@@ -40,13 +40,14 @@ function strength(p,s){
 export function decode(p,map){
   const value=k=>Math.max(0,...map[k].map(s=>strength(p,s)));
   const x=value('right')-value('left'),z=value('down')-value('up');
-  return {x,z,jump:value('jump')>.45,boost:value('boost')>.32,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
+  return {x,z,jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
 }
 function profile(p){
   const base=preset(p);
   try{
     const saved=JSON.parse(localStorage.getItem(key(p)));
     for(const k of Object.keys(labels))if(Array.isArray(saved?.[k])&&saved[k].every(s=>typeof s==='string'))base.map[k]=saved[k];
+    if(saved&&!saved.item&&Object.entries(saved).some(([k,v])=>k!=='item'&&v?.includes?.('b4')))base.map.item=[];
   }catch{}
   return {...base,id:key(p),index:p.index};
 }
@@ -128,7 +129,7 @@ export function gamepads($,onKey,unlock){
     const badge=$('padCount'),n=slots.length;
     if(badge.textContent!==String(n)){badge.textContent=n;badge.hidden=!n;$('pads').setAttribute('aria-label',n?'Mandos conectados · '+n:'Configurar mandos');}
     const p=slots[0]?.cmd||{};
-    const state={Enter:p.jump,Escape:p.back,KeyP:slots.some(s=>s.cmd.pause),KeyC:p.camera,ArrowLeft:p.x<-.62,ArrowRight:p.x>.62,ArrowUp:p.z<-.62,ArrowDown:p.z>.62};
+    const state={Enter:p.jump,Escape:p.back,KeyP:slots.some(s=>s.cmd.pause),KeyC:p.camera,KeyQ:p.item,KeyE:p.boost,ArrowLeft:p.x<-.62,ArrowRight:p.x>.62,ArrowUp:p.z<-.62,ArrowDown:p.z>.62};
     if($('modal').open&&$('padFields')){
       if(selected>=n)selected=0;
       const learning=!!learn;
@@ -145,5 +146,12 @@ export function gamepads($,onKey,unlock){
     for(const k in state)if(state[k]&&!old[k]){unlock();onKey(k,true);}
     old=state;
   }
-  return {poll,read:i=>slots[i]?.cmd,open(){selected=0;render(slots[0]);}};
+  function itemKey(i,shared){
+    const slot=slots[i]||(shared?slots[0]:null);
+    if(!slot)return 'LB';
+    const code=slot.map.item[0];
+    if(!code||!/^(?:b|h|[+-])\d+(?:\/-?\d+)?$/.test(code))return '';
+    return code==='b4'?'LB':describe(code);
+  }
+  return {poll,itemKey,read:i=>slots[i]?.cmd,open(){selected=0;render(slots[0]);}};
 }

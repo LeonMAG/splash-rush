@@ -404,7 +404,7 @@ function scoreboard(scene,flare,side=-1){
   const c=texture.image.getContext('2d');let last='';
   return m=>{
     const a=m.score[0],b=m.score[1],t=Math.ceil(max(0,m.remaining||0));
-    const msg=m.phase==='point'?'¡GOL!':m.overtime?'PRÓRROGA':floor(t/60)+':'+String(t%60).padStart(2,'0');
+    const msg=m.phase==='point'?'¡GOL!':m.open&&!m.premier?'A '+(m.goal||3):m.overtime?'PRÓRROGA':floor(t/60)+':'+String(t%60).padStart(2,'0');
     const key=[a,b,msg].join('/');
     if(last===key)return;last=key;
     c.fillStyle='#06102b';c.fillRect(0,0,1024,256);c.textAlign='center';c.textBaseline='middle';
@@ -462,10 +462,11 @@ function makeGoal(scene,side,flare,netMap,tick){
   net.bake(scene,mat,'Malla de la portería');
   return (m,camera,reduce)=>{
     const goal=m.phase==='point'&&m.winner===(side<0?0:1);
-    const impact=goal&&m.b?T.MathUtils.smoothstep(abs(m.b.z),36.85,38.52):0;
+    const line=m.open?52:38;
+    const impact=goal&&m.b?T.MathUtils.smoothstep(abs(m.b.z),line-1.15,line+.52):0;
     amplitude.value=reduce?0:impact*(m.timer>2?max(.15,m.timer-1.91)*2.65:1.55);
-    if(goal&&m.b)hit.set(m.b.x,m.b.y);
-    const fade=side<0||camera.position.y>24?1:1-T.MathUtils.smoothstep(camera.position.z,36,43);
+    if(goal&&m.b)hit.set(m.b.x*(m.open?7.5/9:1),m.b.y*(m.open?6.8/7.6:1));
+    const fade=side<0||camera.position.y>24?1:1-T.MathUtils.smoothstep(camera.position.z,line-2,line+5);
     main.opacity=.115+.885*fade;mat.opacity=(.71+.21*impact)*fade;
   };
 }
@@ -556,3 +557,6 @@ function marina(scene,rand){
   }
   g.bake(scene,basic(),'Paseo marítimo');
 }
+
+// The offshore venues share these geometry batches and spectator atlases.
+export {Layer,basic,mul,paint,flareSheet,fanSheet,makeGoal,scoreboard};

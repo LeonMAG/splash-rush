@@ -29,11 +29,14 @@ try{
   const shot=async()=>{await page.screenshot({path:'qa/take3/'+String(frame++).padStart(4,'0')+'.jpg',type:'jpeg',quality:94,timeout:14000})};
   const take=JSON.parse(fs.readFileSync('qa/take3.json','utf8'));
   await page.evaluate(()=>{
+    for(const id of ['mapChoice','map-classic'])document.getElementById(id).click();
     document.getElementById('sport-5').click();document.getElementById('play').click();tick();tick();
   });
   await page.waitForFunction(()=>lab.state==='playing',null,{polling:40,timeout:15000});
   await page.evaluate(seed=>{
-    const m=lab.match; m.seed=seed;m.begin();
+    const m=lab.match;
+    if(m.map!=='classic'||m.open||!m.premier)throw Error('La toma necesita el estadio clásico de Premier');
+    m.seed=seed;m.begin();
     const orig=m.emit;
     m.emit=(n,id,pos)=>{
       logAudio.push([window.frameNo,n,id]);

@@ -320,6 +320,7 @@ export function createSound() {
         tone(out, t, pan, 247 * vary, 742 * vary, .092, .38, .036, .74);
         break;
       }
+      case 'capsize':
       case 'splash': {
         const out = local();
         tone(out, t, 'sine', 155 * vary, 53, .15, .27);
@@ -331,6 +332,8 @@ export function createSound() {
         }
         break;
       }
+      case 'knockout':
+      case 'armor':
       case 'clash':
         tone(fx,t,'sine',248,44,.34,.44,.002);
         wash(fx,t,5900,250,.48,.48,.006);
@@ -340,6 +343,8 @@ export function createSound() {
         tone(local(),t,'triangle',128*vary,43,.16,.17,.002);
         wash(fx,t,1900,420,.15,.155,.003);
         break;
+      case 'fan':
+      case 'use':
       case 'dodge':
         wash(local(),t,350,4100,.26,.38,.04);
         tone(local(),t,'sine',177,470,.08,.23);
@@ -348,6 +353,7 @@ export function createSound() {
         chime([62,69,74,81],.15,.135,1.1);
         break;
       case 'hit':
+      case 'launch':
       case 'smash': {
         const out = local(), hard = name === 'smash';
         tone(out, t, 'sine', 342 * vary, (hard ? 92 : 151) * vary, hard ? .29 : .205, .192, .001, .24);
@@ -359,9 +365,15 @@ export function createSound() {
         }
         break;
       }
+      case 'reload':
+      case 'loot':
+      case 'surf':
       case 'pickup':
         chime([74, 81, 86], .067, .117*(field?.volume??1), .37);
         break;
+      case 'catch':
+      case 'block':
+      case 'respawn':
       case 'bumper': {
         const out = local();
         tone(out, t, 'sine', 177 * vary, 492 * vary, .185, .19, .002, .66);

@@ -70,7 +70,7 @@ function waterAtlas() {
   return sharedAtlas=tex;
 }
 
-const vertexShader=/* glsl */`
+export const waterContact=/* glsl */`
   uniform float t, wave;
   uniform vec4 actors[5]; // x, z, vx, vz; the final slot belongs to the ball
   uniform vec2 wet[5];    // immersion and team
@@ -128,7 +128,8 @@ const vertexShader=/* glsl */`
   }
   varying vec3 surface;
   varying vec2 slope;
-  varying float crest;
+  varying float crest;`;
+const vertexShader=/* glsl */`${waterContact}
   void main() {
     vec2 p=position.xz;
     vec4 kx=vec4(.50,-1.15,1.75,.30);
@@ -269,19 +270,19 @@ const dayFragment=/* glsl */`
     #include <colorspace_fragment>
   }`;
 
-export function createWater(scene,premier=false) {
-  const geometry=premier?new THREE.PlaneGeometry(48,83,168,290):new THREE.PlaneGeometry(28,44,126,198);
+export function createWater(scene,premier=false,offshore=null) {
+  const geometry=offshore?.grid??(premier?new THREE.PlaneGeometry(48,83,168,290):new THREE.PlaneGeometry(28,44,126,198));
   geometry.rotateX(-Math.PI/2);
   const actors=new Float32Array(20),wet=new Float32Array(10);
   const impacts=new Float32Array(16),airborne=new Uint8Array(5);
   let impact=0,lastMatch;
   const material=new THREE.ShaderMaterial({
-    uniforms:{t:{value:0},wave:{value:0},atlas:{value:waterAtlas()},actors:{value:actors},wet:{value:wet},impacts:{value:impacts},ballTint:{value:new THREE.Color()}},
+    uniforms:{...offshore?.uniforms,t:{value:0},wave:{value:0},atlas:{value:waterAtlas()},actors:{value:actors},wet:{value:wet},impacts:{value:impacts},ballTint:{value:new THREE.Color()}},
     defines:premier?{PREMIER:1}:{},
-    vertexShader,fragmentShader:commonFragment+(premier?bayShape+bayFragment:dayFragment),toneMapped:false
+    vertexShader:offshore?.vertex??vertexShader,fragmentShader:commonFragment+(offshore?.fragment??(premier?bayShape+bayFragment:dayFragment)),toneMapped:false
   });
   const mesh=new THREE.Mesh(geometry,material);
-  mesh.name=premier?'Agua · estadio de la bahía':'Agua · piscina de competición';
+  mesh.name=offshore?'Aguas abiertas':premier?'Agua · estadio de la bahía':'Agua · piscina de competición';
   scene.add(mesh);
   function project(i,p,height) {
     // At landing, leave the wave at the point of impact even as the
@@ -314,9 +315,9 @@ export function createWater(scene,premier=false) {
     }
     wet.fill(0);
     if(!m)return;
-    const n=premier?4:m.mode<2?2:1;
-    for(let i=0;i<n;i++)if(m.ps[i])project(i,m.ps[i],0);
-    if((premier||m.mode<2)&&m.b){
+    const n=m.mode<2?m.ps.length:1;
+    for(let i=0;i<n;i++)if(m.ps[i]&&!(m.ps[i].out>0))project(i,m.ps[i],0);
+    if(m.mode<2&&m.b){
       project(4,m.b,1.18);
       material.uniforms.ballTint.value.setHex(m.mode===0?0xffd51d:0x9feaff);
     }

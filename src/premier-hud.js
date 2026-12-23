@@ -1,6 +1,7 @@
+import {clamp} from './sim.js';
+import {ballAltitude,swellY} from './swell.js';
 const $=id=>document.getElementById(id);
 const names=['J1','J2','Nilo','Sol'];
-const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 export function makeTelecast(){
   const layer=$('markers');
   const tags=names.map((name,i)=>{
@@ -8,25 +9,29 @@ export function makeTelecast(){
     el.className='pilotTag'+(i%2?' coral':'');el.textContent=name;layer.append(el);return el;
   });
   return (m,view,wide)=>{
-    const playing=m.premier&&m.phase!=='over';
+    const playing=(m.premier||m.open&&m.mode<2)&&m.phase!=='over';
     const replay=playing&&view.replay;
     const show=playing&&!replay&&m.phase!=='point';
     layer.hidden=!show;
     $('replay').hidden=!replay;document.body.classList.toggle('replaying',!!replay);
     if(!playing)return;
+    if(m.premier){
     const seconds=Math.ceil(m.remaining);
     $('goal').textContent=m.overtime?'ORO':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     $('goal').classList.toggle('urgent',seconds<=15);
+    }else $('goal').classList.remove('urgent');
     if(replay){$('velocity').textContent=replay.speed+' km/h';return;}
     if(!show)return;
     const placed=[],shared=m.local||wide;
-    const ball=view.project(m.b.x,m.b.y,m.b.z);
+    for(const tag of tags)tag.hidden=true;
+    const height=p=>m.open?swellY(p.x,p.z,m.time,m.wave,m.map):0;
+    const ball=view.project(m.b.x,ballAltitude(m.b.y,height(m.b)),m.b.z);
     const r=clamp(innerHeight*.024,12,22);
     for(const p of m.ps){
       const tag=tags[p.id];
-      const q=view.project(p.x,p.y+(shared?1.95:2.55),p.z);
+      const q=view.project(p.x,p.y+height(p)+(p.titan>0?3.9:shared?1.95:2.55),p.z);
       let y=q.y-3;
-      tag.hidden=(!shared&&!p.id)||q.depth>1||q.depth<0||q.x<.025*innerWidth||q.x>.975*innerWidth||y<30||y>.98*innerHeight;
+      tag.hidden=p.out>0||(!shared&&!p.id)||q.depth>1||q.depth<0||q.x<.025*innerWidth||q.x>.975*innerWidth||y<30||y>.98*innerHeight;
       if(tag.hidden)continue;
       if(p.id===1)tag.textContent=m.local?'J2':'Kai';
       if(!p.id)tag.textContent=m.local?'J1':'Tú';

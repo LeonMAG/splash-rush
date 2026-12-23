@@ -1,3 +1,6 @@
+import {maps,rules,tips,fieldGuide,equipment,openRadar} from './voyage.js';
+import {prepareBall} from './ball-physics.js';
+import {ITEMS} from './items.js';
 import {makeTelecast,mapTeams} from './premier-hud.js';
 import {prepareDemolition,createDemolition} from './demolition.js';
 import {prepareReef} from './navigation.js';
@@ -18,10 +21,15 @@ const modes=[
   {name:'Premier',icon:'goal',goal:'2:00',rule:'Dos contra dos en Bahía Neón. Marca en la portería contraria. Cada equipo lleva un compañero automático. En el aire, apunta y vuelve a pulsar salto para hacer una voltereta y disparar. Si hay empate a los dos minutos, el siguiente gol decide.',hint:'Ataca la portería coral. Salta dos veces para rematar en el aire.'}
 ];
 const lineup=[5,3,4,0,1,2],timed=()=>mode===2||mode===3;
-const recordKey=()=>mode===3?'survivalBest':'lapBest';
-const defaults={level:1,waves:true,music:true,mute:false,wide:false,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,best:0,crushBest:0,lapBest:0,survivalBest:0,light:0};
+const openSea=()=>prefs.map!=='classic';
+let turns=false,firstScore=null,duelSeed=0;
+const duel=()=>timed()&&openSea()&&turns;
+const second=()=>duel()&&firstScore!==null;
+const recordKey=()=>openSea()?(mode===3?'fort':'track')+prefs.map:mode===3?'survivalBest':'lapBest';
+const defaults={map:'coast',fortcoast:0,fortlagoon:0,fortstorm:0,trackcoast:0,tracklagoon:0,trackstorm:0,level:1,waves:true,music:true,mute:false,wide:false,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches,best:0,crushBest:0,lapBest:0,survivalBest:0,light:0};
 let prefs={...defaults};
 try{const saved=JSON.parse(localStorage.getItem('splashrush.v1'));for(const k in defaults)if(typeof saved?.[k]===typeof defaults[k])prefs[k]=saved[k];}catch{}
+if(!Object.hasOwn(maps,prefs.map))prefs.map='coast';
 prefs.level=clamp(prefs.level|0,0,2);prefs.lapBest=Math.max(0,prefs.lapBest|0);prefs.survivalBest=Math.max(0,prefs.survivalBest|0);prefs.light=clamp(prefs.light|0,0,2);
 function save(){try{localStorage.setItem('splashrush.v1',JSON.stringify(prefs));}catch{}}
 let lastLap=1,view=null,m=null,mode=5,local=false,state='home',modal='',returnTo='',last=0,acc=0,notice='',expiry=0,goUntil=0,booting=false;
@@ -37,17 +45,38 @@ function config(){
   $('audio').setAttribute('aria-pressed',String(!prefs.mute));
   $('foam').hidden=prefs.reduce;save();
 }
-function sunset(){return mode!==5&&(prefs.light===2||(prefs.light===0&&(mode===4||mode===2)));}
+function sunset(){return !openSea()&&mode!==5&&(prefs.light===2||(prefs.light===0&&(mode===4||mode===2)));}
+function chooseMap(map){
+  prefs.map=map;save();homeMode();
+}
+function moveMap(delta){
+  const list=Object.keys(maps);chooseMap(list[(list.indexOf(prefs.map)+delta+list.length)%list.length]);
+}
+function mapMenu(){
+  returnTo='home';
+  const cards=Object.entries(maps).map(([k,[name,state,detail]])=>
+    '<button id="map-'+k+'" class="destination '+k+(prefs.map===k?' chosen':'')+'"><b>'+name+'</b><small>'+state+' · '+detail+'</small></button>').join('');
+  modalOpen('maps','Escenarios',cards);
+  for(const key of Object.keys(maps))bind('map-'+key,()=>{chooseMap(key);dismiss();});
+  $('map-'+prefs.map).focus({preventScroll:true});
+}
+function detail(){return openSea()?rules[mode]:modes[mode].rule;}
 function pick(step){homeMode(lineup[(lineup.indexOf(mode)+step+lineup.length)%lineup.length]);}
 function homeMode(next=mode){
   mode=next;const def=modes[mode];
+  const [name,condition]=maps[prefs.map];
+  $('location').className=prefs.map;
+  say('mapName',name);say('mood',(openSea()&&!prefs.waves?'Sin oleaje':condition)+(openSea()?(mode===0?' · 32 × 48 m':' · 64 × 104 m'):'')+(timed()&&openSea()?' · Récord '+prefs[recordKey()]+' pts':''));
+  $('mapChoice').setAttribute('aria-label',name+' · Elegir escenario');
+  for(const i of lineup)$('sport-'+i).title=openSea()?rules[i]:modes[i].rule;
+  document.body.classList.toggle('openSea',openSea());
   for(const i of lineup){
     const e=$('sport-'+i);e.classList.toggle('active',i===mode);
     e.setAttribute('aria-pressed',String(i===mode));
   }
   document.body.classList.toggle('premier',mode===5);
   show('players',!timed());show('record',timed());say('best',prefs[recordKey()]+' pts');say('limit',def.goal);
-  for(const [id,active] of [['cpu',!local],['local',local]]){$(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));}
+  for(const [id,active] of [['cpu',!local],['local',local],['solo',!turns],['duel',turns]]){$(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));}
   $('play').setAttribute('aria-label','Jugar a '+def.name);
   say('playName','Jugar');
 }
@@ -56,12 +85,14 @@ function setFrame(inGame){
   show('home',!inGame);show('hud',inGame);show('world',inGame);
   show('pads',!inGame);show('prefs',!inGame);show('pause',inGame);show('cam',inGame&&!m?.local);
   show('screen',!!document.documentElement.requestFullscreen);
-  if(!inGame)return;
-  const touch=isTouch&&!m.local;
+  if(!inGame){document.body.classList.remove('replaying');return;}
+  const touch=isTouch&&!m.local;show('itemTouch',m.open&&mode!==3);
   document.body.classList.toggle('touch',touch);show('touch',touch);
+  show('turnGoal',duel());
+  if(duel())say('turnGoal',second()?'J2 · A superar '+firstScore+' pts':'J1 · Primer turno');
   show('scoreboard',!timed());show('timing',timed());show('stage',mode===3);
   say('p1Name',m.premier?'Azul':m.local?'J1':'Tú');say('p2Name',m.premier?'Coral':m.local?'J2':'CPU');
-  $('radar').setAttribute('aria-label',m.premier?'Posición del balón y los equipos':'Posición de la moto y bloques pendientes');
+  $('radar').setAttribute('aria-label',mode===2?'Posición de los aros y la moto':mode===3?'Posición de la moto y los objetivos':'Posición del balón y los equipos');
   say('goal',modes[mode].goal);icon('scoreIcon',modes[mode].icon);
   show('turbo2',m.local);say('tName',m.local?'J1':'Turbo');
 }
@@ -79,7 +110,7 @@ function back(){
   else dismiss();
 }
 function toMenu(){
-  dismiss();state='home';inputs.clear();sound.update(0,{playing:false});m?.demolition?.dispose();m=null;setFrame(false);homeMode();
+  firstScore=null;dismiss();state='home';inputs.clear();sound.update(0,{playing:false});m?.dispose();m=null;setFrame(false);homeMode();
 }
 function padPanel(){
   returnTo=state==='paused'?'pause':'home';
@@ -90,35 +121,39 @@ function padPanel(){
 }
 function guide(){
   returnTo=state==='paused'?'pause':'home';
-  modalOpen('help','Controles',`<p><strong>${modes[mode].name}</strong> · ${modes[mode].rule}</p>
+  modalOpen('help','Controles',`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
   <div class="cells"><span></span><b>J1 · Azul</b><b>J2 · Coral</b>
   <span>Conducir</span><span><kbd>WASD</kbd></span><span><kbd>← ↑ ↓ →</kbd></span>
   <span>Turbo</span><span><kbd>Mayús izq.</kbd></span><span><kbd>Mayús der.</kbd></span>
   <span>Saltar</span><span><kbd>Espacio</kbd></span><span><kbd>Intro</kbd></span></div>
   <p>En solitario también puedes usar las flechas. Con mando, conduce con el stick izquierdo, salta con el botón inferior y usa el gatillo derecho para el turbo.</p>
+  ${openSea()?fieldGuide(mode,prefs.map,prefs.waves):''}
+  ${timed()&&openSea()?'<p>En el duelo se juega por turnos en el mismo escenario. Podéis compartir teclado o mando. Si hay dos mandos, el segundo pilota en el turno de J2. Gana la puntuación más alta.</p>':''}
+  <p>Cambia de escenario en el menú con <kbd>Q</kbd> y <kbd>E</kbd> o las flechas de la foto. En el mar bravo, salta la cresta o usa turbo de frente.</p>
   <p><kbd>Esc</kbd> Pausa &nbsp; <kbd>C</kbd> Cámara &nbsp; <kbd>F</kbd> Pantalla completa</p>
   <button class="action" id="configPad">Configurar mandos</button><button class="action" id="ok">Volver</button>`);bind('configPad',padPanel);bind('ok',back);
 }
 function settings(focus=0){
   returnTo=state==='paused'?'pause':'home';
   const options=[['level','Dificultad de la CPU',['Fácil','Normal','Difícil'][prefs.level]],['light','Luz del estadio',['Según el modo','Mediodía','Atardecer'][prefs.light]],['waves','Oleaje especial'],['music','Música'],['mute','Sonido',prefs.mute?'No':'Sí'],['wide','Cámara individual',prefs.wide?'Panorámica':'Seguimiento'],['reduce','Reducir movimiento']];
-  if(mode===5)options.splice(1,1);
+  if(mode===5||openSea())options.splice(1,1);
+  if(state==='paused'&&duel())options.splice(options.findIndex(o=>o[0]==='waves'),1);
   modalOpen('settings','Ajustes',options.map(([id,label,val])=>`<button class="option" id="opt-${id}"><span>${label}</span><b>${val||(prefs[id]?'Sí':'No')} &nbsp;›</b></button>`).join('')+'<button class="action" id="ok">Listo</button>');
   options.forEach(([key],i)=>bind('opt-'+key,()=>{
     prefs[key]=(key==='level'||key==='light')?(prefs[key]+1)%3:!prefs[key];
     if(m){m.waves=prefs.waves;m.level=prefs.level;m.sunset=sunset();}
-    config();settings(i);
+    config();if(state==='home')homeMode();settings(i);
   }));
   bind('ok',back);$('opt-'+options[focus][0]).focus({preventScroll:true});
 }
 function pauseMenu(){
   if(!m||m.phase==='over')return;
   state='paused';inputs.clear();sound.update(0,{playing:false});
-  modalOpen('pause','Pausa',`<p><strong>${modes[mode].name}</strong> · ${modes[mode].rule}</p>
+  modalOpen('pause','Pausa',`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
     <button id="resume" class="primary">Continuar</button>
     <button class="action" id="how">Controles</button>
     <button class="action" id="opts">Ajustes</button>
-    <button class="action" id="again">Reiniciar partida</button>
+    <button class="action" id="again">${duel()?'Reiniciar duelo':'Reiniciar partida'}</button>
     <button class="action" id="exit">Menú principal</button>`);
   bind('resume',resume);bind('again',start);bind('exit',toMenu);bind('opts',()=>settings());bind('how',guide);
 }
@@ -131,52 +166,76 @@ function finish(){
   let points=m.score.join(' – '),summary=modes[mode].name+' · '+(m.local?'J1 contra J2':'Tú contra la CPU');
   if(m.premier){
     title=m.winner?'¡Gana Coral!':'¡Gana Azul!';
-    summary='Premier · Bahía Neón'+(m.overtime?' · Gol de oro':'');
+    summary='Premier · '+(openSea()?maps[prefs.map][0]:'Bahía Neón')+(m.overtime?' · Gol de oro':'');
   }
   if(timed()){
     const s=m.score[0],k=recordKey(),record=s>prefs[k];title=record?'¡Nuevo récord!':'Fin del tiempo';
     prefs[k]=Math.max(prefs[k],s);save();points=s+' pts';
-    summary=(mode===3?'Oleada '+m.demolition.stage+' · '+m.demolition.cleared+'/'+m.demolition.goal+' bloques · ':'')+'Récord local · '+prefs[k]+' pts';
+    if(duel()&&!second()){
+      modalOpen('end','Turno de J2',`<div class="result duelResult">J1 · ${points}</div><p style="text-align:center">Mismo escenario, mismas condiciones. J2 necesita más de <strong>${s} puntos</strong> para ganar.</p><button class="primary" id="pass">Empezar turno de J2</button><button class="action" id="exit">Menú principal</button>`,false);
+      bind('pass',()=>{firstScore=s;start(true);});bind('exit',toMenu);return;
+    }
+    summary=(mode===3?'Oleada '+m.demolition.stage+' · '+m.demolition.cleared+'/'+m.demolition.goal+(m.open?' fortalezas · ':' bloques · '):'')+'Récord local · '+prefs[k]+' pts';
   }
-  modalOpen('end',title,`<div class="result">${points}</div><p style="text-align:center">${summary}</p><button id="again" class="primary">Jugar otra vez</button><button class="action" id="exit">Menú principal</button>`,false);
+  if(second()){
+    const s=m.score[0];
+    title=s===firstScore?'¡Empate!':s>firstScore?'¡Gana J2!':'¡Gana J1!';
+    points='J1 · '+firstScore+' &nbsp; / &nbsp; J2 · '+s;
+    summary=modes[mode].name+' · '+maps[prefs.map][0]+' · Récord '+prefs[recordKey()]+' pts';
+  }
+  modalOpen('end',title,`<div class="result${duel()?' duelResult':''}">${points}</div><p style="text-align:center">${summary}</p><button id="again" class="primary">Jugar otra vez</button><button class="action" id="exit">Menú principal</button>`,false);
   bind('again',start);bind('exit',toMenu);
 }
 function noticeFor(text,duration=1){notice=text;expiry=m.time+duration;}
 function emit(name,id=0,pos){
   if(name==='smashHull'){sound.event('hit',0);view.event('smash',0,pos);return;}
-  if(name==='point'&&m.premier)sound.event('goalCrowd');
+  if(name==='point'&&(m.premier||m.open))sound.event('goalCrowd');
   let field=null;
-  if(m.premier&&pos&&name!=='point'){
+  if((m.premier||m.open)&&pos&&Number.isFinite(pos.x+pos.z)&&name!=='point'){
     const dx=pos.x-m.ps[0].x,dz=pos.z-m.ps[0].z;
     const distance=Math.hypot(dx,dz);
     field={pan:clamp((m.local?pos.x:dx)/22,-.82,.82),volume:m.local?.85:.19+.81/(1+(distance/15)**2)};
   }
   sound.event(name,m.premier&&pos===m.ps[id]?id%2:id,field);
   view.event(name,id,pos,field?.volume??1);
+  if(m.open){
+    const who=id===0||m.local&&id===1;
+    const prefix=m.local?'J'+(id+1)+' · ':'';
+    if(name==='loot'&&who)noticeFor(prefix+ITEMS[pos.item].name+' · Listo',.72);
+    if(name==='catch'&&who)noticeFor('Apunta y vuelve a usar el objeto',1.38);
+    if(name==='knockout'&&(pos.struckBy===0||m.local&&pos.struckBy===1))noticeFor('¡Derribo!',.87);
+    if(name==='block'&&who)noticeFor('¡Escudo!',.63);
+    if(name==='surf'&&who)noticeFor(pos.surf<1?'¡Ola superada!':'¡Surf! +25 turbo',.74);
+    if(name==='armor')noticeFor((id?'Blindaje −'+pos.damage:'¡Fortaleza caída!')+'  +'+pos.points,.87);
+    if(name==='dry')noticeFor('Sin cargas · Busca una batería',1.3);
+    if(name==='ramSlow')noticeFor('¡Embiste con turbo!',1);
+    if(name==='reload')noticeFor('¡Batería! +'+pos.count+' carga'+(pos.count===1?'':'s'),.77);
+  }
   if(name==='clash')noticeFor('¡Choque simultáneo!',.75);
   if(name==='overtime')noticeFor('Gol de oro · El próximo decide',3.5);
   if(name==='go')goUntil=m.time+.48;
-  if(name==='wave')noticeFor('¡Sube la marea!',1.25);
+  if(name==='wave')noticeFor(m.open?(m.map==='storm'?'¡Rompiente! Salta o corta con turbo':'¡Ola! Salta para recargar'):'¡Sube la marea!',1.35);
   if(name==='smash'&&(!m.premier||m.local||id===0))noticeFor(mode===0?(m.b.hot>1?'¡Superremate!':'¡Remate!'):'¡Disparo!',.65);
-  if(name==='stage')noticeFor('Oleada '+id+' · '+pos.goal+' bloques en '+pos.limit.toLocaleString('es-ES')+' s',1.45);
+  if(name==='stage')noticeFor('Oleada '+id+' · '+pos.goal+(m.open?' fortalezas en ':' bloques en ')+pos.limit.toLocaleString('es-ES')+' s',1.45);
   if(name==='pickup'&&mode===2){
     const c=m.circuitState;
     if(c.lap!==lastLap){lastLap=c.lap;noticeFor('Vuelta '+c.lap+' · Combo en '+c.window.toLocaleString('es-ES')+' s',1);}
-    else noticeFor('+'+(100*(c.combo||1))+' pts',.46);
+    else noticeFor((c.perfect?'¡Centro! ':'')+'+'+(c.gain||100*(c.combo||1))+' pts',.56);
   }
-  if(name==='break'&&pos.gold&&m.demolition.cleared<m.demolition.goal)noticeFor('¡Bloque de oro! +'+pos.points,.62);
+  if(name==='break'&&!m.open&&pos.gold&&m.demolition.cleared<m.demolition.goal)noticeFor('¡Bloque de oro! +'+pos.points,.62);
   if(name==='clear')noticeFor('¡Oleada '+id+' superada! +'+pos.points,1.08);
   if(name==='pickup'&&m.mode===1&&(id===0||(id===1&&m.local)))noticeFor(m.local?'¡Superturbo J'+(id+1)+'!':'¡Superturbo!',1);
 }
-function start(){
+function start(pass=false){
   if(booting)return;
+  if(!pass){firstScore=null;duelSeed=(Math.random()*4294967296)>>>0;}
   booting=true;dismiss();inputs.clear();state='loading';show('loading',true);
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     try{
-      m?.demolition?.dispose();m=null;
-      await Promise.all([resortReady,mode===3?prepareDemolition():mode===4?prepareReef():null]);
+      m?.dispose();m=null;
+      await Promise.all([resortReady,mode===3?prepareDemolition():mode===4?prepareReef(openSea()):null,openSea()&&[1,4,5].includes(mode)?prepareBall():null]);
       view??=createView($('world'));
-      m=new Match({mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:(Math.random()*4294967296)>>>0});
+      m=new Match({map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
       lastLap=1;m.sunset=sunset();notice='';goUntil=expiry=0;
       setFrame(true);view.resize();view.draw(m,0,prefs.wide,prefs.reduce);hud();
       last=performance.now();acc=0;state='playing';if(document.hidden)pauseMenu();
@@ -188,15 +247,16 @@ function start(){
   }));
 }
 function turbo(el,p){
-  el.classList.toggle('aerial',m.mode===1&&p.canFlip&&p.y>.035&&m.phase==='live');
+  el.classList.toggle('aerial',(m.mode===1||m.open)&&p.canFlip&&p.y>.035&&m.phase==='live');
   const n=Math.round(p.tank);el.querySelector('b').textContent=n;el.querySelector('i').style.transform='scaleX('+n/100+')';
   el.style.borderColor=p.boost?'#efff00':'';el.classList.toggle('charged',p.overdrive>0);
 }
 function radar(){
-  const showMap=!prefs.wide&&(mode===3&&m.demolition.stage>1||m.premier&&!m.local&&!view.replay);
+  const showMap=!prefs.wide&&!m.local&&!view.replay&&(m.open&&mode!==0||mode===3&&m.demolition.stage>1||m.premier);
   show('radar',showMap);if(!showMap)return;
   const c=$('radar').getContext('2d'),d=m.demolition,p=m.ps[0];
   c.setTransform(1,0,0,1,80,120);c.clearRect(-80,-120,160,240);
+  if(m.open){openRadar(c,m);return;}
   if(m.premier){mapTeams(c,m);return;}
   c.fillStyle='#1667ad83';c.fillRect(-70,-110,140,220);
   c.fillStyle='#a5eaff88';c.fillRect(-70,-1,140,2);
@@ -211,7 +271,7 @@ function radar(){
   c.strokeStyle='#042c60';c.lineWidth=6;c.stroke();c.fillStyle='#fff';c.fill();
 }
 function hud(){
-  radar();telecast(m,view,prefs.wide);
+  radar();telecast(m,view,prefs.wide);equipment(m,isTouch&&!m.local,inputs.itemKey,second());
   if(timed()){
     const c=mode===3?m.demolition:m.circuitState;
     if(mode===3){say('stageName','Oleada '+c.stage);say('progress',Math.min(c.goal,c.cleared)+' / '+c.goal);$('progressBar').style.transform='scaleX('+clamp(c.cleared/c.goal,0,1)+')';}
@@ -228,7 +288,7 @@ function hud(){
   show('callout',!!title);
   if(title!==pop.textContent){pop.textContent=title;pop.classList.remove('bump');void pop.offsetWidth;pop.classList.add('bump');}
   show('message',m.time<expiry&&!title&&m.phase==='live');say('message',notice);
-  const tip=mode===3&&isTouch?'Embiste la base de las torres con el turbo.':m.local&&m.mode===1?'Azul ataca hacia el fondo. Coral ataca hacia la cámara.':modes[mode].hint;
+  const tip=m.open?(m.local&&m.mode===1?'Azul ataca al fondo. Coral ataca hacia la cámara.':tips[mode]):mode===3&&isTouch?'Embiste la base de las torres con el turbo.':m.local&&m.mode===1?'Azul ataca hacia el fondo. Coral ataca hacia la cámara.':modes[mode].hint;
   show('hint',m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]));say('hint',tip);
   const o=mode===3?m.demolition.target:mode===2?m.circuitState.target:mode===0&&m.showLanding()?m.landing():m.b;
   let arrow=false;
@@ -261,9 +321,15 @@ function onKey(key,pad=false){
     if(['Enter','Space'].includes(key)){(dialog.contains(document.activeElement)?document.activeElement:buttons[0])?.click();}return;
   }
   if(state==='home'){
+    if(key==='KeyQ')moveMap(-1);
+    if(key==='KeyE')moveMap(1);
     if(key==='ArrowLeft'||key==='KeyA')pick(-1);
     if(key==='ArrowRight'||key==='KeyD')pick(1);
-    if((key==='ArrowUp'||key==='ArrowDown'||key==='KeyW'||key==='KeyS')&&!timed()){local=!local;homeMode();}
+    if(['ArrowUp','ArrowDown','KeyW','KeyS'].includes(key)){
+      if(!timed())local=!local;
+      else if(openSea())turns=!turns;
+      homeMode();
+    }
     if(['Space','Enter','KeyP'].includes(key))start();
     return;
   }
@@ -279,8 +345,8 @@ function frame(now){
   if(state==='playing'){
     acc+=dt;
     while(acc>=DT&&m.phase!=='over'){
-      m.step(DT,inputs.read(0,m.local),m.local?inputs.read(1,true):undefined);
-      if(m.premier)view.record(m);
+      m.step(DT,inputs.read(0,m.local,second()),m.local?inputs.read(1,true):undefined);
+      if(m.mode===1)view.record(m);
       inputs.endStep();acc-=DT;
     }
     const p=m.ps[0];
@@ -289,13 +355,15 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
+bind('mapPrev',()=>moveMap(-1));bind('mapNext',()=>moveMap(1));bind('mapChoice',mapMenu);
 bind('pads',padPanel);bind('play',start);bind('guide',guide);bind('prefs',()=>settings());bind('close',back);
 for(const i of lineup){
   const n=document.createElement('button');n.id='sport-'+i;n.className='sport-card';
-  n.innerHTML=i===5?'<strong>Premier</strong><em>2 vs 2</em><span>Bahía Neón</span>':sportArt(i)+'<span>'+modes[i].name+'</span>';
+  n.innerHTML=sportArt(i)+'<span>'+modes[i].name+'</span>';
   n.setAttribute('aria-label',modes[i].name);n.title=modes[i].rule;
   $('sports').appendChild(n);bind(n.id,()=>homeMode(i));
 }
+bind('solo',()=>{turns=false;homeMode();});bind('duel',()=>{turns=true;homeMode();});
 bind('cpu',()=>{local=false;homeMode();});bind('local',()=>{local=true;homeMode();});
 bind('screen',full);bind('cam',camera);bind('pause',pauseMenu);bind('audio',()=>{prefs.mute=!prefs.mute;config();});
 dialog.oncancel=e=>{e.preventDefault();back();};
@@ -313,6 +381,6 @@ for(let i=0;i<27;i++){
 }
 homeMode();config();setFrame(false);requestAnimationFrame(frame);
 if(__LAB__)window.lab={get match(){return m},get view(){return view},get state(){return state},step(seconds){
-  for(let i=0;i<seconds/DT&&m.phase!=='over';i++){m.step(DT,inputs.read(0,m.local),m.local?inputs.read(1,true):undefined);if(m.premier)view.record(m);inputs.endStep();}
+  for(let i=0;i<seconds/DT&&m.phase!=='over';i++){m.step(DT,inputs.read(0,m.local,second()),m.local?inputs.read(1,true):undefined);if(m.mode===1)view.record(m);inputs.endStep();}
   view.draw(m,0,prefs.wide,prefs.reduce);hud();
 }};
