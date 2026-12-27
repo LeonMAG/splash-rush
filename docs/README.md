@@ -4,6 +4,10 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Testing four riders in Premier
+
+The [performance notebook](performance.md) separates frame pacing, simulation and GPU cost. The [SR-17 rider lab](rider-lab.md) compares a two-level Blender model against the original in coastal and storm lighting. Both experiments run locally without changing the default game.
+
 ## Bringing the game to ten languages
 
 New players start in English, even if the operating system uses a different language. [Language selection](../src/i18n.js) reads a saved preference when possible and falls back to English if storage is unavailable or the language code is invalid. The game has no voice tracks to switch.
@@ -20,7 +24,7 @@ To check a translation, start in a clean browser profile, change the language in
 | Can I still see the rider in a storm? | [Combine environmental light, floodlights, reflections and foam](lighting.md) | [Map and goal comparisons](../qa/light-check.mjs) |
 | Can I claim a reward while tracking the ball? | [Offer a peripheral roulette, sound and early activation](roulette.md) | [Keyboard, touch and simulated gamepads](../qa/items-qa.mjs) |
 | Can I see my rider without waiting longer? | [Fit two shots inside the countdown](opening.md) | [Camera timing tests](../tests/broadcast.test.js) |
-| Would a Blender model improve play? | [Compare details at three distances](models.md) | [Proposed benchmark #13](https://github.com/LeonMAG/splash-rush/issues/13) |
+| Would a Blender model improve play? | [Compare details at three distances](models.md) | [Rider benchmark #13](https://github.com/LeonMAG/splash-rush/issues/13) |
 
 ### Three surprises from testing
 
