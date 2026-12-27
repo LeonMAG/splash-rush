@@ -77,9 +77,9 @@ function tribunes(scene,rand,fx,map,clock,goal){
       transformed.z+=motion.y*.075*sin(phase*.75);
     `);
   };
-  crowd.bake(scene,fans,'Afición');
-  ads.bake(scene,basic({map:signs}),'Patrocinio');
-  base.bake(scene,basic(),'Tribunas flotantes');
+  crowd.bake(scene,fans,'Crowd');
+  ads.bake(scene,basic({map:signs}),'Sponsors');
+  base.bake(scene,basic(),'Floating stands');
 }
 
 function propeller(){
@@ -136,7 +136,7 @@ function propeller(){
   }
   const holder=new T.Group();
   return [shell,rotor,gust].map(l=>{
-    const geometry=l.bake(holder,basic(),'Turbina').geometry;
+    const geometry=l.bake(holder,basic(),'Turbine').geometry;
     if(l!==gust)geometry.computeVertexNormals();
     return geometry;
   });
@@ -144,7 +144,7 @@ function propeller(){
 function turbines(scene){
   const [shroud,blades,flow]=propeller(),rows=[];
   for(const side of [-1,1])for(const end of [-1,1])for(const index of [0,1]){
-    const group=new T.Group();scene.add(group);group.name='Ventilador de banda';
+    const group=new T.Group();scene.add(group);group.name='Sideline fan';
     const mat=new T.MeshPhongMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,
       shininess:52,specular:0x6699bb,emissive:0x061126,forceSinglePass:true});
     const fan=new T.Mesh(blades,mat),frame=new T.Mesh(shroud,mat);
@@ -246,7 +246,7 @@ function volleyball(scene){
   g.box(0,3.15,0,31.9,.18,.13,lemon,0xeaffff);
   g.box(0,3.02,0,31.9,.083,.15,ink);
   g.box(0,.57,0,31.8,.11,.13,0xeaffff);
-  g.bake(group,basic(),'Red y cinta de vóley');
+  g.bake(group,basic(),'Volleyball net and tape');
   return group;
 }
 function buoyLine(scene){
@@ -254,7 +254,7 @@ function buoyLine(scene){
   for(const [a,b,r,s] of [[-.31,.01,.46,.54],[.01,.18,.54,.42],[.18,.24,.42,.3],[.24,.39,.3,.22],[.39,.42,.22,.02]]){
     body.rod([0,a,0],[0,b,0],r,a===.18||a<0?0x40559e:0xffffff,9,s);
   }
-  const geo=body.bake(holder,basic(),'Flotador').geometry;
+  const geo=body.bake(holder,basic(),'Buoy').geometry;
   const rows=[];
   for(const kind of [0,1,2]){
     const short=kind===0,large=kind===1;
@@ -267,7 +267,7 @@ function buoyLine(scene){
       if(!short)for(const end of [-1,1])for(let j=1;j<=3;j++)list.push([side*(x-r+r*cos(PI*j/8)),end*(z-r+r*sin(PI*j/8)),false]);
     }
     const model=new T.InstancedMesh(geo,basic(),list.length);scene.add(model);model.frustumCulled=false;
-    model.name='Balizas de la zona de juego';model.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    model.name='Playing area markers';model.instanceMatrix.setUsage(T.DynamicDrawUsage);
     list.forEach(([x,z],i)=>model.setColorAt(i,new T.Color(i%3===0?0xf9ffff:abs(z)<.1?lemon:i%2?team(z):trim(z))));
     rows.push({kind,model,list});
   }

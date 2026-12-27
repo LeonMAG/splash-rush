@@ -4,7 +4,7 @@ import {BufferGeometry,Float32BufferAttribute,Scene} from 'three';
 import {compactResort,resortReady} from '../src/optimizer.js';
 import {createResort} from '../src/resort.js';
 
-test('La compactación conserva el orden de las caras, los colores y la animación',async()=>{
+test('Compaction preserves face order, colors and animation',async()=>{
   await resortReady;
   const g=new BufferGeometry();
   const streams={
@@ -23,7 +23,7 @@ test('La compactación conserva el orden de las caras, los colores y la animaci�
   }
 });
 
-test('El estadio mantiene las caras originales y usa menos de 4 MB de geometría',async()=>{
+test('Stadium retains all original faces with less than 4 MB of geometry',async()=>{
   await resortReady;
   const pen=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{
     get:(obj,key)=>obj[key]??(()=>{})
@@ -46,8 +46,8 @@ test('El estadio mantiene las caras originales y usa menos de 4 MB de geometría
     });
     assert.equal(faces,119728);
     assert.ok(bytes<4_000_000);
-    assert.equal(scene.getObjectByName('Banderas').geometry.index,null);
-    assert.ok(scene.getObjectByName('Afición').geometry.attributes.cheer);
+    assert.equal(scene.getObjectByName('Flags').geometry.index,null);
+    assert.ok(scene.getObjectByName('Crowd').geometry.attributes.cheer);
   }finally{
     if(old===undefined)delete globalThis.document;
     else globalThis.document=old;

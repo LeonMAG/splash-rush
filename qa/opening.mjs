@@ -17,7 +17,7 @@ await page.addInitScript(()=>{
 const snap=async label=>{await page.screenshot({path:'qa/'+(process.env.TAKE||'grid5')+'-'+label+'.jpg',type:'jpeg',quality:94,timeout:14000})};
 const run=fn=>page.evaluate(fn);
 try{
-  await page.goto(new URL('../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL('../dist/lab.html',import.meta.url).href);
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important}'});
   for(const [map,mode,width,height] of [['coast',5,1366,768],['lagoon',0,1366,768],['storm',3,1366,768],['coast',4,390,844],['lagoon',1,844,390],['storm',2,1280,720]]){

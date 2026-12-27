@@ -21,7 +21,7 @@ await page.addInitScript(()=>{
   };
 });
 try{
-  await page.goto(new URL('../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL('../dist/lab.html',import.meta.url).href);
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important}'});
   fs.mkdirSync('qa/take3',{recursive:true});
@@ -35,7 +35,7 @@ try{
   await page.waitForFunction(()=>lab.state==='playing',null,{polling:40,timeout:15000});
   await page.evaluate(seed=>{
     const m=lab.match;
-    if(m.map!=='classic'||m.open||!m.premier)throw Error('La toma necesita el estadio clásico de Premier');
+    if(m.map!=='classic'||m.open||!m.premier)throw Error('This shot requires the classic Premier stadium');
     m.seed=seed;m.begin();
     const orig=m.emit;
     m.emit=(n,id,pos)=>{
@@ -55,7 +55,7 @@ try{
       return [m.phase,m.score,m.time.toFixed(3),m.b.z.toFixed(2),lab.view.replay?.speed];
     },[i,frame,take.commands[i]||[]]);
     if(i%30===0||i===199)console.log(frame,i,state);
-    if(i===take.commands.length+3&&state[0]!=='point')throw Error('El gol no se reprodujo');
+    if(i===take.commands.length+3&&state[0]!=='point')throw Error('Failed to reproduce the goal');
     await shot();
   }
   const codes=(await build({entryPoints:['src/sound.js'],format:'iife',globalName:'SongModule',bundle:true,write:false})).outputFiles[0].text;

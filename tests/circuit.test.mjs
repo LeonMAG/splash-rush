@@ -4,7 +4,7 @@ import {Scene} from 'three';
 import {createCircuit} from '../src/circuit.js';
 import {Match,DT} from '../src/sim.js';
 const setup=()=>createCircuit(new Scene());
-test('El circuito procesa pasos largos, encadena aros y da un segundo en la quinta puerta',()=>{
+test('Long steps detect rings, chain hits and award a second at gate five',()=>{
   const circuit=setup();
   let s=circuit.update(.25,{x:0,z:0});
   assert.equal(s.score,100);
@@ -21,7 +21,7 @@ test('El circuito procesa pasos largos, encadena aros y da un segundo en la quin
   s=circuit.update(.25,target);assert.equal(s.score,1600);
   assert.equal(s.combo,1);
 });
-test('En solitario se puede cruzar el primer aro y agotar la cuenta atrás sin mover la moto rival',()=>{
+test('Solo riders can clear the first ring and run out the clock with the opponent stationary',()=>{
   const m=new Match({mode:2,local:true,circuit:setup(),waves:false});
   assert.equal(m.local,false);
   for(let t=0;t<4;t+=DT)m.step(DT,{x:0,z:-1});
@@ -31,7 +31,7 @@ test('En solitario se puede cruzar el primer aro y agotar la cuenta atrás sin m
   assert.equal(m.score[0],100);
   assert.equal(m.ps[1].z,-14);
 });
-test('El multiplicador se limita a cinco y reiniciar restablece el reloj y el recorrido',()=>{
+test('The multiplier caps at five and restart resets the clock and course',()=>{
   const circuit=setup();
   let s=circuit.update(0,{x:0,z:14});const first=s.target;
   for(let i=0;i<20;i++)s=circuit.update(.55,s.target);

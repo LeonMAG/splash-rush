@@ -21,7 +21,7 @@ await page.addInitScript(()=>{
 });
 const snap=async label=>{await page.screenshot({path:'qa/v5-'+label+'.jpg',type:'jpeg',quality:92,timeout:14000})};
 try{
-  await page.goto(new URL('../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL('../dist/lab.html',import.meta.url).href);
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important}'});
   for(const [width,height] of [[1366,768],[390,844],[844,390],[1024,768]]){await page.setViewportSize({width,height});await snap('home'+width);}

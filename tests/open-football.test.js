@@ -21,7 +21,7 @@ function game(t,settings={}){
   return {m,b:m.b,p:m.ps[0],q:m.ps[1],run,seen};
 }
 
-test('El campo abierto distribuye cajas entre ambas mitades sin solaparlas con los arrecifes',t=>{
+test('Open fields spread crates across both halves clear of reefs',t=>{
   for(let seed=1;seed<=15;seed++){
     const {m}=game(t,{reef:true,seed:seed*2345});
     assert.equal(m.halfX,64);assert.equal(m.halfZ,104);
@@ -35,7 +35,7 @@ test('El campo abierto distribuye cajas entre ambas mitades sin solaparlas con l
   }
 });
 
-test('El saque pasa por una caja. Se conserva hasta pulsar el botón y la nueva caja cambia de posición',t=>{
+test('Kickoff picks up a stored item and the replacement crate moves',t=>{
   const {m,p,run,seen}=game(t);
   const crate=m.drops[0],start=[crate.x,crate.z];
   run(88,{...idle,z:-1,boost:true});
@@ -51,7 +51,7 @@ test('El saque pasa por una caja. Se conserva hasta pulsar el botón y la nueva 
   assert.equal(crate.wait,0);assert.notDeepEqual([crate.x,crate.z],start);
 });
 
-test('El imán conserva el balón, permite apuntar y se dispara al segundo toque',t=>{
+test('Magnet holds the ball for aiming and fires on the next press',t=>{
   const {p,b,run,seen}=game(t);
   p.item='magnet';p.z=2.9;
   run(1,{...idle,item:true});
@@ -64,14 +64,14 @@ test('El imán conserva el balón, permite apuntar y se dispara al segundo toque
   assert.equal(p.active,'');assert.equal(p.item,'');
 });
 
-test('El imán no permite retener la pelota hasta que se agote el partido',t=>{
+test('Magnet cannot stall until the final whistle',t=>{
   const {p,b,run,seen}=game(t);
   p.item='magnet';p.z=2.9;
   run(294,{...idle,item:true});
   assert.equal(b.owner,-1);assert.ok(b.vz< -30);assert.equal(seen('launch').length,1);
 });
 
-test('El turbo derriba de frente sin afectar al roce lateral. El piloto reaparece con protección',t=>{
+test('Boost knocks out head-on opponents but spares side grazes and protects respawns',t=>{
   const a=game(t),b=game(t);
   for(const {p,q} of [a,b]){
     Object.assign(p,{x:10,z:2.4,vz:-38});Object.assign(q,{x:10,z:0});
@@ -83,7 +83,7 @@ test('El turbo derriba de frente sin afectar al roce lateral. El piloto reaparec
   b.run(1,{...idle,x:1,boost:true});assert.equal(b.seen('knockout').length,0);
 });
 
-test('Escudo, ariete, titán y pulso tienen efectos jugables distintos',t=>{
+test('Shield, ram, titan and pulse have distinct effects',t=>{
   const shield=game(t),ram=game(t),pulse=game(t),titan=game(t);
   for(const {p,q} of [shield,ram]){
     Object.assign(p,{x:10,z:2.4,vz:-38});Object.assign(q,{x:10,z:0});
@@ -100,7 +100,7 @@ test('Escudo, ariete, titán y pulso tienen efectos jugables distintos',t=>{
   titan.p.z=3.55;titan.run(1);assert.ok(titan.b.vz< -12);
 });
 
-test('El retorno de cada turbina frena gradualmente, levanta la bola y la devuelve antes de escapar',t=>{
+test('Each turbine slows, lifts and returns the ball before it escapes',t=>{
   for(const side of [-1,1])for(const lane of [-72,-24,24,72]){
     const {b,run,seen}=game(t);
     Object.assign(b,{x:51.5*side,z:lane,vx:77*side});
@@ -113,7 +113,7 @@ test('El retorno de cada turbina frena gradualmente, levanta la bola y la devuel
   }
 });
 
-test('Jolt resuelve los marcos a toda velocidad, distingue la red y respeta el paso de gol',t=>{
+test('Jolt resolves full-speed frame impacts, distinguishes the net and allows goals',t=>{
   for(const s of [-1,1]){
     for(const [x,y,score] of [[12.7,3,false],[0,9.4,false],[0,14,false],[0,4,true]]){
       const {m,b,run}=game(t);
@@ -127,7 +127,7 @@ test('Jolt resuelve los marcos a toda velocidad, distingue la red y respeta el p
   }
 });
 
-test('Arrecife usa cuerpos de Jolt para las ocho boyas y evita colisiones fantasma por encima',t=>{
+test('Reef uses Jolt for eight buoys without phantom contacts above them',t=>{
   for(const o of OPEN_REEFS)for(const h of [R,5]){
     const {m,b,run,seen}=game(t,{reef:true});
     const s=Math.sign(o.x);
@@ -138,7 +138,7 @@ test('Arrecife usa cuerpos de Jolt para las ocho boyas y evita colisiones fantas
   }
 });
 
-test('La cresta del mar levanta el balón, mientras el lago tranquilo conserva su trayectoria',t=>{
+test('A sea crest lifts the ball while calm lake water preserves its trajectory',t=>{
   for(const map of ['storm','lagoon']){
     const {m,b,run}=game(t,{map,waves:true});
     m.time=7.3;
@@ -149,7 +149,7 @@ test('La cresta del mar levanta el balón, mientras el lago tranquilo conserva s
   }
 });
 
-test('El mismo paso de simulación combina dos golpes opuestos y una demolición doble sin depender del turno',t=>{
+test('Simultaneous opposing hits and a double knockout are order independent',t=>{
   const {p,q,b,run,seen}=game(t);
   Object.assign(p,{z:2.55,vz:-15});Object.assign(q,{z:-2.55,vz:15});
   run(1,{...idle,z:-1},{...idle,z:1});
@@ -159,7 +159,7 @@ test('El mismo paso de simulación combina dos golpes opuestos y una demolición
   assert.equal(seen('knockout').length,2);assert.ok(p.out>0&&q.out>0);
 });
 
-test('Las cajas adaptan el inventario a los riesgos del deporte y al oleaje elegido',t=>{
+test('Crate loot adapts to sport hazards and wave settings',t=>{
   for(const mode of [0,2])for(const map of ['lagoon','storm']){
     const circuit={reset(){},update(){return {time:40,score:0};}};
     const {m,p,run}=game(t,{mode,map,waves:true,circuit});
@@ -179,7 +179,7 @@ test('Las cajas adaptan el inventario a los riesgos del deporte y al oleaje eleg
   }
 });
 
-test('El piloto con escudo atraviesa una rompiente y los rivales caídos dejan de tocar el balón',t=>{
+test('Shielded riders cross breakers and downed opponents cannot touch the ball',t=>{
   const {m,b,p,run}=game(t,{map:'storm',waves:true});
   p.item='shield';p.z=0;p.x=4;
   m.time=7.3;run(86,{...idle,item:true});

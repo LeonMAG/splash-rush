@@ -35,18 +35,18 @@ function lens(aspect){
       const distance=Math.min(...frustum.planes.map(plane=>plane.distanceToPoint(point)));
       if(!(distance>=radius)){
         const ndc=point.project(c);
-        assert.fail(name+' recortado en '+m.map+' modo '+(m.premier?'Premier':m.reef?'Arrecife':m.mode)+
+        assert.fail(name+' clipped in '+m.map+' mode '+(m.premier?'Premier':m.reef?'Reef':m.mode)+
           ' aspecto '+aspect.toFixed(3)+' t='+m.time.toFixed(3)+' compartida='+(wide||m.local)+
           ' reducido='+reduce+' pantalla=('+ndc.x.toFixed(3)+','+ndc.y.toFixed(3)+') margen='+(distance-radius).toFixed(3));
       }
     }
     const b=m.b;
-    if(m.mode<=1)visible('balón',b.x,ballAltitude(b.y,water(b.x,b.z)),b.z,R);
+    if(m.mode<=1)visible('ball',b.x,ballAltitude(b.y,water(b.x,b.z)),b.z,R);
     if(shot)return;
     for(const p of (wide||m.local)&&m.mode<=1?m.ps:[m.ps[0]]){
       const base=water(p.x,p.z)+p.y,scale=p.titan>0?1.44:1;
       const dx=Math.sin(p.angle)*scale,dz=Math.cos(p.angle)*scale;
-      for(const [name,len,height] of [['piloto',0,2.25],['proa',-1.82,.38],['popa',1.72,.23]]){
+      for(const [name,len,height] of [['rider',0,2.25],['bow',-1.82,.38],['stern',1.72,.23]]){
         visible(name+' '+p.id,p.x+dx*len,base+height*scale,p.z+dz*len);
       }
     }
@@ -60,18 +60,18 @@ function lens(aspect){
   return {draw,c};
 }
 
-test('Cada deporte abre en seguimiento y vuelve a enfocar al piloto después de la panorámica',()=>{
+test('Every sport opens in follow view and refocuses on the rider after wide view',()=>{
   for(const map of maps)for(const mode of modes)for(const aspect of screens){
     const m=match(mode,map),{draw,c}=lens(aspect);
     draw(m,{reset:true});
     const p=m.ps[0],distance=c.position.distanceTo(new Vector3(p.x,p.y,p.z));
-    assert.ok(distance<30&&c.position.z>p.z,'La salida individual debe verse desde detrás de la moto');
+    assert.ok(distance<30&&c.position.z>p.z,'Solo play must start behind the craft');
     draw(m,{wide:true});assert.ok(c.position.y>m.halfZ*2);
     draw(m);assert.ok(Math.abs(distance-c.position.distanceTo(new Vector3(p.x,p.y,p.z)))<1e-6);
   }
 });
 
-test('El seguimiento conserva el casco, la moto y la pelota en cruces, saltos y crestas del mar',()=>{
+test('Follow view keeps helmet, craft and ball in frame through crossings, jumps and waves',()=>{
   for(const map of maps)for(const mode of modes)for(const aspect of screens)for(const reduce of [false,true]){
     const m=match(mode,map),{draw}=lens(aspect),p=m.ps[0],b=m.b;
     const volley=m.mode===0;
@@ -93,7 +93,7 @@ test('El seguimiento conserva el casco, la moto y la pelota en cruces, saltos y 
   }
 });
 
-test('La cámara compartida incluye a todos los pilotos y el balón en las dos líneas de fondo',()=>{
+test('Shared view includes all riders and the ball at both ends',()=>{
   for(const map of maps)for(const mode of modes.filter(o=>o.mode<=1))for(const aspect of screens){
     const m=match(mode,map,true),{draw}=lens(aspect);
     for(const side of [-1,1])for(const end of [-1,1]){
@@ -112,7 +112,7 @@ test('La cámara compartida incluye a todos los pilotos y el balón en las dos l
   }
 });
 
-test('El saque real de vóley sigue dentro del encuadre durante toda la parábola',()=>{
+test('A real volley serve stays in frame throughout its arc',()=>{
   for(const aspect of screens)for(const local of [false,true]){
     const m=match({mode:0},'storm',local),{draw}=lens(aspect);
     m.time=6.9;m.serveBall();
@@ -120,7 +120,7 @@ test('El saque real de vóley sigue dentro del encuadre durante toda la parábol
   }
 });
 
-test('La repetición de cada portería sigue el balón y devuelve la cámara al siguiente saque',async()=>{
+test('Replay follows the ball at either goal and hands off to the kickoff camera',async()=>{
   await prepareBall();
   for(const mode of modes.filter(o=>o.mode===1))for(const end of [-1,1]){
     const m=match(mode,'storm',true),film=createReplay();

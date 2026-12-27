@@ -173,7 +173,7 @@ function floodlights(scene){
       }`
   });
   const lights=new T.Mesh(geom,shader);
-  lights.name='Atardecer · luces de pista';lights.frustumCulled=false;
+  lights.name='Sunset · field lights';lights.frustumCulled=false;
   lights.renderOrder=1;lights.visible=false;scene.add(lights);return lights;
 }
 
@@ -199,9 +199,9 @@ function hotelAtDusk(day){
 
 export function createSunset(scene){
   const dome=scene.children.find(o=>o.renderOrder===-99&&o.material?.isShaderMaterial);
-  const water=scene.getObjectByName('Agua · piscina de competición');
-  const clouds=scene.getObjectByName('Nubes');
-  const hotel=scene.getObjectByName('Gradas · palmeras · hotel');
+  const water=scene.getObjectByName('Water · competition pool');
+  const clouds=scene.getObjectByName('Clouds');
+  const hotel=scene.getObjectByName('Stands · palms · hotel');
   const ambient=scene.children.find(o=>o.isHemisphereLight);
   const [key,fill]=scene.children.filter(o=>o.isDirectionalLight);
   const original=[ambient,key,fill].map(o=>({color:o.color.clone(),intensity:o.intensity,position:o.position.clone()}));

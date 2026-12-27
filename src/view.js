@@ -7,7 +7,7 @@ import {createRig,createReplay} from './camera.js';
 import {matchBall} from './matchball.js';
 import {createBay} from './bay.js';
 import {createFX} from './fx.js';
-import {createSunset} from './atardecer.js';
+import {createSunset} from './sunset.js';
 import {makeChallenges} from './challenges.js';
 import * as T from 'three';
 import {clamp,mix,R} from './sim.js';

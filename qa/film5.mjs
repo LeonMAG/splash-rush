@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 const fps=30, beat=n=>Math.round(n*fps*60/116);
 const cuts=[
-  {name:'presentación e imán',map:'coast', mode:5,seed:354302,end:12.5,pre:3},
-  {name:'remate',map:'lagoon',mode:0,seed:524185,end:18,pre:471},
-  {name:'gol sobre la ola',map:'storm',mode:1,seed:354302,end:33.5,pre:343}
+  {name:'intro and magnet',map:'coast', mode:5,seed:354302,end:12.5,pre:3},
+  {name:'spike',map:'lagoon',mode:0,seed:524185,end:18,pre:471},
+  {name:'goal off a wave',map:'storm',mode:1,seed:354302,end:33.5,pre:343}
 ];
 ;
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
@@ -62,7 +62,7 @@ await page.addInitScript(()=>{
   };
 });
 try{
-  await page.goto(new URL(process.env.LAB_HTML||'../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL(process.env.LAB_HTML||'../dist/lab.html',import.meta.url).href);
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important} #tools,#hint{display:none!important}'});
   fs.mkdirSync('qa/take5',{recursive:true});
@@ -78,11 +78,11 @@ try{
     await page.waitForFunction(()=>lab.state==='playing',null,{polling:50,timeout:14000});
     await page.evaluate(({map,mode,seed,pre=343})=>{
       const m=lab.match;
-      if(!m.open||m.map!==map||mode!==(m.reef?4:m.premier?5:m.mode))throw Error('Mapa o modalidad equivocados');
+      if(!m.open||m.map!==map||mode!==(m.reef?4:m.premier?5:m.mode))throw Error('Unexpected map or mode');
       m.seed=seed;m.begin();
       // Keep the entire opening in the first shot and cut into play after that.
       lab.step((pre-1.001)/120);tick(1/120+.000001);
-      if(mode!==5&&m.phase!=='live')throw Error('El juego no ha arrancado');
+      if(mode!==5&&m.phase!=='live')throw Error('Game did not start');
       if(mode===5)logAudio.push([0,'walkout',0],[0,'count',0]);
       const orig=m.emit;
       m.emit=(n,id=0,pos)=>{

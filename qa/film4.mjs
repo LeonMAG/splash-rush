@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 const fps=30, beat=n=>Math.round(n*fps*60/116);
 const cuts=[
-  {name:'ariete',    map:'coast', mode:1,seed:177151, end:5},
-  {name:'circuito',  map:'lagoon',mode:2,seed:143819,  end:10},
-  {name:'rompiente', map:'storm', mode:4,seed:1417208, end:15,pre:343},
-  {name:'vóley',     map:'coast', mode:0,seed:524185,  end:19,pre:471},
-  {name:'demolición',map:'lagoon',mode:3,seed:811592,  end:24},
+  {name:'ram',    map:'coast', mode:1,seed:177151, end:5},
+  {name:'circuit',  map:'lagoon',mode:2,seed:143819,  end:10},
+  {name:'breaker', map:'storm', mode:4,seed:1417208, end:15,pre:343},
+  {name:'volley',     map:'coast', mode:0,seed:524185,  end:19,pre:471},
+  {name:'demolition',map:'lagoon',mode:3,seed:811592,  end:24},
   {name:'premier',   map:'coast', mode:5,seed:5314530, end:33.5}
 ];
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']});
@@ -80,7 +80,7 @@ await page.addInitScript(()=>{
   };
 });
 try{
-  await page.goto(new URL('../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL('../dist/lab.html',import.meta.url).href);
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important} #tools,#hint{display:none!important}'});
   fs.mkdirSync('qa/take4',{recursive:true});
@@ -96,11 +96,11 @@ try{
     await page.waitForFunction(()=>lab.state==='playing',null,{polling:50,timeout:14000});
     await page.evaluate(({map,mode,seed,pre=343})=>{
       const m=lab.match;
-      if(!m.open||m.map!==map||mode!==(m.reef?4:m.premier?5:m.mode))throw Error('Mapa o modalidad equivocados');
+      if(!m.open||m.map!==map||mode!==(m.reef?4:m.premier?5:m.mode))throw Error('Unexpected map or mode');
       m.seed=seed;m.begin();
       // Skip the countdown in fixed steps, keeping the real kick-off and camera.
       lab.step((pre-1.001)/120);tick(1/120+.000001);
-      if(m.phase!=='live')throw Error('El juego no ha arrancado');
+      if(m.phase!=='live')throw Error('Game did not start');
       const orig=m.emit;
       m.emit=(n,id=0,pos)=>{
         let field=null;
@@ -151,7 +151,7 @@ try{
     fs.writeFileSync('qa/sound4.pcm',Buffer.from(audio,'base64'));
     if(error)throw error;
     const fade=(frame/fps-.39).toFixed(3);
-    execFileSync('ffmpeg',['-y','-loglevel','error','-framerate',String(fps),'-i','qa/take4/%04d.jpg','-f','s16le','-ar','44100','-ac','2','-i','qa/sound4.pcm','-vf','scale=iw:ih:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,fade=t=out:st='+((frame-6)/fps).toFixed(3)+':d=0.2','-c:v','libx264','-preset','medium','-crf','18.5','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-frames:v',String(frame),'-c:a','aac','-b:a','192k','-af','afade=t=out:st='+fade+':d=0.38','-movflags','+faststart','-metadata','title=Splash Rush 4 · Aguas abiertas','../outputs/Splash-Rush-4.mp4'],{stdio:'inherit'});
+    execFileSync('ffmpeg',['-y','-loglevel','error','-framerate',String(fps),'-i','qa/take4/%04d.jpg','-f','s16le','-ar','44100','-ac','2','-i','qa/sound4.pcm','-vf','scale=iw:ih:in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,fade=t=out:st='+((frame-6)/fps).toFixed(3)+':d=0.2','-c:v','libx264','-preset','medium','-crf','18.5','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-frames:v',String(frame),'-c:a','aac','-b:a','192k','-af','afade=t=out:st='+fade+':d=0.38','-movflags','+faststart','-metadata','title=Splash Rush 4 · Open Water','../outputs/Splash-Rush-4.mp4'],{stdio:'inherit'});
     console.log(frame,'frames');
   }
 }finally{await browser.close();}

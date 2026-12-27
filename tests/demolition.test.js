@@ -10,7 +10,7 @@ function round(){
   const run=(s,input)=>{for(let i=0;i<Math.round(s/DT);i++)m.step(DT,input);};
   return {d,m,ev,run};
 }
-test('Jolt mantiene el castillo intacto si no hay impacto y la cuenta atrás no resta tiempo',()=>{
+test('Jolt keeps an untouched castle intact and countdown preserves play time',()=>{
   const {m,d,run}=round();
   try{
     run(2);assert.equal(d.time,18);assert.equal(m.local,false);
@@ -18,7 +18,7 @@ test('Jolt mantiene el castillo intacto si no hay impacto y la cuenta atrás no 
     for(const b of d.blocks)assert.ok(Math.abs(b.y-b.oy)<.001);
   }finally{d.dispose();}
 });
-test('Una embestida desencadena derribos, premios de oro y otra formación sin duplicar la bonificación',()=>{
+test('Ramming triggers collapses, gold rewards and a new formation without duplicate bonuses',()=>{
   const {m,d,run,ev}=round();
   try{
     m.serveBall();run(1.38,{x:0,z:-1,boost:true});
@@ -31,7 +31,7 @@ test('Una embestida desencadena derribos, premios de oro y otra formación sin d
     const total=d.score;run(.5);assert.equal(d.score,total);
   }finally{d.dispose();d.dispose();}
 });
-test('Las oleadas se pueden encadenar con controles de conducción normales',()=>{
+test('Standard driving controls can clear successive waves',()=>{
   const {m,d,run}=round();
   try{
     m.serveBall();
@@ -41,11 +41,11 @@ test('Las oleadas se pueden encadenar con controles de conducción normales',()=
       m.step(DT,{x:x/k,z:z/k,boost:!!a});
       if(d.stage>=6)break;
     }
-    assert.ok(d.stage>=6,'oleada '+d.stage);
+    assert.ok(d.stage>=6,'wave '+d.stage);
     assert.ok(Number.isFinite(d.score));
   }finally{d.dispose();}
 });
-test('Un reinicio descarta los cuerpos de la partida anterior',()=>{
+test('Restart discards bodies from the previous match',()=>{
   for(let i=0;i<12;i++){
     const {d,m,run}=round();
     assert.equal(d.score,0);assert.equal(d.stage,1);m.serveBall();run(.96,{x:0,z:-1,boost:true});

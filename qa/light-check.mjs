@@ -31,12 +31,12 @@ window.render=(map,mode,x,y,z,pitch,t,yaw=0)=>{
  const fans=[],goals=[],buoys=[];
  const matrix=new T.Matrix4(),point=new T.Vector3();
  scene.traverseVisible(mesh=>{
-   if(mesh.name==='Ventilador de banda')fans.push([Math.abs(mesh.position.x),Math.abs(mesh.position.z)]);
-   if(mesh.name==='Portería'){
+   if(mesh.name==='Sideline fan')fans.push([Math.abs(mesh.position.x),Math.abs(mesh.position.z)]);
+   if(mesh.name==='Goal'){
      const bbox=new T.Box3().setFromObject(mesh);
      goals.push([bbox.max.x,bbox.max.y,Math.min(Math.abs(bbox.min.z),Math.abs(bbox.max.z))]);
    }
-   if(mesh.name==='Balizas de la zona de juego')for(let j=0;j<mesh.count;j++){
+   if(mesh.name==='Playing area markers')for(let j=0;j<mesh.count;j++){
      mesh.getMatrixAt(j,matrix);
      if(matrix.elements[0]<.01)continue;
      point.setFromMatrixPosition(matrix);
@@ -73,7 +73,7 @@ try{
     }
     assert.equal(fans.length,8);
     assert.ok(fans.every(([u,v])=>u===(compact?18.25:football?66:34)&&[1,3].includes(v/(compact?6:football?24:12))));
-    console.log(map,name,calls+' llamadas de dibujo');
+    console.log(map,name,calls+' draw calls');
     if(errors.length)throw Error(errors.join('\n'));
     await page.screenshot({path:'qa/light5-'+(process.env.WEBKIT_PATH?'wk-':'')+map+'-'+name+'.jpg',quality:90});
   }

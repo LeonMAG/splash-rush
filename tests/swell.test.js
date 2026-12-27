@@ -14,7 +14,7 @@ function crossing(patch={},map='storm',wave=1){
   }
   return {events,p};
 }
-test('La misma cresta produce un solo vuelco y respeta el escudo, el titán, la protección inicial y el turbo de frente',()=>{
+test('One crest capsizes once and respects shield, titan, spawn protection and head-on boost',()=>{
   const {events,p}=crossing();
   assert.deepEqual(events,['capsize']);
   assert.ok(p.tumble>0&&p.tumble<1.12);
@@ -24,7 +24,7 @@ test('La misma cresta produce un solo vuelco y respeta el escudo, el titán, la 
   assert.deepEqual(crossing({},'coast').events,[]);
   assert.deepEqual(crossing({},'storm',0).events,[]);
 });
-test('Saltar sobre la rompiente da impulso y 25 de turbo una sola vez. El lago no premia olas pequeñas',()=>{
+test('Jumping a breaker grants thrust and 25 boost once while small lake waves grant nothing',()=>{
   for(const map of ['storm','coast','lagoon']){
     const {events,p}=crossing({y:.52},map);
     assert.deepEqual(events,map==='lagoon'?[]:['surf']);
@@ -33,7 +33,7 @@ test('Saltar sobre la rompiente da impulso y 25 de turbo una sola vez. El lago n
   }
   assert.equal(crossing({y:1,tank:89}).p.tank,100);
 });
-test('La superficie no oculta balones en ascenso. La altura y la sombra cambian de manera continua al romper la ola',()=>{
+test('Rising balls stay visible and height and shadow remain continuous as waves break',()=>{
   for(const map of ['storm','coast','lagoon']){
     for(let i=0;i<230;i++){
       const t=6+i*DT,h=swellY(0,0,t,1,map);

@@ -20,7 +20,7 @@ function assault(t){
   return {d,events,p,go,away,ram};
 }
 
-test('Demolición abierta exige moverse de torre en torre y combina la conducción con las cargas',t=>{
+test('Open demolition combines tower-to-tower driving with charges',t=>{
   const {d,events}=assault(t);
   const m=new Match({map:'coast',mode:3,demolition:d,waves:false});
   assert.equal(d.blocks.length,223);assert.equal(d.goal,3);
@@ -38,7 +38,7 @@ test('Demolición abierta exige moverse de torre en torre y combina la conducci�
   assert.equal(m.phase,'over');assert.equal(d.stage,1);assert.equal(d.time,0);
 });
 
-test('El escudo aguanta un choque sin turbo. Vaciar el depósito dirige a una batería y recargar cuesta un desvío',t=>{
+test('Shield absorbs an unboosted hit and an empty tank steers toward a battery detour',t=>{
   const {d,go,ram,away,p,events}=assault(t);
   go(0,18.3,-17,0,false);
   assert.equal(d.forts[0].hp,1);assert.equal(d.charges,2);
@@ -59,7 +59,7 @@ test('El escudo aguanta un choque sin turbo. Vaciar el depósito dirige a una ba
   assert.equal(events.filter(e=>e.name==='clear').length,1);
 });
 
-test('El remate aéreo abre dos capas con una única carga y una pasada normal solo quita una',t=>{
+test('Aerial strikes open two layers with one charge while normal passes remove one',t=>{
   for(const jump of [false,true]){
     const {d,ram,away,go}=assault(t);
     ram(d.forts[0]);away();ram(d.forts[1]);away();
@@ -77,7 +77,7 @@ test('El remate aéreo abre dos capas con una única carga y una pasada normal s
   }
 });
 
-test('Cada mapa tiene un circuito de 15 puertas, 3 relojes y zonas de puntuación de precisión',()=>{
+test('Every map has 15 gates, 3 clocks and precision scoring zones',()=>{
   const circuit=createCircuit(new Scene()),paths=new Set();
   for(const map of ['lagoon','coast','storm']){
     const m=new Match({map,mode:2,circuit});

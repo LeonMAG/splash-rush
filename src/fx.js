@@ -26,7 +26,7 @@ function batch(scene){
   geom.setIndex(index);geom.setAttribute('position',pos);geom.setAttribute('color',rgba);
   const mesh=new T.Mesh(geom,new T.MeshBasicMaterial({vertexColors:true,transparent:true,
     side:T.DoubleSide,depthWrite:false,forceSinglePass:true,toneMapped:false}));
-  mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=3;mesh.name='Impactos y estelas';
+  mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=3;mesh.name='Impacts and wakes';
   scene.add(mesh);
   let v=0,i=0;
   function vertex(x,y,z,c,a){

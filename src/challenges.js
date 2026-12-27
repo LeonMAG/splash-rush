@@ -15,7 +15,7 @@ function horizontal(parent,geo,mat,y){
 }
 const surface=(m,x,z)=>m.open?openWaterY(x,z,m.time,m.wave,m.map):waterY(x,z,m.time,m.wave);
 function makeBumpers(scene,open=false){
-  const parent=new T.Group();scene.add(parent);parent.name='Arrecife · trampolines';
+  const parent=new T.Group();scene.add(parent);parent.name='Reef · ramps';
   const base=coated(0x10215e),rim=basic(0x7efcff),ring=coated(0xff4029),sun=basic(0xffeb30);
   const target=texture(256,256,(c,w,h)=>{
     c.translate(128,128);c.fillStyle='#132864';c.fillRect(-128,-128,256,256);
@@ -105,7 +105,7 @@ function skin(kind){
   });
 }
 function makeFort(scene){
-  const group=new T.Group();scene.add(group);group.name='Demolición · bloques flotantes';
+  const group=new T.Group();scene.add(group);group.name='Demolition · floating blocks';
   const block=new RoundedBoxGeometry(1,1,1,1,.088),tmp=new T.Object3D();
   const cap=400,window=riderWindow();
   const sets=Array.from({length:6},(_,i)=>{

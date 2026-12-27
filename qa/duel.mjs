@@ -28,7 +28,7 @@ async function launch(id){
   });
 }
 try{
-  await page.goto(new URL('../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL('../dist/lab.html',import.meta.url).href);
   await page.evaluate(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important}'});
   for(const mode of [3,2]){
@@ -38,7 +38,7 @@ try{
     await snap('menu'+mode);
     const first=await launch('play');
     assert.equal(first[2],false);
-    assert.match(await read('turnGoal'),/J1/);
+    assert.match(await read('turnGoal'),/P1/);
     await click('pause');await click('opts');
     assert.equal(await page.locator('#opt-waves').count(),0);
     await click('ok');await click('resume');
@@ -46,21 +46,21 @@ try{
     await page.evaluate(()=>{lab.step(4.2);tick()});
     await page.keyboard.up('Shift');await page.keyboard.up('w');
     await page.evaluate(()=>{lab.step(50);tick()});
-    assert.equal(await read('heading'),'Turno de J2');
+    assert.equal(await read('heading'),'P2’s turn');
     const score=await page.evaluate(()=>lab.match.score[0]);
     if(mode===3)assert.ok(score>0);
     await snap('pass'+mode);
     if(mode===2)await page.evaluate(()=>{window.device=[0,1].map(index=>({id:'J'+index,index,mapping:'standard',connected:true,axes:[0,0],buttons:Array.from({length:16},()=>({pressed:false,value:0}))}));});
     const second=await launch('pass');
     assert.deepEqual(second,first);
-    assert.equal(await read('turnGoal'),'J2 · A superar '+score+' pts');
+    assert.equal(await read('turnGoal'),'P2 · Beat '+score+' pts');
     await page.evaluate(()=>{lab.step(3.2);tick();});
     for(const [width,height] of [[390,844],[844,390],[1366,768]]){
       await page.setViewportSize({width,height});
       await page.evaluate(()=>new Promise(resolve=>realFrame(()=>{tick();realFrame(()=>{tick();resolve();});})));
       const a=await page.locator('#turnGoal').boundingBox(),b=await page.locator('#radar').boundingBox();
       assert.ok(a.x>=0&&a.x+a.width<width&&a.y+a.height<height);
-      assert.ok(a.x>=b.x+b.width||a.y+a.height<=b.y,'El radar tapa la puntuación del duelo');
+      assert.ok(a.x>=b.x+b.width||a.y+a.height<=b.y,'Radar overlaps duel scores');
       await snap('play'+mode+'-'+width);
     }
     if(mode===2){
@@ -68,9 +68,9 @@ try{
       assert.ok(x>1);
     }
     await page.evaluate(()=>{lab.step(55);tick()});
-    assert.equal(await read('heading'),score>0?'¡Gana J1!':'¡Empate!');
+    assert.equal(await read('heading'),score>0?'P1 wins!':'Draw!');
     await snap('result'+mode);
-    await launch('again');assert.match(await read('turnGoal'),/J1/);
+    await launch('again');assert.match(await read('turnGoal'),/P1/);
     if(mode===3){
       await page.evaluate(()=>{lab.step(27);tick()});
       await launch('pass');
@@ -78,14 +78,14 @@ try{
       await page.evaluate(()=>{lab.step(4.2);tick()});
       await page.keyboard.up('ShiftRight');await page.keyboard.up('ArrowUp');
       await page.evaluate(()=>{lab.step(23);tick()});
-      assert.equal(await read('heading'),'¡Gana J2!');
+      assert.equal(await read('heading'),'P2 wins!');
     }else{
       await page.evaluate(()=>{lab.step(50);tick()});await launch('pass');
       await page.evaluate(()=>{lab.step(50);tick()});
-      assert.equal(await read('heading'),'¡Empate!');
+      assert.equal(await read('heading'),'Draw!');
     }
     await click('exit');
-    console.log('Turnos OK',mode,score,await read('mood'));
+    console.log('Turn order OK',mode,score,await read('mood'));
   }
   await click('solo');await launch('play');
   assert.ok(await page.locator('#turnGoal').isHidden());

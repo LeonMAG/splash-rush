@@ -1,3 +1,6 @@
+import {lang,languages,t} from './i18n.js';
+import {translateMenu,languageLabel,modes} from './menu-i18n.js';
+import {copy} from './match-copy.js';
 import {makeBroadcast} from './broadcast.js';
 import {maps,rules,tips,fieldGuide,equipment,openRadar} from './voyage.js';
 import {prepareBall} from './ball-physics.js';
@@ -13,14 +16,8 @@ import {createSound} from './sound.js';
 import {createInputs} from './input.js';
 
 const $=id=>document.getElementById(id);
-const modes=[
-  {name:'Vóley',icon:'volley',goal:'A 5',rule:'Sigue la sombra del balón. El círculo amarillo aparece al final del vuelo para ayudarte a recibir. La moto lo devuelve al tocarlo. Apunta con la dirección y salta para rematar. Combina salto y turbo para un superremate. Gana quien llegue a 5 puntos.',hint:'Sigue la sombra y salta cuando aparezca el círculo.'},
-  {name:'Fútbol',icon:'goal',goal:'A 3',rule:'Choca con el balón para marcar en la portería rival. Usa el turbo para disparar con fuerza o salta para elevarlo. Las boyas con rayo recargan el turbo y lo potencian durante 2 segundos. Pulsa salto otra vez en el aire para hacer una voltereta hacia donde apuntes. Gana quien marque 3 goles.',hint:'Marca 3 goles en la portería roja. Usa el turbo para disparar.'},
-  {name:'Circuito',icon:'clock',goal:'45 s',rule:'Atraviesa el aro activo antes de que se agote el tiempo. Tienes 45 segundos. Empiezas con 2 segundos entre aros para encadenar hasta ×5. Cada vuelta reduce el tamaño de los aros y el tiempo para encadenarlos. Cada quinto aro añade 1 segundo.',hint:'Cruza los aros y encadena aciertos para llegar a ×5.'},
-  {name:'Demolición',icon:'bolt',goal:'Por oleadas',rule:'Supera la cuota de cada oleada antes de que termine su reloj. Empiezas con 18 segundos. Cada vez hay menos tiempo y menos recarga de turbo. Apunta a la base y entra con turbo para provocar derrumbes en cadena. Los bloques dorados dan puntos extra. Al alcanzar la cuota de derribos aparece otra formación.',hint:'Acelera con W y mantén Mayús para embestir la torre.'},
-  {name:'Arrecife',icon:'goal',goal:'A 3',rule:'Marca 3 goles. Haz que el balón rebote en los flotadores o salta para pasarlo por encima. La moto también puede rebotar sobre ellos. Pulsa salto de nuevo en el aire para hacer una voltereta. Las boyas con rayo recargan el turbo.',hint:'Usa los flotadores para marcar de rebote en la portería roja.'},
-  {name:'Premier',icon:'goal',goal:'2:00',rule:'Dos contra dos en Bahía Neón. Marca en la portería contraria. Cada equipo lleva un compañero automático. En el aire, apunta y vuelve a pulsar salto para hacer una voltereta y disparar. Si hay empate a los dos minutos, el siguiente gol decide.',hint:'Ataca la portería coral. Salta dos veces para rematar en el aire.'}
-];
+translateMenu();
+const player=t('P','J','J','J','S','И','玩家','P','P','لاعب ');
 const lineup=[5,3,4,0,1,2],timed=()=>mode===2||mode===3;
 const openSea=()=>prefs.map!=='classic';
 let turns=false,firstScore=null,duelSeed=0;
@@ -43,7 +40,7 @@ const icon=(id,i)=>$(id).setAttribute('href','#i-'+i);
 function bind(id,fn){$(id).onclick=e=>{e.currentTarget.blur();sound.unlock();sound.event('tap');fn();};}
 function config(){
   sound.mute(prefs.mute);sound.music(prefs.music);
-  icon('soundIcon',prefs.mute?'off':'sound');$('audio').setAttribute('aria-label',prefs.mute?'Activar sonido':'Silenciar');
+  icon('soundIcon',prefs.mute?'off':'sound');$('audio').setAttribute('aria-label',prefs.mute?copy.unmute:copy.mute);
   $('audio').setAttribute('aria-pressed',String(!prefs.mute));
   $('foam').hidden=prefs.reduce;save();
 }
@@ -58,7 +55,7 @@ function mapMenu(){
   returnTo='home';
   const cards=Object.entries(maps).map(([k,[name,state,detail]])=>
     '<button id="map-'+k+'" class="destination '+k+(prefs.map===k?' chosen':'')+'"><b>'+name+'</b><small>'+state+' · '+detail+'</small></button>').join('');
-  modalOpen('maps','Escenarios',cards);
+  modalOpen('maps',copy.venues,cards);
   for(const key of Object.keys(maps))bind('map-'+key,()=>{chooseMap(key);dismiss();});
   $('map-'+prefs.map).focus({preventScroll:true});
 }
@@ -68,8 +65,8 @@ function homeMode(next=mode){
   mode=next;const def=modes[mode];
   const [name,condition]=maps[prefs.map];
   $('location').className=prefs.map;
-  say('mapName',name);say('mood',(openSea()&&!prefs.waves?'Sin oleaje':condition)+(openSea()?(mode===0?' · 32 × 48 m':timed()?' · 64 × 104 m':' · 128 × 208 m'):'')+(timed()&&openSea()?' · Récord '+prefs[recordKey()]+' pts':''));
-  $('mapChoice').setAttribute('aria-label',name+' · Elegir escenario');
+  say('mapName',name);say('mood',(openSea()&&!prefs.waves?copy.calmWater:condition)+(openSea()?(mode===0?' · 32 × 48 m':timed()?' · 64 × 104 m':' · 128 × 208 m'):'')+(timed()&&openSea()?' · '+copy.best+' '+prefs[recordKey()]+' pts':''));
+  $('mapChoice').setAttribute('aria-label',name+' · '+copy.chooseVenue);
   for(const i of lineup)$('sport-'+i).title=openSea()?rules[i]:modes[i].rule;
   document.body.classList.toggle('openSea',openSea());
   for(const i of lineup){
@@ -79,8 +76,8 @@ function homeMode(next=mode){
   document.body.classList.toggle('premier',mode===5);
   show('players',!timed());show('record',timed());say('best',prefs[recordKey()]+' pts');say('limit',def.goal);
   for(const [id,active] of [['cpu',!local],['local',local],['solo',!turns],['duel',turns]]){$(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));}
-  $('play').setAttribute('aria-label','Jugar a '+def.name);
-  say('playName','Jugar');
+  $('play').setAttribute('aria-label',copy.play+' · '+def.name);
+  say('playName',copy.play);
 }
 function setFrame(inGame){
   document.body.classList.toggle('playing',inGame);
@@ -91,12 +88,12 @@ function setFrame(inGame){
   const touch=isTouch&&!m.local;show('itemTouch',m.open&&mode!==3);
   document.body.classList.toggle('touch',touch);show('touch',touch);
   show('turnGoal',duel());
-  if(duel())say('turnGoal',second()?'J2 · A superar '+firstScore+' pts':'J1 · Primer turno');
+  if(duel())say('turnGoal',second()?player+'2 · '+copy.beat+' '+firstScore+' pts':player+'1 · '+copy.firstTurn);
   show('scoreboard',!timed());show('timing',timed());show('stage',mode===3);
-  say('p1Name',m.premier?'Azul':m.local?'J1':'Tú');say('p2Name',m.premier?'Coral':m.local?'J2':'CPU');
-  $('radar').setAttribute('aria-label',mode===2?'Posición de los aros y la moto':mode===3?'Posición de la moto y los objetivos':'Posición del balón y los equipos');
+  say('p1Name',m.premier?copy.blue:m.local?player+'1':copy.you);say('p2Name',m.premier?copy.coral:m.local?player+'2':'CPU');
+  $('radar').setAttribute('aria-label',modes[mode].name+' · Radar');
   say('goal',modes[mode].goal);icon('scoreIcon',modes[mode].icon);
-  show('turbo2',m.local);say('tName',m.local?'J1':'Turbo');
+  show('turbo2',m.local);say('tName',m.local?player+'1':'Turbo');
 }
 function modalOpen(type,title,html,close=true){
   modal=type;say('heading',title);$('body').innerHTML=html;show('close',close);
@@ -106,7 +103,8 @@ function modalOpen(type,title,html,close=true){
 }
 function dismiss(){modal='';if(dialog.open)dialog.close();document.activeElement?.blur();}
 function back(){
-  if(modal==='pause')resume();
+  if(modal==='languages')settings();
+  else if(modal==='pause')resume();
   else if(modal==='end')toMenu();
   else if(returnTo==='pause'&&state==='paused')pauseMenu();
   else dismiss();
@@ -116,32 +114,51 @@ function toMenu(){
 }
 function padPanel(){
   returnTo=state==='paused'?'pause':'home';
-  modalOpen('pads','Mandos',`<div id="padName"></div><p id="padHint"></p><div id="padLive"></div>
-  <div id="padFields"></div><div class="padActions"><button id="padNext" class="action">Otro mando</button>
-  <button id="padReset" class="action">Restablecer</button></div><button id="padDone" class="primary">Listo</button>`);
+  modalOpen('pads',copy.controllers,`<div id="padName"></div><p id="padHint"></p><div id="padLive"></div>
+  <div id="padFields"></div><div class="padActions"><button id="padNext" class="action">${copy.nextController}</button>
+  <button id="padReset" class="action">${copy.reset}</button></div><button id="padDone" class="primary">${copy.done}</button>`);
   bind('padDone',back);inputs.openPads();$('padDone').focus();
 }
 function guide(){
   returnTo=state==='paused'?'pause':'home';
-  modalOpen('help','Controles',`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
-  <div class="cells"><span></span><b>J1 · Azul</b><b>J2 · Coral</b>
-  <span>Conducir</span><span><kbd>WASD</kbd></span><span><kbd>← ↑ ↓ →</kbd></span>
-  <span>Turbo</span><span><kbd>Mayús izq.</kbd></span><span><kbd>Mayús der.</kbd></span>
-  <span>Saltar</span><span><kbd>Espacio</kbd></span><span><kbd>Intro</kbd></span></div>
-  <p>En solitario también puedes usar las flechas. Con mando, conduce con el stick izquierdo, salta con el botón inferior y usa el gatillo derecho para el turbo.</p>
-  ${openSea()&&[1,4,5].includes(mode)?'<p><strong>Altura del tiro</strong> · Entra de frente en agua tranquila para tirar raso. Para elevar la pelota, cruza su trayectoria en diagonal o golpéala mientras subes por la cara de una ola. Si la alcanzas al caer, puedes picarla hacia el agua.</p>':''}
+  modalOpen('help',copy.controls,`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
+  <div class="cells"><span></span><b>${player}1 · ${copy.blue}</b><b>${player}2 · ${copy.coral}</b>
+  <span>${copy.steer}</span><span><kbd>WASD</kbd></span><span><kbd>← ↑ ↓ →</kbd></span>
+  <span>Turbo</span><span><kbd>${copy.leftShift}</kbd></span><span><kbd>${copy.rightShift}</kbd></span>
+  <span>${copy.jump}</span><span><kbd>${copy.space}</kbd></span><span><kbd>${copy.enter}</kbd></span></div>
+  <p>${copy.soloGuide}</p>
+  ${openSea()&&[1,4,5].includes(mode)?`<p><strong>${copy.shotHeight}</strong> · ${copy.angleGuide}</p>`:''}
   ${openSea()?fieldGuide(mode,prefs.map,prefs.waves):''}
-  ${timed()&&openSea()?'<p>En el duelo se juega por turnos en el mismo escenario. Podéis compartir teclado o mando. Si hay dos mandos, el segundo pilota en el turno de J2. Gana la puntuación más alta.</p>':''}
-  <p>Cambia de escenario en el menú con <kbd>Q</kbd> y <kbd>E</kbd> o las flechas de la foto. En el mar bravo, salta la cresta o usa turbo de frente.</p>
-  <p><kbd>Esc</kbd> Pausa &nbsp; <kbd>C</kbd> Cámara &nbsp; <kbd>F</kbd> Pantalla completa</p>
-  <button class="action" id="configPad">Configurar mandos</button><button class="action" id="ok">Volver</button>`);bind('configPad',padPanel);bind('ok',back);
+  ${timed()&&openSea()?`<p>${copy.duelGuide}</p>`:''}
+  <p>${copy.mapGuide}</p>
+  <p><kbd>Esc</kbd> ${copy.pause} &nbsp; <kbd>C</kbd> ${copy.camera} &nbsp; <kbd>F</kbd> ${copy.fullscreen}</p>
+  <button class="action" id="configPad">${copy.setUpControllers}</button><button class="action" id="ok">${copy.back}</button>`);bind('configPad',padPanel);bind('ok',back);
+}
+function languageMenu(){
+  const choices=Object.entries(languages).map(([code,label])=>
+    `<button class="option" lang="${code}" dir="auto" id="lang-${code}" aria-pressed="${code===lang}">${label}<b>${code===lang?'✓':''}</b></button>`).join('');
+  modalOpen('languages',languageLabel,`<div class="languages">${choices}</div><button id="ok" class="action">${copy.back}</button>`);
+  for(const code of Object.keys(languages))bind('lang-'+code,()=>{
+    if(code===lang){settings();return;}
+    try { localStorage.setItem('splashrush.language',code); }
+    catch {
+      say('heading',t('Storage unavailable','Almacenamiento bloqueado','Stockage indisponible','Armazenamento indisponível','Speicher gesperrt','Хранилище недоступно','存储不可用','保存できません','저장할 수 없음','التخزين غير متاح'));
+      return;
+    }
+    location.reload();
+  });
+  bind('ok',()=>settings());
+  $('lang-'+lang).focus();
 }
 function settings(focus=0){
   returnTo=state==='paused'?'pause':'home';
-  const options=[['level','Dificultad de la CPU',['Fácil','Normal','Difícil'][prefs.level]],['light','Luz del estadio',['Según el modo','Mediodía','Atardecer'][prefs.light]],['waves','Oleaje especial'],['music','Música'],['mute','Sonido',prefs.mute?'No':'Sí'],['wide','Cámara individual',prefs.wide?'Panorámica':'Seguimiento'],['reduce','Reducir movimiento']];
+  const options=[['level',copy.cpuDifficulty,[copy.easy,copy.normal,copy.hard][prefs.level]],['light',copy.arenaLighting,[copy.byMode,copy.noon,copy.sunset][prefs.light]],['waves',copy.specialWaves],['music',copy.music],['mute',copy.sound,prefs.mute?copy.off:copy.on],['wide',copy.soloCamera,prefs.wide?copy.wide:copy.follow],['reduce',copy.reduceMotion]];
   if(mode===5||openSea())options.splice(1,1);
   if(state==='paused'&&duel())options.splice(options.findIndex(o=>o[0]==='waves'),1);
-  modalOpen('settings','Ajustes',options.map(([id,label,val])=>`<button class="option" id="opt-${id}"><span>${label}</span><b>${val||(prefs[id]?'Sí':'No')} &nbsp;›</b></button>`).join('')+'<button class="action" id="ok">Listo</button>');
+  // The locale is initialized with the game modules. Never reload an active match.
+  const language=state==='home'?`<button class="option" id="opt-lang"><span>◎ ${languageLabel}</span><b>${languages[lang]} ›</b></button>`:'';
+  modalOpen('settings',copy.settings,language+options.map(([id,label,val])=>`<button class="option" id="opt-${id}"><span>${label}</span><b>${val||(prefs[id]?copy.on:copy.off)} &nbsp;›</b></button>`).join('')+`<button class="action" id="ok">${copy.done}</button>`);
+  if(language)bind('opt-lang',languageMenu);
   options.forEach(([key],i)=>bind('opt-'+key,()=>{
     prefs[key]=(key==='level'||key==='light')?(prefs[key]+1)%3:!prefs[key];
     if(m){m.waves=prefs.waves;m.level=prefs.level;m.sunset=sunset();}
@@ -152,12 +169,12 @@ function settings(focus=0){
 function pauseMenu(){
   if(!m||m.phase==='over')return;
   state='paused';inputs.clear();sound.update(0,{playing:false});
-  modalOpen('pause','Pausa',`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
-    <button id="resume" class="primary">Continuar</button>
-    <button class="action" id="how">Controles</button>
-    <button class="action" id="opts">Ajustes</button>
-    <button class="action" id="again">${duel()?'Reiniciar duelo':'Reiniciar partida'}</button>
-    <button class="action" id="exit">Menú principal</button>`);
+  modalOpen('pause',copy.pause,`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
+    <button id="resume" class="primary">${copy.resume}</button>
+    <button class="action" id="how">${copy.controls}</button>
+    <button class="action" id="opts">${copy.settings}</button>
+    <button class="action" id="again">${duel()?copy.restartDuel:copy.restartMatch}</button>
+    <button class="action" id="exit">${copy.mainMenu}</button>`);
   bind('resume',resume);bind('again',start);bind('exit',toMenu);bind('opts',()=>settings());bind('how',guide);
 }
 function resume(){
@@ -165,28 +182,28 @@ function resume(){
 }
 function finish(){
   state='end';sound.update(0,{playing:false});inputs.clear();
-  let title=m.local?'Gana J'+(m.winner+1):m.winner===0?'¡Victoria!':'Gana la CPU';
-  let points=m.score.join(' – '),summary=modes[mode].name+' · '+(m.local?'J1 contra J2':'Tú contra la CPU');
+  let title=m.local?(m.winner?copy.p2Wins:copy.p1Wins):m.winner===0?copy.victory:copy.cpuWins;
+  let points=m.score.join(' – '),summary=modes[mode].name+' · '+(m.local?player+'1 vs '+player+'2':copy.youVsCpu);
   if(m.premier){
-    title=m.winner?'¡Gana Coral!':'¡Gana Azul!';
-    summary='Premier · '+(openSea()?maps[prefs.map][0]:'Bahía Neón')+(m.overtime?' · Gol de oro':'');
+    title=m.winner?copy.coralWins:copy.blueWins;
+    summary='Premier · '+(openSea()?maps[prefs.map][0]:'Neon Bay')+(m.overtime?' · '+copy.goldenGoal:'');
   }
   if(timed()){
-    const s=m.score[0],k=recordKey(),record=s>prefs[k];title=record?'¡Nuevo récord!':'Fin del tiempo';
+    const s=m.score[0],k=recordKey(),record=s>prefs[k];title=record?copy.newRecord:copy.timesUp;
     prefs[k]=Math.max(prefs[k],s);save();points=s+' pts';
     if(duel()&&!second()){
-      modalOpen('end','Turno de J2',`<div class="result duelResult">J1 · ${points}</div><p style="text-align:center">Mismo escenario, mismas condiciones. J2 necesita más de <strong>${s} puntos</strong> para ganar.</p><button class="primary" id="pass">Empezar turno de J2</button><button class="action" id="exit">Menú principal</button>`,false);
+      modalOpen('end',copy.p2STurn,`<div class="result duelResult">${player}1 · ${points}</div><p style="text-align:center">${player}2 · ${copy.beat} <strong>${s} pts</strong></p><button class="primary" id="pass">${copy.startP2STurn}</button><button class="action" id="exit">${copy.mainMenu}</button>`,false);
       bind('pass',()=>{firstScore=s;start(true);});bind('exit',toMenu);return;
     }
-    summary=(mode===3?'Oleada '+m.demolition.stage+' · '+m.demolition.cleared+'/'+m.demolition.goal+(m.open?' fortalezas · ':' bloques · '):'')+'Récord local · '+prefs[k]+' pts';
+    summary=(mode===3?copy.wave+' '+m.demolition.stage+' · '+m.demolition.cleared+'/'+m.demolition.goal+(m.open?' ' + copy.forts+' · ':' ' + copy.blocks+' · '):'')+copy.best+' · '+prefs[k]+' pts';
   }
   if(second()){
     const s=m.score[0];
-    title=s===firstScore?'¡Empate!':s>firstScore?'¡Gana J2!':'¡Gana J1!';
-    points='J1 · '+firstScore+' &nbsp; / &nbsp; J2 · '+s;
-    summary=modes[mode].name+' · '+maps[prefs.map][0]+' · Récord '+prefs[recordKey()]+' pts';
+    title=s===firstScore?copy.draw:s>firstScore?copy.p2Wins:copy.p1Wins;
+    points=player+'1 · '+firstScore+' &nbsp; / &nbsp; '+player+'2 · '+s;
+    summary=modes[mode].name+' · '+maps[prefs.map][0]+' · '+copy.best+' '+prefs[recordKey()]+' pts';
   }
-  modalOpen('end',title,`<div class="result${duel()?' duelResult':''}">${points}</div><p style="text-align:center">${summary}</p><button id="again" class="primary">Jugar otra vez</button><button class="action" id="exit">Menú principal</button>`,false);
+  modalOpen('end',title,`<div class="result${duel()?' duelResult':''}">${points}</div><p style="text-align:center">${summary}</p><button id="again" class="primary">${copy.playAgain}</button><button class="action" id="exit">${copy.mainMenu}</button>`,false);
   bind('again',start);bind('exit',toMenu);
 }
 function noticeFor(text,duration=1){notice=text;expiry=m.time+duration;}
@@ -208,30 +225,30 @@ function emit(name,id=0,pos){
   view.event(name,id,pos,field?.volume??1);
   if(m.open){
     const who=id===0||m.local&&id===1;
-    if(name==='loot'&&who&&!m.local&&!pos.rollQueued&&pos.item)noticeFor(ITEMS[pos.item].name+' · Listo',.72);
-    if(name==='catch'&&who)noticeFor('Apunta y vuelve a usar el objeto',1.38);
-    if(name==='knockout'&&(pos.struckBy===0||m.local&&pos.struckBy===1))noticeFor('¡Derribo!',.87);
-    if(name==='block'&&who)noticeFor('¡Escudo!',.63);
-    if(name==='surf'&&who)noticeFor(pos.surf<1?'¡Ola superada!':'¡Surf! +25 turbo',.74);
-    if(name==='armor')noticeFor((id?'Blindaje −'+pos.damage:'¡Fortaleza caída!')+'  +'+pos.points,.87);
-    if(name==='dry')noticeFor('Sin cargas · Busca una batería',1.3);
-    if(name==='ramSlow')noticeFor('¡Embiste con turbo!',1);
-    if(name==='reload')noticeFor('¡Batería! +'+pos.count+' carga'+(pos.count===1?'':'s'),.77);
+    if(name==='loot'&&who&&!m.local&&!pos.rollQueued&&pos.item)noticeFor(ITEMS[pos.item].name+' · ✓',.72);
+    if(name==='catch'&&who)noticeFor(copy.aimAndUseAgain,1.38);
+    if(name==='knockout'&&(pos.struckBy===0||m.local&&pos.struckBy===1))noticeFor(copy.knockout,.87);
+    if(name==='block'&&who)noticeFor(copy.shield,.63);
+    if(name==='surf'&&who)noticeFor(pos.surf<1?copy.waveCleared:copy.surf25Turbo,.74);
+    if(name==='armor')noticeFor((id?copy.armor+' −'+pos.damage:copy.fortDown)+'  +'+pos.points,.87);
+    if(name==='dry')noticeFor(copy.emptyFindABattery,1.3);
+    if(name==='ramSlow')noticeFor(copy.ramWithTurbo,1);
+    if(name==='reload')noticeFor(copy.battery+' +'+pos.count,.77);
   }
-  if(name==='clash')noticeFor('¡Choque simultáneo!',.75);
-  if(name==='overtime')noticeFor('Gol de oro · El próximo decide',3.5);
+  if(name==='clash')noticeFor(copy.clash,.75);
+  if(name==='overtime')noticeFor(copy.nextGoalWins,3.5);
   if(name==='go')goUntil=m.time+.48;
-  if(name==='wave')noticeFor(m.open?(m.map==='storm'?'¡Rompiente! Salta o corta con turbo':'¡Ola! Salta para recargar'):'¡Sube la marea!',1.35);
-  if(name==='smash'&&(!m.premier||m.local||id===0))noticeFor(mode===0?(m.b.hot>1?'¡Superremate!':'¡Remate!'):'¡Disparo!',.65);
-  if(name==='stage')noticeFor('Oleada '+id+' · '+pos.goal+(m.open?' fortalezas en ':' bloques en ')+pos.limit.toLocaleString('es-ES')+' s',1.45);
+  if(name==='wave')noticeFor(m.open?(m.map==='storm'?copy.breakerJumpOrBoostThrough:copy.waveJumpToRecharge):copy.risingTide,1.35);
+  if(name==='smash'&&(!m.premier||m.local||id===0))noticeFor(mode===0?(m.b.hot>1?copy.superSpike:copy.spike):copy.shot,.65);
+  if(name==='stage')noticeFor(copy.wave+' '+id+' · '+pos.goal+(m.open?' ' + copy.forts+' · ':' ' + copy.blocks+' · ')+pos.limit.toLocaleString(lang)+' s',1.45);
   if(name==='pickup'&&mode===2){
     const c=m.circuitState;
-    if(c.lap!==lastLap){lastLap=c.lap;noticeFor('Vuelta '+c.lap+' · Combo en '+c.window.toLocaleString('es-ES')+' s',1);}
-    else noticeFor((c.perfect?'¡Centro! ':'')+'+'+(c.gain||100*(c.combo||1))+' pts',.56);
+    if(c.lap!==lastLap){lastLap=c.lap;noticeFor(copy.lap+' '+c.lap+' · Combo · '+c.window.toLocaleString(lang)+' s',1);}
+    else noticeFor((c.perfect?copy.bullseye+' ':'')+'+'+(c.gain||100*(c.combo||1))+' pts',.56);
   }
-  if(name==='break'&&!m.open&&pos.gold&&m.demolition.cleared<m.demolition.goal)noticeFor('¡Bloque de oro! +'+pos.points,.62);
-  if(name==='clear')noticeFor('¡Oleada '+id+' superada! +'+pos.points,1.08);
-  if(name==='pickup'&&m.mode===1&&(id===0||(id===1&&m.local)))noticeFor(m.local?'¡Superturbo J'+(id+1)+'!':'¡Superturbo!',1);
+  if(name==='break'&&!m.open&&pos.gold&&m.demolition.cleared<m.demolition.goal)noticeFor(copy.goldBlock+' +'+pos.points,.62);
+  if(name==='clear')noticeFor(copy.wave+' '+id+' ✓ +'+pos.points,1.08);
+  if(name==='pickup'&&m.mode===1&&(id===0||(id===1&&m.local)))noticeFor(m.local?copy.superBoost+' '+player+(id+1):copy.superBoost,1);
 }
 function start(pass=false){
   if(booting)return;
@@ -249,7 +266,7 @@ function start(pass=false){
       last=performance.now();acc=0;state='playing';if(document.hidden)pauseMenu();
     }catch(error){
       console.error(error);toMenu();returnTo='home';
-      modalOpen('error','Gráficos 3D','<p>No se pudo iniciar el estadio. Abre el archivo en Chrome o Edge con WebGL 2 y la aceleración gráfica activada.</p><button id="ok" class="action">Volver</button>');
+      modalOpen('error',copy.graphics,`<p>${copy.webgl}</p><button id="ok" class="action">${copy.back}</button>`);
       bind('ok',back);
     }finally{show('loading',false);booting=false;}
   }));
@@ -279,26 +296,26 @@ function radar(){
   c.strokeStyle='#042c60';c.lineWidth=6;c.stroke();c.fillStyle='#fff';c.fill();
 }
 function hud(){
-  broadcast(m,prefs.reduce,modes[mode].name,maps[prefs.map][0],prefs.waves?maps[prefs.map][1]:'Sin oleaje');
+  broadcast(m,prefs.reduce,modes[mode].name,maps[prefs.map][0],prefs.waves?maps[prefs.map][1]:copy.calmWater);
   radar();telecast(m,view,prefs.wide);equipment(m,isTouch&&!m.local,inputs.itemKey,second(),prefs.reduce);
   if(timed()){
     const c=mode===3?m.demolition:m.circuitState;
-    if(mode===3){say('stageName','Oleada '+c.stage);say('progress',Math.min(c.goal,c.cleared)+' / '+c.goal);$('progressBar').style.transform='scaleX('+clamp(c.cleared/c.goal,0,1)+')';}
+    if(mode===3){say('stageName',copy.wave+' '+c.stage);say('progress',Math.min(c.goal,c.cleared)+' / '+c.goal);$('progressBar').style.transform='scaleX('+clamp(c.cleared/c.goal,0,1)+')';}
     const urgent=mode===3&&c.time<=4;
-    say('timeNum',c.between?'✓':(urgent?(Math.ceil(10*c.time)/10).toFixed(1).replace('.',','):Math.ceil(c.time))+' s');say('combo','×'+(c.combo||1));say('ptsNum',c.score+' pts');
+    say('timeNum',c.between?'✓':(urgent?(Math.ceil(10*c.time)/10).toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1}):Math.ceil(c.time))+' s');say('combo','×'+(c.combo||1));say('ptsNum',c.score+' pts');
     $('timeNum').style.background=c.between?'#00865f':(mode===3?urgent:c.time<=8)?'#ef264c':'';
   }else{say('points1',m.score[0]);say('points2',m.score[1]);}
   turbo($('turbo1'),m.ps[0]);if(m.local)turbo($('turbo2'),m.ps[1]);
   let title='';
   if(m.phase==='count')title=String(Math.ceil(m.timer));
-  else if(m.phase==='point'&&!view.replay)title=(mode===0?'Punto ':'¡Gol ')+(m.winner===0?'azul':'coral')+(m.mode===1?'!':'');
-  else if(m.time<goUntil)title='¡Ya!';
+  else if(m.phase==='point'&&!view.replay)title=(mode===0?copy.point:copy.goal)+' · '+(m.winner===0?copy.blue:copy.coral);
+  else if(m.time<goUntil)title=copy.go;
   $('hud').classList.toggle('starting',m.phase==='count'&&m.round===0&&m.open&&!prefs.reduce);
   const pop=$('callout');
   show('callout',!!title);
   if(title!==pop.textContent){pop.textContent=title;pop.classList.remove('bump');void pop.offsetWidth;pop.classList.add('bump');}
   show('message',m.time<expiry&&!title&&m.phase==='live');say('message',notice);
-  const tip=m.open?(m.local&&m.mode===1?'Azul ataca al fondo. Coral ataca hacia la cámara.':tips[mode]):mode===3&&isTouch?'Embiste la base de las torres con el turbo.':m.local&&m.mode===1?'Azul ataca hacia el fondo. Coral ataca hacia la cámara.':modes[mode].hint;
+  const tip=m.open?(m.local&&m.mode===1?copy.attackDirections:tips[mode]):mode===3&&isTouch?copy.boostIntoTowerBases:m.local&&m.mode===1?copy.attackDirections:modes[mode].hint;
   show('hint',m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]));say('hint',tip);
   const o=mode===3?m.demolition.target:mode===2?m.circuitState.target:mode===0&&m.showLanding()?m.landing():m.b;
   let arrow=false;
@@ -315,7 +332,7 @@ function full(){
   try{const task=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();task?.catch(()=>{});}catch{}
 }
 function camera(){
-  if(m?.local||!m)return;prefs.wide=!prefs.wide;save();noticeFor(prefs.wide?'Panorámica':'Seguimiento',.8);
+  if(m?.local||!m)return;prefs.wide=!prefs.wide;save();noticeFor(prefs.wide?copy.wide:copy.follow,.8);
 }
 function onKey(key,pad=false){
   if(booting)return;

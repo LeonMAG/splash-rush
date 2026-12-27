@@ -1,7 +1,14 @@
+import {t} from './i18n.js';
 import {clamp} from './sim.js';
 import {ballAltitude,swellY} from './swell.js';
 const $=id=>document.getElementById(id);
-const names=['J1','J2','Nilo','Sol'];
+const words={
+  gold: t("GOLD", "ORO", "OR", "OURO", "GOLD", "ЗОЛОТО", "金球", "決勝", "골든", "ذهبي"),
+  p2: t("P2", "J2", "J2", "J2", "S2", "И2", "玩家2", "P2", "P2", "لاعب 2"),
+  p1: t("P1", "J1", "J1", "J1", "S1", "И1", "玩家1", "P1", "P1", "لاعب 1"),
+  you: t("You", "Tú", "Toi", "Você", "Du", "Ты", "你", "自分", "나", "أنت")
+};
+const names=[words.p1,words.p2,'Nilo','Sol'];
 export function makeTelecast(){
   const layer=$('markers');
   const locator=document.createElement('span');
@@ -20,7 +27,7 @@ export function makeTelecast(){
     if(!playing)return;
     if(m.premier){
     const seconds=Math.ceil(m.remaining);
-    $('goal').textContent=m.overtime?'ORO':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    $('goal').textContent=m.overtime?words.gold:Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     $('goal').classList.toggle('urgent',seconds<=15);
     }else $('goal').classList.remove('urgent');
     if(replay){$('velocity').textContent=replay.speed+' km/h';return;}
@@ -46,8 +53,8 @@ export function makeTelecast(){
       let y=q.y-3;
       tag.hidden=p.out>0||(!shared&&!p.id)||q.depth>1||q.depth<0||q.x<.025*innerWidth||q.x>.975*innerWidth||y<30||y>.98*innerHeight;
       if(tag.hidden)continue;
-      if(p.id===1)tag.textContent=m.local?'J2':'Kai';
-      if(!p.id)tag.textContent=m.local?'J1':'Tú';
+      if(p.id===1)tag.textContent=m.local?words.p2:'Kai';
+      if(!p.id)tag.textContent=m.local?words.p1:words.you;
       if(Math.abs(q.x-ball.x)<r*2.2&&Math.abs(y-ball.y)<r*2)y=ball.y-r*2;
       for(const [x,py] of placed)if(Math.abs(x-q.x)<3*r&&Math.abs(y-py)<1.36*r)y=py-r*1.52;
       placed.push([q.x,y]);tag.style.transform='translate3d('+Math.round(q.x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%)';

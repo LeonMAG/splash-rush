@@ -1,15 +1,16 @@
+import {t} from './i18n.js';
 import {OPEN} from './pitch.js';
 import {openGates} from './circuit.js';
 import {OPEN_REEFS} from './navigation.js';
 // A match owns its random stream, including drop placement and bot decisions.
 // The visual layer only reads these values; rendering cannot reroll an item.
 export const ITEMS={
-  turbo:{name:'Superturbo',duration:4.5},
-  shield:{name:'Escudo',duration:7},
-  titan:{name:'Titán',duration:6},
-  ram:{name:'Ariete',duration:6},
-  pulse:{name:'Pulso',duration:5},
-  magnet:{name:'Imán',duration:6}
+  turbo:{name:t("Super boost","Superturbo","Superturbo","Superturbo","Superturbo","Супертурбо","超级加速","超ブースト","슈퍼 부스트","توربو فائق"),duration:4.5},
+  shield:{name:t("Shield","Escudo","Bouclier","Escudo","Schild","Щит","护盾","シールド","방패","درع"),duration:7},
+  titan:{name:t("Titan","Titán","Titan","Titã","Titan","Титан","巨人","タイタン","거인","عملاق"),duration:6},
+  ram:{name:t("Ram","Ariete","Bélier","Aríete","Rammbock","Таран","冲撞","体当たり","돌진","نطاح"),duration:6},
+  pulse:{name:t("Pulse","Pulso","Impulsion","Pulso","Impuls","Импульс","脉冲","パルス","펄스","نبضة"),duration:5},
+  magnet:{name:t("Magnet","Imán","Aimant","Ímã","Magnet","Магнит","磁铁","マグネット","자석","مغناطيس"),duration:6}
 };
 // All times are in simulation seconds, never wall-clock milliseconds. The
 // fixed steps also drive the display and sound, so pausing freezes the reel.

@@ -91,7 +91,7 @@ export function seaLighting(scene,map){
         #include <colorspace_fragment>
       }`
   }));
-  skyDome.renderOrder=-100;skyDome.frustumCulled=false;skyDome.name='Bóveda de nubes';scene.add(skyDome);
+  skyDome.renderOrder=-100;skyDome.frustumCulled=false;skyDome.name='Cloud dome';scene.add(skyDome);
   return {uniforms,update(m,camera,reduce){
     const clock=reduce?0:m.time;
     uniforms.clock.value=clock;skyDome.position.copy(camera.position);
@@ -259,7 +259,7 @@ function balloon(scene,x,y,z,w){
     if(i%5===0)g.rod(p(a,2.94),[.16*w*cos(a),-1.07*w,.16*w*sin(a)],.04,0x6b5034,3);
   }
   g.box(0,-1.15*w,0,w*.35,w*.26,w*.35,0x774131);
-  g.bake(grp,basic(),'Globo aerostático');
+  g.bake(grp,basic(),'Hot air balloon');
   return t=>{grp.position.y=y+.94*sin(t*.58);grp.rotation.y=t*.087;grp.position.x=x+4*sin(t*.095);};
 }
 function sail(g,x,z,h,index,night){
@@ -295,7 +295,7 @@ function beacon(scene,g,fx,rand){
     const a=TAU*j/12,b=TAU*(j+1)/12;
     beam.quad(p(a,0),p(b,0),p(b,1),p(a,1),0xfffdb3,0x000008);
   }
-  beam.bake(grp,basic({transparent:true,opacity:.122,depthWrite:false,blending:T.AdditiveBlending,fog:false}),'Haz del faro');
+  beam.bake(grp,basic({transparent:true,opacity:.122,depthWrite:false,blending:T.AdditiveBlending,fog:false}),'Lighthouse beam');
   const lightning=new Layer();
   for(const s of [-1,1]){
     let a=[s*(29+rand()*25),0,-118];
@@ -304,7 +304,7 @@ function beacon(scene,g,fx,rand){
       lightning.rod(a,b,.12,0xeaf9ff,4,.065);a=b;
     }
   }
-  const bolts=lightning.bake(scene,basic({transparent:true,depthWrite:false}),'Relámpagos');
+  const bolts=lightning.bake(scene,basic({transparent:true,depthWrite:false}),'Lightning');
   return (t,f)=>{grp.rotation.y=t*.66;bolts.visible=f>.04;bolts.material.opacity=min(1,f*2.4);};
 }
 export function landscape(scene,map,rand,fx,uniforms){
@@ -370,7 +370,7 @@ export function landscape(scene,map,rand,fx,uniforms){
   for(const s of [-1,1])for(let j=0;j<6;j++){
     sail(g,s*(j<2?14+12*j:46+rand()*7),j<2?-63-j*1.6:-42+(j-2)*27+rand()*6,4.6+rand()*4.25,j,id===2);
   }
-  tintShore(g.bake(scene,basic(),'Islas, orilla y cordillera'),uniforms);
+  tintShore(g.bake(scene,basic(),'Islands, coast and mountains'),uniforms);
   return ()=>{for(const fn of anims)fn(uniforms.clock.value,uniforms.flash.value);};
 }
 
