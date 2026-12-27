@@ -1,3 +1,4 @@
+import {adaptiveResolution} from './adaptive-resolution.js';
 import {preRace} from './broadcast.js';
 import {OPEN} from './pitch.js';
 import {ballAltitude} from './swell.js';
@@ -127,6 +128,8 @@ export function createView(canvas){
   const power=makePower(actors),streak=makeStreak(actors),particles=sprayFX(actors);actors.add(...jets);
   let bay=null,bayDraw=null,bayWater=null,shot=null,prevRound=-1;
   const halo=mesh(actors,new T.SphereGeometry(1.33,30,18),new T.MeshBasicMaterial({color:0xffff22,transparent:true,opacity:.8,side:T.BackSide,depthWrite:false}));
+  const adapt=typeof __LAB__!=='undefined' && __LAB__ && new URLSearchParams(location.search).get('adaptive')==='1'
+    ?adaptiveResolution():null;
   let dpr=1,quality=1,prev=null,shake=0,pitch=.42,camType=-1,frameTime=0,frames=0;
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -254,6 +257,16 @@ export function createView(canvas){
     drops(m,surface,reduce);
     for(let i=0;i<jets.length;i++){
       const jet=jets[i],s=m.ps[i],sh=shade[i];jet.visible=sh.visible=!!s&&!(i&&solo)&&!(s.out>0);
+      if(typeof __SR17__!=='undefined' && __SR17__ && s && !(i&&solo)){
+        if(jet.userData.fall(reduce?0:s.out)){
+          jet.visible=true;
+          jet.position.set(s.x,surface(s.x,s.z)+.012,s.z);
+          jet.rotation.set(0,s.angle,0);
+          jet.scale.setScalar(Math.min(1,(s.out-.28)/.32));
+          wakes[i](m,null,true);
+          continue;
+        }
+      }
       if(!jet.visible){wakes[i](m,null,true);continue;}
       const y=surface(s.x,s.z),sp=hypot(s.vx,s.vz)/(m.open&&m.mode===1?34:21.8);
       const cs=cos(s.angle),sn=sin(s.angle),tilt=(surface(s.x-sn,s.z-cs)-surface(s.x+sn,s.z+cs))*.45;
@@ -298,7 +311,10 @@ export function createView(canvas){
     for(const sh of shade)if(sh.visible)conform(sh,m);
     power(m);streak(m,camera,change,ball.position);particles.draw(dt,m);
     fx.update(m,dt,reduce,camera);
-    if(dt>.002&&dt<.16){frameTime+=dt;frames++;}
+    if(adapt){
+      const scale=adapt(dt);
+      if(scale!==undefined){quality=scale;resize();}
+    }else if(dt>.002&&dt<.16){frameTime+=dt;frames++;}
     if(frames>=60){
       if(frameTime/frames>.037&&quality>.71){quality*=.83;resize();}
       frameTime=frames=0;
