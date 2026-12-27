@@ -14,12 +14,12 @@ function lens(aspect){
     const {b,ps:[p]}=view;
     point.set(b.x,b.y,b.z);
     const where=' at '+aspect.toFixed(3)+' t='+view.time.toFixed(2);
-    assert.ok(frustum.planes.every(plane=>plane.distanceToPoint(point)>=R),'Balón recortado'+where);
+    assert.ok(frustum.planes.every(plane=>plane.distanceToPoint(point)>=R),'Ball clipped'+where);
     if(shot)return;
     const dx=Math.sin(p.angle),dz=Math.cos(p.angle);
     for(const [length,height] of [[0,.86],[0,2.25],[1.79,.18],[-1.82,.38]]){
       point.set(p.x+length*dx,p.y+height,p.z+length*dz);
-      assert.ok(frustum.containsPoint(point),'Piloto recortado'+where);
+      assert.ok(frustum.containsPoint(point),'Rider clipped'+where);
     }
   }
   return draw;
@@ -35,7 +35,7 @@ function shotMatch(sign=-1){
   return m;
 }
 
-test('La repetición de ambas porterías mantiene la simulación intacta y vuelve al saque',()=>{
+test('Replays at either goal preserve simulation and return to kickoff',()=>{
   for(const sign of [-1,1]){
     const m=shotMatch(sign),control=shotMatch(sign),film=createReplay();
     const cameras=[lens(16/9),lens(390/844)];
@@ -80,7 +80,7 @@ test('La repetición de ambas porterías mantiene la simulación intacta y vuelv
   }
 });
 
-test('El historial de la repetición no se comparte entre rondas, partidos ni deportes',()=>{
+test('Replay history stays isolated across rounds, matches and sports',()=>{
   const film=createReplay(),m=shotMatch();
   for(let i=0;i<120*5&&!film.sample(m,false);i++){m.step(DT);film.record(m);}
   const pose=film.sample(m,false);
@@ -107,7 +107,7 @@ test('El historial de la repetición no se comparte entre rondas, partidos ni de
   assert.equal(film.sample(classic,false),null);
 });
 
-test('Seguimiento conserva la moto al pasar la pelota por detrás y el balón en cruces de banda a banda',()=>{
+test('Follow view keeps the craft when the ball moves behind it and tracks cross-field shots',()=>{
   for(const aspect of [21/9,16/9,4/3,1,3/4,9/16,390/844]){
     for(const options of [{premier:true},{},{reef:true}])for(const reduce of [false,true]){
       const draw=lens(aspect),m=new Match({mode:1,local:false,...options});
@@ -133,7 +133,7 @@ test('Seguimiento conserva la moto al pasar la pelota por detrás y el balón en
   }
 });
 
-test('La panorámica local conserva las dos líneas de gol y ambas bandas al cambiar de cámara',()=>{
+test('Local wide view keeps both goal lines and sidelines visible after switching cameras',()=>{
   for(const aspect of [16/9,4/3,390/844])for(const premier of [false,true]){
     const draw=lens(aspect),m=new Match({mode:1,premier,local:true});
     m.serveBall();

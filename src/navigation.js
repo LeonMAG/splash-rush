@@ -29,7 +29,7 @@ async function buildPool(open){
     cs:open?.35:.15,ch:.15,walkableHeight:4,walkableClimb:1,walkableRadius:open?4:8,
     maxSimplificationError:1,maxEdgeLen:34
   });
-  if(!result.success)throw new Error('No se pudo trazar la piscina: '+result.error);
+  if(!result.success)throw new Error('Could not map pool: '+result.error);
   queries[+open]=new NavMeshQuery(result.navMesh);
 }
 
@@ -73,7 +73,7 @@ export function steerReef(p,x,z,ball,level=0,open=false){
     }
   }
   if(clearLine(p,x,z,open))return {x,z,detour:false};
-  if(!query)throw new Error('Inicializa el arrecife antes de iniciar la partida.');
+  if(!query)throw new Error('Initialize the reef before starting the match.');
   const {success,path}=query.computePath({x:p.x,y:0,z:p.z},{x,y:0,z},{
     halfExtents:{x:4,y:2,z:4},maxPathPolys:96,maxStraightPathPoints:32
   });

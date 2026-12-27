@@ -256,6 +256,6 @@ function breakerMist(scene,uniforms){
         #include <colorspace_fragment>
       }`
   });
-  const drops=new T.Points(geo,mat);drops.name='Rocío de la rompiente';
+  const drops=new T.Points(geo,mat);drops.name='Breaker spray';
   drops.frustumCulled=false;scene.add(drops);return drops;
 }

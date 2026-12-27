@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#051849">
-<title>Splash Rush 5 · Marea alta</title>
+<title>Splash Rush 5 · High Tide</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230e2dad'/%3E%3Cpath d='M32 6L12 37H28L20 58L54 23H37L46 6Z' fill='%23f3ff18'/%3E%3C/svg%3E">
 <style>/*STYLE*/</style>
 </head>
@@ -30,7 +30,7 @@
 <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" stroke-width="3.4"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
 </defs></svg>
-<canvas id="world" aria-label="Piscina de competición en 3D"></canvas>
+<canvas id="world" aria-label="3D water sports arena"></canvas>
 <main id="home">
 <div class="keyart"></div>
 <div class="foam" id="foam" aria-hidden="true"></div>
@@ -57,24 +57,24 @@
 <path d="M588 46l5-29 5 29 24 4-24 5-5 28-5-28-25-5z" fill="#fff"/>
 </g></svg>
 </h1>
-<section class="menu" aria-label="Partida">
-  <div id="sports" aria-label="Elige deporte" role="group"></div>
-  <div id="location" aria-label="Escenario">
-    <button id="mapPrev" aria-label="Escenario anterior"><svg><use href="#i-left"/></svg></button>
-    <button id="mapChoice" aria-label="Elegir escenario"><b id="mapName"></b><small id="mood"></small></button>
-    <button id="mapNext" aria-label="Escenario siguiente"><svg><use href="#i-right"/></svg></button>
+<section class="menu" aria-label="Match">
+  <div id="sports" aria-label="Choose a sport" role="group"></div>
+  <div id="location" aria-label="Arena">
+    <button id="mapPrev" aria-label="Previous arena"><svg><use href="#i-left"/></svg></button>
+    <button id="mapChoice" aria-label="Choose an arena"><b id="mapName"></b><small id="mood"></small></button>
+    <button id="mapNext" aria-label="Next arena"><svg><use href="#i-right"/></svg></button>
   </div>
   <div class="players" id="players">
-    <button id="cpu"><svg><use href="#i-person"/></svg>1 jugador</button>
-    <button id="local"><svg><use href="#i-people"/></svg>2 jugadores</button>
+    <button id="cpu"><svg><use href="#i-person"/></svg><span id="oneLabel">1 player</span></button>
+    <button id="local"><svg><use href="#i-people"/></svg><span id="twoLabel">2 players</span></button>
   </div>
   <div class="players" id="record" hidden>
-    <button id="solo"><svg><use href="#i-person"/></svg>Individual</button>
-    <button id="duel"><svg><use href="#i-people"/></svg>Duelo por turnos</button><span class="stopwatch"><svg><use href="#i-clock"/></svg><b id="limit">60 s</b></span><span>Récord local &nbsp;<strong id="best">0 pts</strong></span></div>
-  <button class="primary" id="play"><span id="playName">Jugar</span><svg viewBox="0 0 36 24"><use href="#i-run"/></svg></button>
+    <button id="solo"><svg><use href="#i-person"/></svg><span id="soloLabel">Solo</span></button>
+    <button id="duel"><svg><use href="#i-people"/></svg><span id="duelLabel">Take turns</span></button><span class="stopwatch"><svg><use href="#i-clock"/></svg><b id="limit">60 s</b></span><span><span id="bestLabel">Personal best</span> &nbsp;<strong id="best">0 pts</strong></span></div>
+  <button class="primary" id="play"><span id="playName">Play</span><svg viewBox="0 0 36 24"><use href="#i-run"/></svg></button>
 </section>
 </div>
-<button id="guide" class="pill"><svg><use href="#i-pad"/></svg>Controles</button>
+<button id="guide" class="pill"><svg><use href="#i-pad"/></svg><span id="guideLabel">Controls</span></button>
 </main>
 <div id="hud" hidden>
   <div id="opener" hidden aria-hidden="true">
@@ -82,34 +82,34 @@
   </div>
   <div id="wipe" hidden aria-hidden="true"></div>
   <div id="markers" aria-hidden="true" hidden></div>
-  <div id="replay" hidden>Repetición <b id="velocity"></b></div>
+  <div id="replay" hidden><span id="replayLabel">Replay</span> <b id="velocity"></b></div>
   <div class="scoreboard" id="scoreboard">
-    <div class="flag blue"><span id="p1Name">Tú</span><b id="points1">0</b></div>
+    <div class="flag blue"><span id="p1Name">You</span><b id="points1">0</b></div>
     <div class="rules"><svg><use id="scoreIcon" href="#i-volley"/></svg><span id="goal"></span></div>
     <div class="flag red"><b id="points2">0</b><span id="p2Name">CPU</span></div>
   </div>
   <div id="timing" hidden><div id="timeNum">45 s</div><div id="combo">×1</div><div id="ptsNum">0 pts</div><span id="turnGoal" hidden></span></div>
-  <canvas id="radar" width="160" height="240" aria-label="Posición de la moto y bloques pendientes" hidden></canvas>
+  <canvas id="radar" width="160" height="240" aria-label="Jet ski and remaining blocks" hidden></canvas>
   <div id="stage" hidden><div><span id="stageName"></span><b id="progress"></b></div><div class="bar"><i id="progressBar"></i></div></div>
   <div id="callout" hidden></div>
   <div class="turbo" id="turbo1"><div><svg><use href="#i-bolt"/></svg><span id="tName">Turbo</span><b>100</b></div><div class="track"><i></i></div></div>
-  <div class="turbo" id="turbo2"><div><svg><use href="#i-bolt"/></svg><span>J2</span><b>100</b></div><div class="track"><i></i></div></div>
+  <div class="turbo" id="turbo2"><div><svg><use href="#i-bolt"/></svg><span>P2</span><b>100</b></div><div class="track"><i></i></div></div>
   <div id="item1" class="kit" hidden></div><div id="item2" class="kit" hidden></div>
   <div id="charge" hidden></div>
   <div id="direction" hidden><svg><use href="#i-jump"/></svg></div>
   <div id="message" hidden></div>
   <div id="hint" hidden></div>
-  <div id="touch" hidden><div id="stick"><i></i></div><button id="itemTouch" aria-label="Usar objeto">LB</button><button id="leap" aria-label="Saltar"><svg><use href="#i-jump"/></svg></button><button id="boost" aria-label="Turbo"><svg><use href="#i-bolt"/></svg></button></div>
+  <div id="touch" hidden><div id="stick"><i></i></div><button id="itemTouch" aria-label="Use item">LB</button><button id="leap" aria-label="Jump"><svg><use href="#i-jump"/></svg></button><button id="boost" aria-label="Turbo"><svg><use href="#i-bolt"/></svg></button></div>
 </div>
 <nav id="tools">
-  <button id="pads" class="round" aria-label="Configurar mandos" title="Mandos"><svg><use href="#i-pad"/></svg><b id="padCount" hidden></b></button>
-  <button id="audio" class="round" title="Sonido (M)" aria-label="Silenciar"><svg><use id="soundIcon" href="#i-sound"/></svg></button>
-  <button id="prefs" class="round" aria-label="Ajustes" title="Ajustes"><svg><use href="#i-gear"/></svg></button>
-  <button id="cam" class="round" hidden title="Cámara (C)" aria-label="Cambiar cámara"><svg><use href="#i-camera"/></svg></button>
-  <button id="screen" class="round" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg><use href="#i-full"/></svg></button>
-  <button id="pause" class="round" hidden title="Pausa (Esc)" aria-label="Pausa"><svg><use href="#i-pause"/></svg></button>
+  <button id="pads" class="round" aria-label="Configure controllers" title="Controllers"><svg><use href="#i-pad"/></svg><b id="padCount" hidden></b></button>
+  <button id="audio" class="round" title="Sound (M)" aria-label="Mute"><svg><use id="soundIcon" href="#i-sound"/></svg></button>
+  <button id="prefs" class="round" aria-label="Settings" title="Settings"><svg><use href="#i-gear"/></svg></button>
+  <button id="cam" class="round" hidden title="Camera (C)" aria-label="Switch camera"><svg><use href="#i-camera"/></svg></button>
+  <button id="screen" class="round" title="Fullscreen (F)" aria-label="Fullscreen"><svg><use href="#i-full"/></svg></button>
+  <button id="pause" class="round" hidden title="Pause (Esc)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
 </nav>
-<dialog id="modal"><div class="sheet"><button id="close" class="round" aria-label="Cerrar"><svg><use href="#i-close"/></svg></button><h2 id="heading"></h2><div id="body"></div></div></dialog>
-<div id="loading" role="status" hidden><div><span id="loadingSport"></span><b id="loadingMap"></b><i></i><small>Preparando la salida…</small></div></div>
+<dialog id="modal"><div class="sheet"><button id="close" class="round" aria-label="Close"><svg><use href="#i-close"/></svg></button><h2 id="heading"></h2><div id="body"></div></div></dialog>
+<div id="loading" role="status" hidden><div><span id="loadingSport"></span><b id="loadingMap"></b><i></i><small>Getting ready…</small></div></div>
 <script>/*CODE*/</script>
 </body></html>

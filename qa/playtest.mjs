@@ -13,7 +13,7 @@ try {
   p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,600));});
   p.on('request',req=>{if(/^https?:/.test(req.url()))network.push(req.url());});
   await p.context().setOffline(true);
-  await p.goto(pathToFileURL(resolve(process.argv[2]||'dist/laboratorio.html')).href);
+  await p.goto(pathToFileURL(resolve(process.argv[2]||'dist/lab.html')).href);
   await p.waitForFunction(()=>window.lab?.state==='home');
   await p.evaluate(()=>document.fonts.ready);
   const el=id=>p.locator('#'+id),click=id=>el(id).click(),key=k=>p.keyboard.press(k);
@@ -43,7 +43,7 @@ try {
   };
 
   await click('mapChoice');await click('map-classic');
-  await snap('portada');
+  await snap('home');
   await click('guide');await snap('help');await key('Escape');
   await click('prefs');await click('opt-level');await click('opt-level');await click('opt-level');await key('Escape');
 
@@ -51,23 +51,23 @@ try {
   assert.equal(await p.evaluate(()=>lab.match.ps.length),4);await exit();
   await start(3);await step(3.35);
   assert.ok(await p.evaluate(()=>lab.match.demolition.blocks.length>0&&lab.match.demolition.score===0));
-  await snap('demolicion');
+  await snap('demolition');
   await hold('w','ShiftLeft');await step(.24);
   assert.ok(await p.evaluate(()=>lab.match.ps[0].boost&&lab.match.ps[0].tank<100));
   await step(.71);await release('ShiftLeft','w');
   await p.waitForFunction(()=>lab.match.demolition.score>0);
   assert.ok(await p.evaluate(()=>lab.match.score[0]>0));
-  await snap('derribo');
-  await finish(63);await snap('fin-demolicion');
+  await snap('collapse');
+  await finish(63);await snap('end-demolition');
   const demolitionBest=await p.evaluate(()=>lab.match.score[0]);
   await click('exit');
   assert.equal(parseInt(await el('best').textContent()),demolitionBest);
   await click('sport-2');assert.equal(parseInt(await el('best').textContent()),0);
 
-  await start(4);await step(3.1);await snap('arrecife');
+  await start(4);await step(3.1);await snap('reef');
   await key('Escape');await click('opts');await click('opt-light');
   assert.equal(await p.evaluate(()=>lab.match.sunset),false);
-  await click('ok');await click('resume');await step(.3);await snap('mediodia');
+  await click('ok');await click('resume');await step(.3);await snap('noon');
   await key('Escape');await click('opts');await click('opt-light');
   assert.equal(await p.evaluate(()=>lab.match.sunset),true);
   await click('opt-light');await click('ok');await click('resume');
@@ -78,17 +78,17 @@ try {
     lab.step(1/120);
     return [m.b.vx,m.b.vy,m.b.hot];
   });
-  assert.ok(rebound.every(value=>value>0),'El balón debe rebotar en el flotador');
+  assert.ok(rebound.every(value=>value>0),'Ball must rebound off the float');
   const route=await p.evaluate(()=>{
     const m=lab.match;
     Object.assign(m.b,{x:6.1,z:0,y:1.18,vx:0,vy:0,vz:0});
     Object.assign(m.ps[1],{x:6.1,z:-13,vx:0,vz:0});m.think=0;
     lab.step(.7);return m.ps[1].x;
   });
-  assert.ok(Math.abs(route-6.1)>1.2,'La CPU debe rodear el flotador');
-  await snap('desvio');await exit();
+  assert.ok(Math.abs(route-6.1)>1.2,'CPU must steer around the float');
+  await snap('detour');await exit();
 
-  await start(0);await step(3.38);await snap('voley');await step(.4);await snap('apex');
+  await start(0);await step(3.38);await snap('volley');await step(.4);await snap('apex');
   await hold('d','ShiftLeft','Space');await step(.26);await snap('jump');await release('Space','ShiftLeft','d');
   await key('Escape');await snap('pause');const paused=await p.evaluate(()=>lab.match.time);
   await p.waitForTimeout(250);assert.equal(await p.evaluate(()=>lab.match.time),paused);
@@ -96,12 +96,12 @@ try {
   await finish(180);await snap('end');await click('exit');
 
   await start(1);await step(3.1);await hold('w','ShiftLeft');await step(.21);
-  await snap('futbol');await release('ShiftLeft','w');await exit();
+  await snap('football');await release('ShiftLeft','w');await exit();
   await start(4,true);await step(3.3);await hold('d','ArrowLeft');await step(.36);await snap('duo');
   await release('d','ArrowLeft');
   assert.ok(await p.evaluate(()=>lab.match.ps[0].x>1&&lab.match.ps[1].x< -1));await exit();
 
-  await start(2);await step(3);await snap('circuito');
+  await start(2);await step(3);await snap('circuit');
   await hold('w');await step(1.09);await release('w');
   assert.ok(await p.evaluate(()=>lab.match.circuitState.score>=100));
   await snap('ring');await finish(50);await snap('record');await click('exit');
@@ -120,11 +120,11 @@ try {
     for(const id of ['play','sport-5','sport-3','sport-4','sport-0','sport-1','sport-2']){
       const box=await el(id).boundingBox();
       assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,
-        id+' fuera de la ventana de '+width+' × '+height);
+        id+' outside viewport at '+width+' × '+height);
       assert.ok(await el(id).evaluate(node=>{
         const r=node.getBoundingClientRect();
         return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
-      }),id+' tapado en '+width+' × '+height);
+      }),id+' covered at '+width+' × '+height);
     }
   }
   await p.setViewportSize({width:1280,height:720});await start(0);await step(3.03);
@@ -134,5 +134,5 @@ try {
   });
   await hold('d','w','ShiftLeft');await step(.26);await snap('wave');await release('ShiftLeft','w','d');
   assert.deepEqual(network,[]);assert.deepEqual(errors,[]);
-  console.log('PASS seis modos, récords independientes, luz, CPU, rebotes, controles y tamaños de pantalla');
+  console.log('PASS six modes, independent records, lighting, CPU, rebounds, controls and screen sizes');
 }finally{await browser.close();}

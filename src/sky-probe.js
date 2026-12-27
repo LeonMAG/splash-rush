@@ -66,7 +66,7 @@ export function makeSkyProbe(light){
     }
   }
   const probe=new T.DataTexture(pixels,W,H,T.RGBAFormat,T.HalfFloatType);
-  probe.name='Sonda de luz · '+['Lago','Costa','Temporal'][venue];
+  probe.name='Light probe · '+['Lake','Coast','Storm'][venue];
   probe.mapping=T.EquirectangularReflectionMapping;
   probe.colorSpace=T.LinearSRGBColorSpace;
   probe.wrapS=T.RepeatWrapping;

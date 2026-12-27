@@ -1,0 +1,64 @@
+# How to play Splash Rush
+
+[Play online](https://splashrush.vercel.app/) · [Game overview](../README.md)
+
+Choose a sport, destination and player count. On the home screen use left and right for sports, up and down for players and Q and E for destinations. Select the photo for the full list.
+
+## Controls
+
+| Action | Blue · P1 | Coral · P2 | Standard gamepad |
+| --- | --- | --- | --- |
+| Drive | WASD | Arrow keys | Left stick or D-pad |
+| Boost | Left Shift or E | Right Shift | Right trigger |
+| Jump or flip | Space | Enter | Bottom face button |
+| Use item or throw | Q | Period | Left bumper |
+| Pause | Esc or P | Esc or P | Menu |
+
+Release jump, aim and press again in the air to flip. Boost recharges when released. Solo play also supports arrow keys and touch. **C** switches between chase and overhead views in solo play and saves your choice. Shared football zooms to fit the group. **F** toggles fullscreen, **M** mutes and **R** restarts. Losing focus or disconnecting a controller pauses play.
+
+Reduced motion keeps the flip impulse while removing the visible rotation, introductions, wipes, replays and camera shake. A stationary icon and progress bar replace the roulette.
+
+## Read the water
+
+All six sports share three open venues. Practice on the calm lake. On the coast, crests deflect low balls and a well-timed jump earns up to 25 boost. In the storm, breakers can capsize a rider for 1.12 seconds. Jump them, boost straight through or use protection. The first 1.15 seconds of a kickoff are safe. Special waves can be disabled in Settings. Classic stadiums include Premier's neon bay.
+
+## Play a match
+
+- **Premier** lasts two minutes of live play with a golden goal on ties. In local multiplayer each player gets a computer teammate. Blue starts near the camera and attacks the coral goal.
+- **Football** is a duel to three goals. Head straight into the ball to keep it low, cut across it for spin or climb a wave for a lob. Landing on the ball can drive it down. Opposing head-on impacts can send it straight up.
+- **Reef** adds eight floats. Deflect a shot off one, jump it or use it as a ramp.
+
+These sports use a 128 × 208 m open field with 26 × 10 m goals. Sideline jets return wide shots. Four yellow marks help track a distant ball.
+
+**Volley** uses a 32 × 48 m court. First to five wins. The shadow grows as the ball drops. The landing marker accounts for the side jets and appears late except on Easy. Get underneath the ball, steer your return and jump with boost to spike.
+
+## Chase a score
+
+Both challenges use 64 × 104 m arenas. Play a turn-based duel under identical starting conditions. P2 sees the target and can share P1's controller or use a second one. Restarting returns to P1. Each open venue stores its own local records.
+
+**Circuit** starts with 45 seconds. Each open venue has a different 15-ring course. Every fifth ring grants a second. Each ring scores 100 plus 50 for hitting the center diamond before the multiplier. The combo window starts at 2.5 seconds and shrinks with each lap, as do the rings.
+
+**Demolition** starts with 22 seconds and two of three charges. A green battery restores up to two charges and fills boost. Boost into a fort head-on at speed, then back up for another run. A valid hit spends one charge and takes off one armor layer, or two in midair. Waves bring three to five forts with increasing armor and less time, down to 8.5 seconds.
+
+Score 100 for damage or 300 for a takedown, plus 100 for an airborne hit. Chain hits within 4.5 seconds for up to ×5. Clearing a wave adds 500, plus 100 times the wave number and 100 per unused charge. Debris scores nothing.
+
+## Items and takedowns
+
+Drive through a crate. Press use during the one-second spin to activate the reward immediately on reveal, or wait to save it. You can hold one item until use, a takedown or the end of the point. Crates respawn in different places.
+
+| Power | Effect |
+| --- | --- |
+| Super boost | Refill the tank and boost freely for 4.5 seconds. |
+| Shield | Resist breakers for up to 7 seconds and absorb one takedown. |
+| Titan | Grow in size and reach for 6 seconds. Resist waves and ordinary takedowns. |
+| Ram | Take down opponents at lower speed for 6 seconds, even against Titan. |
+| Pulse | Extend your hit radius for 5 seconds. |
+| Magnet | Activate before contact. Steer to aim and press again to throw. Catch within 6 seconds and hold for up to 2.4 seconds. |
+
+In football modes, boost head-on into a rival at high speed for a takedown. They return after 2.15 seconds with 1.55 seconds of protection. Volley offers super boost, Titan and Pulse. Circuit offers super boost. Both add Shield when breakers are enabled. Demolition uses batteries and charges.
+
+## Set up a gamepad
+
+Connect your controller and press a button with the game in focus. The home icon counts visible devices. Open controller setup from Controls while paused to inspect live inputs. Let the controller rest, select an action with a mouse or touch, then press a button or move a stick. Repeat for each direction if needed. Reset restores automatic mapping. When local storage is available, the browser remembers bindings by model and input layout.
+
+The Gamepad API exposes standard and custom layouts. Profile names are estimates based on device identifiers and layout. If a device is missing, check pairing, press a button again or try another controller mode. The [GameSir Nova Lite manual](https://gamesir.com/support/manuals/gamesir-nova-lite) describes B + Home for Bluetooth Wireless Controller and X + Home for the receiver. The automated checks use simulated inputs.

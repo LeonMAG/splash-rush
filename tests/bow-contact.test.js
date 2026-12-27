@@ -22,7 +22,7 @@ function strike({angle=0,speed=35,water=false,map='coast',t=0,player={},ball={},
   }finally{m.dispose();}
 }
 
-test('Los tres deportes de fútbol abierto convierten el ángulo en altura y efecto, y el tiro recto conserva velocidad',()=>{
+test('All three open football modes convert angle to lift and spin while straight shots retain speed',()=>{
   for(const mode of [{},{premier:true},{reef:true}]){
     const direct=strike({mode}),left=strike({angle:-45,mode}),right=strike({angle:45,mode});
     assert.ok(left.vy>direct.vy+3&&direct.vy>5);
@@ -31,10 +31,10 @@ test('Los tres deportes de fútbol abierto convierten el ángulo en altura y efe
     assert.ok(Math.abs(left.vy-right.vy)<1e-6&&Math.abs(left.vx+right.vx)<1e-6);
     const slow=strike({speed:15,mode}),skim=strike({angle:86,mode});
     assert.ok(slow.vy<direct.vy*.65);
-    assert.ok(skim.vy<left.vy*.55,'Rozar la bola apenas debe levantarla');
+    assert.ok(skim.vy<left.vy*.55,'A grazing contact should barely lift the ball');
   }
 });
-test('Una proa que sube la ola convierte parte de la velocidad en un globo. La bajada permite un tiro raso',()=>{
+test('Riding up a wave turns speed into loft while a descent allows low shots',()=>{
   const calm=strike(),up=strike({water:true,map:'storm',t:7.45});
   const down=strike({water:true,map:'storm',t:7.85});
   const coast=strike({water:true,map:'coast',t:7.45});
@@ -44,7 +44,7 @@ test('Una proa que sube la ola convierte parte de la velocidad en un globo. La b
   assert.ok(Math.abs(up.vz)<Math.abs(calm.vz));
   assert.equal(strike({map:'storm',t:7.45}).vy,calm.vy);
 });
-test('El ascenso y el remate descendente transmiten velocidades verticales opuestas',()=>{
+test('Rising hits and diving strikes impart opposite vertical velocities',()=>{
   const rising=strike({player:{y:.63,vy:8,kick:.52},ball:{y:2.1}});
   const diving=strike({player:{y:1.55,vy:-5,kick:.4,flip:.25},ball:{y:1.84}});
   const lob=strike({ball:{y:2,vy:-3}});
@@ -53,7 +53,7 @@ test('El ascenso y el remate descendente transmiten velocidades verticales opues
   assert.ok(lob.vy>low.vy+6&&lob.rally===1);
   assert.ok(strike({speed:10,player:{z:1.7},ball:{vz:-49}}).rally===0);
 });
-test('Dos proas opuestas forman una sola jugada en cualquier orden, incluso sobre una rompiente',()=>{
+test('Opposing bows produce one order-independent play even on a breaking wave',()=>{
   for(const water of [true,false]){
     const args={duel:true,angle:18,map:'storm',water,t:7.45};
     const a=strike(args),b=strike({...args,reverse:true});
@@ -62,7 +62,7 @@ test('Dos proas opuestas forman una sola jugada en cualquier orden, incluso sobr
     if(!water)assert.ok(Math.hypot(a.vx,a.vz)<1e-6);
   }
 });
-test('Los disparos en el límite de velocidad de voltereta conservan una energía acotada',()=>{
+test('Shots at maximum flip speed keep energy bounded',()=>{
   for(const angle of [0,20,45,65,84])for(const y of [1.18,1.9,2.45])for(const t of [7.05,7.45,7.85]){
     const b=strike({angle,speed:53,t,water:true,map:'storm',
       player:{z:2.21,kick:.5,flip:.31,vy:7},ball:{y,vz:55,vy:3}});
@@ -72,7 +72,7 @@ test('Los disparos en el límite de velocidad de voltereta conservan una energí
   }
 });
 
-test('El balón vuelve al agua con botes de altura decreciente sin vibrar una vez en reposo',()=>{
+test('Ball bounces decay and settle on the water without jitter',()=>{
   const m=new Match({map:'lagoon',mode:1,local:true,waves:false});
   try{
     m.serveBall();m.b.y=11;
@@ -88,7 +88,7 @@ test('El balón vuelve al agua con botes de altura decreciente sin vibrar una ve
     assert.equal(m.b.y,R);assert.equal(m.b.vy,0);
   }finally{m.dispose();}
 });
-test('En las nuevas bandas la IA llega hasta la pelota y un disparo central puede recorrer medio campo',async()=>{
+test('AI reaches wide balls and central shots can travel half the pitch',async()=>{
   await prepareReef(true);
   for(const variant of [{},{premier:true},{reef:true}]){
     const m=new Match({map:'coast',mode:1,waves:false,level:2,...variant});
@@ -109,7 +109,7 @@ test('En las nuevas bandas la IA llega hasta la pelota y un disparo central pued
     }finally{m.dispose();}
   }
 });
-test('La pérdida de velocidad en el agua crece con la componente vertical de la caída',()=>{
+test('Steeper landings lose more speed in water',()=>{
   function bounce(speed){
     const m=new Match({map:'coast',mode:1,local:true,waves:false});
     try{
@@ -119,14 +119,14 @@ test('La pérdida de velocidad en el agua crece con la componente vertical de la
         m.step(DT);
         if(m.b.vy>0)return -m.b.vy/incoming;
       }
-      assert.fail('Sin rebote');
+      assert.fail('No rebound');
     }finally{m.dispose();}
   }
   const short=bounce(3),medium=bounce(14),high=bounce(22);
   assert.ok(Math.abs(short-.58)<.01&&Math.abs(high-.44)<.01);
   assert.ok(short>medium&&medium>high);
 });
-test('Tras un gol, el primer avance sigue pasando al alcance del balón en aguas abiertas',()=>{
+test('After an open-water goal the initial run still comes within reach of the ball',()=>{
   for(const premier of [true,false]){
     const m=new Match({map:'coast',mode:1,local:true,waves:false,premier});
     try{

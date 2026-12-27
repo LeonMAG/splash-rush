@@ -18,7 +18,7 @@ function hit(m,id,input){
   assert.equal(m.b.last,id);
 }
 
-test('Los remates a banda vuelven desde la turbina correspondiente en las tres pistas abiertas',()=>{
+test('Sideline shots return from the correct turbine in all three open arenas',()=>{
   for(const map of ['lagoon','coast','storm'])for(const id of [0,1]){
     for(const side of [-1,1])for(const deep of [false,true]){
       const {m,b,fans}=game(map),end=id?1:-1;
@@ -53,7 +53,7 @@ test('Los remates a banda vuelven desde la turbina correspondiente en las tres p
   }
 });
 
-test('El chorro frena durante varios pasos y devuelve sin alterar el tiempo de vuelo ni la altura',()=>{
+test('Jets brake over multiple steps and return without changing flight time or height',()=>{
   for(const side of [-1,1])for(const z of [-18,-6,6,18]){
     const {m,b,fans}=game();
     Object.assign(b,{x:13.45*side,z,vx:32*side,y:6,vy:1,vz:0});
@@ -73,7 +73,7 @@ test('El chorro frena durante varios pasos y devuelve sin alterar el tiempo de v
   }
 });
 
-test('Los saques, los globos a la esquina y los remates normales conservan su parábola',()=>{
+test('Serves, corner lobs and normal spikes retain their arcs',()=>{
   for(const input of [null,{...idle,x:1},{...idle,x:-.65,boost:true}]){
     const {m,b,fans}=game('lagoon');
     if(input)hit(m,0,input);
@@ -89,7 +89,7 @@ test('Los saques, los globos a la esquina y los remates normales conservan su pa
   }
 });
 
-test('El estadio clásico conserva sus esquinas y no activa las turbinas',()=>{
+test('The classic stadium keeps its corners without turbines',()=>{
   for(const side of [-1,1]){
     const {m,b,fans}=game('classic');
     hit(m,0,{...idle,x:side,boost:true});

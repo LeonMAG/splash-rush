@@ -1,35 +1,38 @@
-# Cuaderno de desarrollo de Splash Rush
+# Splash Rush development notebook
 
-Este cuaderno vive con el [juego](../README.md). Cada entrada relaciona una decisión con la sensación que buscamos al jugar, las referencias utilizadas, una prueba reproducible y aquello que todavía conviene medir con personas.
+[Game overview](../README.md) · [Player guide](how-to-play.md) · [Build, tests and architecture](development.md) · [Contributing](../CONTRIBUTING.md)
 
-## Marea alta · 23 de diciembre de 2026
+This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
-![El piloto 07 en la presentación de Premier](fotos/salida.jpg)
+## Bringing the game to ten languages
 
-| Pregunta | Decisión aplicada | Evidencia |
-|---|---|---|
-| ¿Cómo elige el jugador la altura de un disparo? | [Orientar el impulso según la proa, el ángulo y la ola](golpes.md) | [Medición de impactos y botes](../tests/bow-contact.test.js) |
-| ¿Qué se ve al salir del lago y entrar en el temporal? | [Combinar luz ambiental, focos, reflejos y espuma](luz.md) | [Comparación de mapas y porterías](../qa/light-check.mjs) |
-| ¿Cómo conservar la atención en la pelota durante una sorpresa? | [Ruleta lateral con sonido y una pulsación anticipada](objetos.md) | [Dos mandos, teclado y gestos táctiles](../qa/items-qa.mjs) |
-| ¿Cómo enseñar el piloto sin retrasar la partida? | [Dos planos dentro de la cuenta atrás](presentacion.md) | [Cámara y sincronización](../tests/broadcast.test.js) |
-| ¿Qué justifica crear una moto nueva en Blender? | [Comparar la geometría y los materiales a tres distancias](modelos.md) | [Prototipo pendiente](https://github.com/LeonMAG/splash-rush/issues/13) |
+New players start in English, even if the operating system uses a different language. [Language selection](../src/i18n.js) reads a saved preference when possible and falls back to English if storage is unavailable or the language code is invalid. The game has no voice tracks to switch.
 
-## Tres descubrimientos durante las pruebas
+To check a translation, start in a clean browser profile, change the language in Settings and reload. Try a match and pause it. Check the home screen, score, control labels and prompts. Include a long German label, East Asian characters and right-to-left Arabic. A string being present tells us little about its clarity under time pressure.
 
-1. **Agrandar el campo cambió el primer segundo.** Con el saque de Premier a 52 m del centro, la primera cresta de Cabo Tormenta podía alcanzar al segundo piloto al dar la salida. Ambos equipos tienen ahora 1,15 s para maniobrar. Una prueba verifica que la ola siguiente sí pueda volcar a los dos.
-2. **El primer encuadre funcionaba en 16:9 y cortaba la proa en 4:3.** La cámara se separa de la moto en pantallas estrechas. Se comprueba la posición proyectada del casco, la proa y la popa durante el movimiento.
-3. **Al duplicar el largo y el ancho se cuadruplicó la superficie.** El balón pasaba a ocupar muy pocos píxeles en vista compartida. La cámara ajusta la distancia al grupo y aparecen cuatro marcas amarillas cuando el balón es pequeño en pantalla. El marcador, los obstáculos y los puntos de recogida usan las nuevas dimensiones.
+## High Tide · December 23, 2026
 
-## Cómo ampliar el cuaderno
+![Rider 07 at the start of Premier in the original Spanish build](images/kickoff.jpg)
 
-Para cada cambio importante, anotar qué hace el jugador, qué se espera que perciba y qué sucedía antes. Registrar la versión del juego, el mapa, las entradas y la medida que permite repetir la comparación. Enlazar la fuente original y explicar qué adaptación es propia. Si queda una pregunta abierta, vincular una tarea con una prueba concreta para resolverla.
+| Player question | Decision | Evidence |
+| --- | --- | --- |
+| Can I control shot height? | [Use the bow, approach angle and wave slope](ball-contact.md) | [Impact and bounce tests](../tests/bow-contact.test.js) |
+| Can I still see the rider in a storm? | [Combine environmental light, floodlights, reflections and foam](lighting.md) | [Map and goal comparisons](../qa/light-check.mjs) |
+| Can I claim a reward while tracking the ball? | [Offer a peripheral roulette, sound and early activation](roulette.md) | [Keyboard, touch and simulated gamepads](../qa/items-qa.mjs) |
+| Can I see my rider without waiting longer? | [Fit two shots inside the countdown](opening.md) | [Camera timing tests](../tests/broadcast.test.js) |
+| Would a Blender model improve play? | [Compare details at three distances](models.md) | [Proposed benchmark #13](https://github.com/LeonMAG/splash-rush/issues/13) |
 
-Conviene mantener separadas las pruebas de reglas, las pruebas visuales y las sesiones con personas. Las simulaciones detectan bloqueos y resultados imposibles. Para decidir si una ola se lee con tiempo o si una ruleta distrae, necesitamos observar partidas reales.
+### Three surprises from testing
 
-## Próximos ensayos
+1. **The larger field changed the first second.** A breaker could catch the second Premier rider at the start, 52 m from center. Both teams now have 1.15 seconds to maneuver. A test checks that the next wave can still capsize either rider.
+2. **The opening shot cropped the bow at 4:3.** A shot framed for 16:9 now pulls back on narrow screens. We check the projected helmet, bow and stern throughout the move.
+3. **Doubling both dimensions quadrupled the area.** In shared view the ball became tiny. The camera now follows the group and four yellow markers appear around a distant ball. Scoring, obstacles and pickups use the revised dimensions.
 
-- [Equilibrio de objetos](https://github.com/LeonMAG/splash-rush/issues/8). Medir cuántos jugadores identifican el premio a la primera y cuántos optan por anticipar su uso.
-- [Rendimiento en Mac y Windows](https://github.com/LeonMAG/splash-rush/issues/11). Medir el tiempo de fotograma en equipos reales en una sesión larga con cuatro motos y temporal.
-- [Prototipo en Blender](https://github.com/LeonMAG/splash-rush/issues/13). Repetir la misma secuencia de cámara, giro, salto y vuelco con dos modelos.
+## Earlier experiments
 
-Los antecedentes están en [Orígenes](../ORIGEN.md) y [Repositorios estudiados en la segunda versión](../REEL.md).
+- [From the CREATOR pilot to Splash Rush](origins.md)
+- [Ten libraries reviewed for version 2](libraries.md)
+
+## Add an entry
+
+Describe what the player does and how it should feel. Record the previous behavior, version, map, inputs and a repeatable comparison. Link the original source and identify our adaptations. Separate simulation checks, visual checks and playtests. Link unresolved questions to issues with a concrete experiment.

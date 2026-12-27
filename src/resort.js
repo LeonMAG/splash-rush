@@ -7,7 +7,7 @@ export {resortReady} from './optimizer.js';
 // generated once and baked into a few vertex-coloured meshes.
 export function createResort(scene) {
   const group = new THREE.Group();
-  group.name = 'Bahía · estadio y costa';
+  group.name = 'Bay · stadium and coast';
   scene.add(group);
 
   const PI = Math.PI, TAU = 2*PI;
@@ -536,7 +536,7 @@ export function createResort(scene) {
     return mesh;
   }
   const opts={side:THREE.DoubleSide,vertexColors:true};
-  bake(stat,'Gradas · palmeras · hotel',new THREE.MeshLambertMaterial(opts));
+  bake(stat,'Stands · palms · hotel',new THREE.MeshLambertMaterial(opts));
   const fansMat=new THREE.MeshLambertMaterial(opts);
   const crowdTime={value:0};
   fansMat.onBeforeCompile=shader=>{
@@ -546,13 +546,13 @@ export function createResort(scene) {
       '#include <begin_vertex>\ntransformed.y += cheer.y * max(0.0, sin(uCrowdTime * 4.7 + cheer.x));'
     );
   };
-  bake(audience,'Afición',fansMat);
+  bake(audience,'Crowd',fansMat);
   movement.length=0;
-  bake(vivid,'Iluminación del estadio',new THREE.MeshBasicMaterial(opts));
-  bake(signage,'Paneles de competición',new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:paintAtlas()}));
-  bake(shade,'Sombras de terraza',new THREE.MeshBasicMaterial({...opts,transparent:true,opacity:.2,depthWrite:false,forceSinglePass:true}));
-  const flags=bake(cloth,'Banderas',new THREE.MeshBasicMaterial(opts));
-  const sky=bake(clouds,'Nubes',new THREE.MeshBasicMaterial(opts));
+  bake(vivid,'Stadium lighting',new THREE.MeshBasicMaterial(opts));
+  bake(signage,'Event boards',new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:paintAtlas()}));
+  bake(shade,'Terrace shadows',new THREE.MeshBasicMaterial({...opts,transparent:true,opacity:.2,depthWrite:false,forceSinglePass:true}));
+  const flags=bake(cloth,'Flags',new THREE.MeshBasicMaterial(opts));
+  const sky=bake(clouds,'Clouds',new THREE.MeshBasicMaterial(opts));
   const verts=flags.geometry.attributes.position,rest=verts.array.slice();
   verts.setUsage(THREE.DynamicDrawUsage);
   return function update(t){

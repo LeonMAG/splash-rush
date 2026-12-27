@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DT,Match} from '../src/sim.js';
 import {REEFS,prepareReef,steerReef,collideReef} from '../src/navigation.js';
 
-test('El arrecife comparte una malla y mantiene despejados los saques por el centro',async()=>{
+test('Reef shares a mesh and keeps central kickoffs clear',async()=>{
   const ready=prepareReef();
   assert.equal(prepareReef(),ready);
   await ready;
@@ -13,7 +13,7 @@ test('El arrecife comparte una malla y mantiene despejados los saques por el cen
   }
 });
 
-test('Recast guía la moto por los dos laterales sin chocar en las tres dificultades',async()=>{
+test('Recast guides the craft around both sides at every difficulty',async()=>{
   await prepareReef();
   for(const level of [0,1,2])for(const x of [-6.1,6.1])for(const z of [-14,14]){
     const m=new Match({mode:1,local:true,level,waves:false});
@@ -36,7 +36,7 @@ test('Recast guía la moto por los dos laterales sin chocar en las tres dificult
   }
 });
 
-test('El piloto no persigue un objetivo estimado dentro del flotador',async()=>{
+test('The rider ignores predicted targets inside a float',async()=>{
   await prepareReef();
   for(const o of REEFS){
     const aim=steerReef({x:o.x,z:o.z-6},o.x,o.z);
@@ -44,7 +44,7 @@ test('El piloto no persigue un objetivo estimado dentro del flotador',async()=>{
   }
 });
 
-test('La CPU busca el lateral del balón cuando vuelve de atacar y se abre para rematar',async()=>{
+test('Returning AI approaches the side of the ball and swings wide to shoot',async()=>{
   await prepareReef();
   const b={x:0,z:0,vx:0,vz:0};
   const returning=steerReef({x:.2,z:5},0,0,b,2);
@@ -55,7 +55,7 @@ test('La CPU busca el lateral del balón cuando vuelve de atacar y se abre para 
   assert.equal(shot.x,0);assert.equal(shot.z,0);
 });
 
-test('El flotador devuelve el balón y la moto sin frenar la componente tangencial',()=>{
+test('Floats reflect the ball and craft without slowing tangential motion',()=>{
   const o=REEFS[0];
   for(const isBall of [true,false]){
     const body={x:o.x+o.r+1,y:isBall?1.18:0,z:o.z,vx:-18,vy:0,vz:3,id:1};
@@ -71,7 +71,7 @@ test('El flotador devuelve el balón y la moto sin frenar la componente tangenci
   }
 });
 
-test('Los globos y saltos superan el obstáculo y un aterrizaje en la cima produce rebote',()=>{
+test('Lobs and jumps clear the obstacle while landings on top rebound',()=>{
   const o=REEFS[0];
   for(const isBall of [true,false]){
     const high=o.h+(isBall?1.18:0);

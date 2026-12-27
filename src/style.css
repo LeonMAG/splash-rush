@@ -266,3 +266,12 @@ body.openSea #record{align-items:stretch;font-size:1em}
   #timing{font-size:min(3.35vw,1.56vh,13px)}
   .playing:has(#turnGoal:not([hidden])) #tools{top:max(11%,calc(3.2% + min(16vw,7.6vh,64px)))}
 }
+
+.languages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1em}
+.languages .option{padding-inline:.55em;font:600 1em system-ui,sans-serif}
+.languages [aria-pressed=true]{color:var(--acid)}
+:lang(ar) #body,:lang(ar) #heading,:lang(ar) #hint,:lang(ar) #message,:lang(ar) #mood{direction:rtl}
+:lang(ar) .option{text-align:start}
+:lang(ar) :is(button,#heading,#callout,#hint,#message,.sport-card span){letter-spacing:normal;line-height:1.28}
+:lang(ar) :is(.cells,kbd,.result,.languages){direction:ltr}
+:lang(ru) #sports .sport-card span,:lang(de) #sports .sport-card span{font-size:.68em}

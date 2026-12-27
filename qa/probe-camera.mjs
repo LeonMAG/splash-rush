@@ -81,10 +81,10 @@ function input(m,strategy,t){
 }
 await prepareReef();
 const rows=[];
-for(const mode of ['Premier','Fútbol','Arrecife']){
+for(const mode of ['Premier','Football','Reef']){
   const stats=Object.fromEntries(Object.keys(screens).map(k=>[k,counts()]));
   for(const [j,strategy] of ['chase','cross','idle'].entries()){
-    const settings={mode:1,premier:mode==='Premier',reef:mode==='Arrecife',level:[2,1,1][j],waves:true};
+    const settings={mode:1,premier:mode==='Premier',reef:mode==='Reef',level:[2,1,1][j],waves:true};
     let frame=0,live=0,seed=21755+j*7167;
     while(live<seconds*frequency){
       let shake=0;

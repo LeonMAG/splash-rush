@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
-const file = new URL('../dist/laboratorio.html', import.meta.url).href;
+const file = new URL('../dist/lab.html', import.meta.url).href;
 const browser = await chromium.launch({channel:'chrome',headless:true,
   args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']});
 const errors=[],network=[];
@@ -68,7 +68,7 @@ async function gamepads(){
     assert.equal(await p.locator('#sport-'+id).getAttribute('aria-pressed'),'true');
     assert.equal(await p.locator('#players').isVisible(),id!==2&&id!==3);
   }
-  console.log('PASS selección de los seis modos con la cruceta');
+  console.log('PASS D-pad selection for all six modes');
   await pads(p,{buttons:[0]});
   await pads(p,{});
   await ready(p);
@@ -77,7 +77,7 @@ async function gamepads(){
   const [pilot]=single.players;
   assert.equal(single.mode,3);
   assert.ok(!single.local && pilot.x>1 && pilot.y>0 && pilot.boost && pilot.tank<100);
-  console.log('PASS mando individual, inicio, stick, salto y gatillo',pilot);
+  console.log('PASS solo controller, start, stick, jump and trigger',pilot);
   await pads(p,{});
   await pads(p,{buttons:[9]});
   assert.equal((await read(p)).state,'paused');
@@ -98,7 +98,7 @@ async function gamepads(){
   assert.ok(duo.local && one.x>1 && two.x<-.5);
   assert.ok(one.boost && !two.boost && one.tank<100 && two.tank===100);
   assert.ok(one.y===0 && two.y>0);
-  console.log('PASS dos mandos independientes, turbo J1 y salto J2',duo.players);
+  console.log('PASS independent controllers, P1 boost and P2 jump',duo.players);
   await capture(p,'duo');
   await pads(p,{});
   const paused=await read(p);
@@ -107,21 +107,21 @@ async function gamepads(){
   assert.equal((await read(p)).time,paused.time);
   await pads(p,{},{});
   assert.deepEqual(await read(p),paused);
-  console.log('PASS desconexión de J2, reloj congelado y reconexión en reposo');
+  console.log('PASS P2 disconnect, frozen clock and idle reconnect');
   await pads(p,{},{buttons:[9]});
   assert.equal((await read(p)).state,'playing');
   await pads(p);
   assert.equal((await read(p)).state,'paused');
   await pads(p,{buttons:[0]},{});
   const reconnect=await read(p);
-  assert.equal(reconnect.state,'paused','Reconectar con A no debe cerrar la pausa');
+  assert.equal(reconnect.state,'paused','Reconnecting with A must not unpause the game');
   await pads(p,{},{});
   const released=await read(p);
   assert.equal(released.state,'paused');
   assert.equal(released.time,reconnect.time);
   await pads(p,{buttons:[0]},{});
   assert.equal((await read(p)).state,'playing');
-  console.log('PASS reconectar con A, soltar y confirmar explícitamente');
+  console.log('PASS reconnect with A, release and confirm explicitly');
   await pads(p,{});
   await p.locator('#again').click();
   await ready(p);
@@ -132,7 +132,7 @@ async function gamepads(){
   assert.ok(a.x>0 && a.held && !a.boost && b.x<0 && !b.held && b.boost);
   await p.keyboard.up('ArrowLeft');
   await p.keyboard.up('ShiftRight');
-  console.log('PASS mando J1 y teclado J2 combinados');
+  console.log('PASS P1 controller and P2 keyboard');
   await p.close();
 }
 
@@ -159,7 +159,7 @@ async function touchscreen(){
   await touch('touchStart',right,turbo,jump);
   const [pilot]=(await read(p,.15)).players;
   assert.ok(pilot.x>1 && pilot.y>0 && pilot.boost && pilot.tank<100);
-  console.log('PASS multitáctil, dirección + turbo + salto',pilot);
+  console.log('PASS multitouch steering + boost + jump',pilot);
   await capture(p,'touch');
   await touch('touchEnd');
   await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -169,7 +169,7 @@ async function touchscreen(){
   assert.equal((await read(p)).state,'paused');
   await p.locator('#resume').tap();
   assert.equal((await read(p)).state,'playing');
-  console.log('PASS soltar los tres controles, pausar y reanudar al tocar');
+  console.log('PASS release all three controls, tap to pause and resume');
   await p.setViewportSize({width:390,height:844});
   await p.waitForTimeout(200);
   for(const name of ['stick','leap','boost','pause']){
@@ -177,10 +177,10 @@ async function touchscreen(){
     assert.ok(r && r.x>=0 && r.y>=0 && r.x+r.width<=390 && r.y+r.height<=844);
     const interactive=await p.evaluate(({r,name})=>document.getElementById(name).contains(
       document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),{r,name});
-    assert.ok(interactive,name+' oculto al rotar a vertical');
+    assert.ok(interactive,name+' hidden after rotating to portrait');
   }
   await capture(p,'portrait');
-  console.log('PASS controles accesibles tras rotar a 390 × 844');
+  console.log('PASS controls accessible after rotating to 390 × 844');
   await p.close();
 }
 
@@ -189,7 +189,7 @@ try {
   await touchscreen();
   assert.deepEqual(network,[]);
   assert.deepEqual(errors,[]);
-  console.log('PASS sin errores de ejecución, Chrome',browser.version());
+  console.log('PASS no runtime errors in Chrome',browser.version());
 } finally {
   if(errors.length)console.error(errors);
   await browser.close();

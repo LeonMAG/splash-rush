@@ -6,7 +6,7 @@ import {R,Match,DT} from '../src/sim.js';
 import {createCircuit} from '../src/circuit.js';
 import {prepareDemolition,createDemolition} from '../src/demolition.js';
 
-test('La sombra se reduce en todo el vuelo y vuelve al tamaño inicial al caer',()=>{
+test('The shadow shrinks with altitude and returns to its initial size on landing',()=>{
   let last=shadowScale(R);
   for(let i=1;i<=200;i++){
     const current=shadowScale(R+i/10);
@@ -14,7 +14,7 @@ test('La sombra se reduce en todo el vuelo y vuelve al tamaño inicial al caer',
   }
   assert.ok(shadowScale(R+9)<shadowScale(R)*.3);
 });
-test('En voleibol se puede leer el vuelo antes de que aparezca la ayuda',()=>{
+test('Volley flight remains readable before the landing aid appears',()=>{
   for(const level of [0,1,2]){
     const m=new Match({level});m.serveBall();assert.equal(m.showLanding(),level===0);
     for(let i=0;i<1.2/DT;i++)m.step(DT);
@@ -23,7 +23,7 @@ test('En voleibol se puede leer el vuelo antes de que aparezca la ayuda',()=>{
     assert.equal(m.showLanding(),true);
   }
 });
-test('Los aros se estrechan y el margen baja tras cada vuelta',()=>{
+test('Rings and combo windows shrink each lap',()=>{
   const circuit=createCircuit(new Scene());
   let s=circuit.update(0,{x:0,z:14});
   for(let lap=1;lap<=6;lap++){
@@ -34,7 +34,7 @@ test('Los aros se estrechan y el margen baja tras cada vuelta',()=>{
   }
   circuit.reset();assert.equal(circuit.update(0,{x:0,z:14}).window,2);
 });
-test('La pausa entre oleadas no gasta reloj y la nueva cuota exige más precisión',async()=>{
+test('Wave transitions freeze the clock and the next quota demands greater precision',async()=>{
   await prepareDemolition();
   const d=createDemolition(),m=new Match({mode:3,demolition:d,waves:false});
   try{

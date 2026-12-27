@@ -8,7 +8,7 @@ import {crestDistance,swellY} from '../src/swell.js';
 import {prepareBall} from '../src/ball-physics.js';
 import {createRider} from '../src/riders.js';
 
-test('La presentación no modifica la simulación y cede la cámara antes de la salida',()=>{
+test('The intro leaves simulation untouched and releases the camera before kickoff',()=>{
   for(const map of ['storm','coast','lagoon'])for(const aspect of [16/9,390/844,4/3]){
     const m=new Match({map,mode:1,premier:true});
     const camera=new PerspectiveCamera(54,aspect,.15,800),rig=createRig(camera);
@@ -35,13 +35,13 @@ test('La presentación no modifica la simulación y cede la cámara antes de la 
     assert.ok(!opener({...m,time:0,round:1},false));
   }
 });
-test('Las señales de presentación y repetición suenan solo una vez, aunque se dibuje el mismo instante',()=>{
+test('Intro and replay cues fire once even if the same instant renders twice',()=>{
   const els={},events=[];
   const get=id=>els[id]??={style:{},classList:{toggle(){}}};
   const frame=makeBroadcast(get,{event:name=>events.push(name)});
   const m=new Match({map:'coast',mode:1});
   for(const t of [0,.5,START_CUT-.1,START_CUT,START_CUT,1.9,2.4]){
-    m.time=t;frame(m,false,'Fútbol','Costa Coral','Oleaje medio');
+    m.time=t;frame(m,false,'Football','Coral Coast','Medium waves');
   }
   assert.deepEqual(events,['walkout','wipe']);
   assert.ok(get('opener').hidden&&get('wipe').hidden);
@@ -52,7 +52,7 @@ test('Las señales de presentación y repetición suenan solo una vez, aunque se
   assert.equal(events.length,3);
   assert.ok(get('opener').hidden&&get('wipe').hidden);
 });
-test('La primera cresta de Cabo Tormenta deja salir a ambos equipos y la siguiente vuelve a ser peligrosa',async t=>{
+test('The first Storm Cape crest allows both teams through while the next is hazardous',async t=>{
   await prepareBall();
   for(const premier of [true,false]){
     const m=new Match({map:'storm',mode:1,premier,local:true,emit:()=>{}});
@@ -76,7 +76,7 @@ test('La primera cresta de Cabo Tormenta deja salir a ambos equipos y la siguien
     }
   }
 });
-test('Los acabados de la moto tienen mallas finitas y desaparecen al alejar la cámara',()=>{
+test('Jet ski detail meshes are finite and disappear at distance',()=>{
   for(const team of [0,1]){
     const jet=createRider(team);
     const count=()=>{let n=0;jet.traverseVisible(o=>{if(o.isMesh)n++;});return n;};

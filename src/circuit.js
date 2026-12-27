@@ -132,7 +132,7 @@ function arch(clock) {
     const r = 3.08 + (i & 1)*.097;
     rail(b,r,.184,r+.097,.184,white,white,i*.032,(i+1)*.032);
   }
-  return b.mesh(clock ? 'Aro de tiempo' : 'Aro de puntuación');
+  return b.mesh(clock ? 'Time ring' : 'Score ring');
 }
 
 function previewArch() {
@@ -143,7 +143,7 @@ function previewArch() {
     rail(b,3.06,.01,3.15,.01,blue,navy,a-.057,a+.057);
     rail(b,3.15,.01,3.15,-.13,navy,0x098fff,a-.057,a+.057);
   }
-  return b.mesh('Anticipo del próximo aro', true);
+  return b.mesh('Next ring preview', true);
 }
 
 // Chevron tips point down in local XY. The same geometry reads as a
@@ -161,7 +161,7 @@ function arrows() {
     chevron(b,0,y,0,.79,.43,.45,navy);
     chevron(b,0,y+.105,.018,.695,.38,.244,y ? white : lime);
   }
-  return b.mesh('Dirección del siguiente aro');
+  return b.mesh('Next ring direction');
 }
 
 function clockFace() {
@@ -174,7 +174,7 @@ function clockFace() {
   }
   b.quad([-.06,.54,.04],[.06,.54,.04],[.06,.948,.04],[-.06,.948,.04],white);
   b.quad([-.06,.54,.04],[.25,.36,.04],[.31,.47,.04],[.01,.65,.04],white);
-  return b.mesh('Reloj · +' + BONUS + ' s');
+  return b.mesh('Clock · +' + BONUS + ' s');
 }
 
 function createView(group) {
@@ -193,9 +193,9 @@ function createView(group) {
       strips.quad(polar(a,3.35,0),polar(d,3.35,0),polar(d,3.46,0),polar(a,3.46,0),white);
     }
   }
-  const meter = strips.mesh('Tiempo de combo');
+  const meter = strips.mesh('Combo timer');
   const current = new THREE.Group();
-  current.name = 'Puerta activa';
+  current.name = 'Active gate';
   current.add(ring,timed,glow,meter);
   mark.rotation.x = clock.rotation.x = -.52;
   guide.geometry.rotateX(-Math.PI/2);
@@ -209,7 +209,7 @@ function createView(group) {
     burst.quad(polar(a-w,r,z),polar(a,r-.27,z),polar(a+w,r,z),
                polar(a,r+.21+.13*(i%4),z),color);
   }
-  const flash = burst.mesh('Destellos de paso',true);
+  const flash = burst.mesh('Gate sparks',true);
   group.add(flash);
 
   const diamond=new THREE.Group(),beacons=new THREE.Group();
@@ -296,7 +296,7 @@ function createView(group) {
 
 export function createCircuit(scene) {
   const group = new THREE.Group();
-  group.name = 'Splash Rush · Contrarreloj';
+  group.name = 'Splash Rush · Time trial';
   scene.add(group);
   const view = createView(group);
   let state,route;

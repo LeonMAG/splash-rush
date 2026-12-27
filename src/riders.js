@@ -233,7 +233,7 @@ function makeHull(p) {
     c.rod(silver,[x,y,1.79],[x,y,1.811],.012,.011,7);
     c.rod(steel,[x*.56,y*.56+.054,1.816],[x*.86,y*.86+.017,1.817],.012,.008,6);
   }
-  hull.add(c.bake('Rejillas, aletas y tobera',metal),run.bake('Dorsal y pilotos LED',luminous));
+  hull.add(c.bake('Grilles, fins and nozzle',metal),run.bake('Race number and LEDs',luminous));
   return hull;
 }
 
@@ -306,7 +306,7 @@ function makeBody(p){
   b.rod(ink,[0,.683,-.015],[0,.901,-.04],.125,.114);
   b.rod(p.light,[0,.737,-.013],[0,.768,-.015],.153,.15,16);
   b.rod(ink,[0,.764,-.015],[0,.796,-.021],.145,.136,16);
-  return b.bake('Chaleco · '+p.digits,neoprene);
+  return b.bake('Vest · '+p.digits,neoprene);
 }
 function makeHelmet(p){
   const b=new Part();
@@ -356,8 +356,8 @@ function makeHelmet(p){
     b.patch(p.light,10,3,(u,v)=>polar(s*(1.73+.74*u),-.49+.136*u+.087*v,.014));
     b.rod(ink,[s*.12,-.106,-.286],[s*.152,-.112,-.229],.014,.011,7);
   }
-  const cover=b.bake('Casco integral');
-  cover.add(glass.bake('Visera polarizada',visor));
+  const cover=b.bake('Full-face helmet');
+  cover.add(glass.bake('Polarized visor',visor));
   return cover;
 }
 function makeLegs(p) {
@@ -382,7 +382,7 @@ function makeLegs(p) {
     b.oval(p.light,[s*.459,.445,.087],[.115,.067,.088],.68,12,6);
     b.rod(p.hot,[s*.563,.431,.204],[s*.56,.469,.32],.013,.018,7);
   }
-  return b.bake('Botines y rodilleras',neoprene);
+  return b.bake('Boots and knee pads',neoprene);
 }
 function makeBars(p) {
   const b=new Part();
@@ -399,7 +399,7 @@ function makeBars(p) {
     b.rod(ice,[s*.418,.145,.045],[s*.515,.143,.056],.012,.011,7);
     b.oval(graphite,[s*.407,.041,.099],[.049,.054,.063]);
   }
-  return b.bake('Manillar y guantes');
+  return b.bake('Handlebars and gloves');
 }
 function makeArm(p,forearm){
   const b=new Part();
@@ -420,7 +420,7 @@ function makeArm(p,forearm){
     section(p.deep,.51,.73,.116,.103);
     section(ink,.724,1,.105,.093);
   }
-  return b.bake(forearm?'Antebrazo':'Manga',neoprene);
+  return b.bake(forearm?'Forearm':'Sleeve',neoprene);
 }
 
 function makeBoost(p){
@@ -432,7 +432,7 @@ function makeBoost(p){
     const a=TAU*i/5;
     shell.rod(i%2?p.hot:ice,[.111*cos(a),.111*sin(a),.02],[.176*cos(a),.06+.16*sin(a),.491+i*.071],.038,.002,6);
   }
-  const jet=shell.bake('Chorro de turbo',luminous);
+  const jet=shell.bake('Boost jet',luminous);
   jet.position.set(0,.124,1.816);
   return jet;
 }

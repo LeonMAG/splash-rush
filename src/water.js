@@ -282,7 +282,7 @@ export function createWater(scene,premier=false,offshore=null) {
     vertexShader:offshore?.vertex??vertexShader,fragmentShader:commonFragment+(offshore?.fragment??(premier?bayShape+bayFragment:dayFragment)),toneMapped:false
   });
   const mesh=new THREE.Mesh(geometry,material);
-  mesh.name=offshore?'Aguas abiertas':premier?'Agua · estadio de la bahía':'Agua · piscina de competición';
+  mesh.name=offshore?'Open water':premier?'Water · bay stadium':'Water · competition pool';
   scene.add(mesh);
   function project(i,p,height) {
     // At landing, leave the wave at the point of impact even as the

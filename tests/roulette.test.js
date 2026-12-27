@@ -25,7 +25,7 @@ function setup(mode=1,local=true){
   return {m,a,b,collect,run,count,events};
 }
 
-test('La ruleta tarda un segundo de simulación y desacelera sin volver a sortear el premio',()=>{
+test('Roulette slows over one simulation second without rerolling',()=>{
   for(const mode of [0,1,2]){
     const {m,a,collect,run,count,events}=setup(mode);
     collect();run(1);
@@ -40,7 +40,7 @@ test('La ruleta tarda un segundo de simulación y desacelera sin volver a sortea
     assert.equal(count('loot'),1);
   }
 });
-test('Pulsar al recoger o durante el giro activa una sola vez. No gasta el objeto del segundo piloto',()=>{
+test('Pressing during pickup or spin activates once and preserves the other item',()=>{
   for(const sameTick of [false,true]){
     const {a,b,collect,run,count}=setup();
     collect();collect(1);run(1,sameTick);
@@ -55,7 +55,7 @@ test('Pulsar al recoger o durante el giro activa una sola vez. No gasta el objet
     run(1,false,true);assert.equal(count('use',1),1);
   }
 });
-test('Si la moto vuelca, conserva la orden. Si la derriban se cancela la ruleta y no suena el premio',()=>{
+test('Capsizing keeps the command but a knockout cancels the spin and reward sound',()=>{
   const {m,a,b,collect,run,count}=setup();
   collect();run(1);run(17,true);a.tumble=1;run(120);
   assert.equal(count('loot'),1);assert.equal(count('use'),0);assert.equal(a.rollQueued,true);
@@ -67,7 +67,7 @@ test('Si la moto vuelca, conserva la orden. Si la derriban se cancela la ruleta 
   run(300);assert.equal(count('loot',1),0);assert.equal(count('use',1),0);
   assert.ok(b.safe>0);assert.ok(Math.abs(b.z)>OPEN.z*.65);
 });
-test('La IA espera a la revelación y un imán lanzado junto a una caja no dispara el siguiente objeto',()=>{
+test('AI waits for reveal and firing a magnet near a crate does not activate the next item',()=>{
   const {m,a,b,collect,run,count}=setup(1,false);
   collect(1);run(1);b.item='shield';run(119);assert.equal(count('use',1),0);
   run(120);assert.equal(count('use',1),1);
@@ -79,7 +79,7 @@ test('La IA espera a la revelación y un imán lanzado junto a una caja no dispa
   assert.equal(m.b.vx,63);assert.equal(m.b.owner,-1);assert.equal(a.rollTime,ROLL_TIME);
   assert.equal(a.rollQueued,false);run(140,true);assert.equal(count('use'),0);
 });
-test('Las cajas cubren los cuatro cuadrantes del campo grande y dejan espacio de maniobra',()=>{
+test('Crates cover all four quadrants of the large field with room to maneuver',()=>{
   for(let seed=1;seed<=60;seed++){
     const m=new Match({mode:1,premier:true,map:'coast',seed:991*seed});
     assert.equal(m.drops.length,FOOTBALL_DROPS);

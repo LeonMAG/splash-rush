@@ -55,9 +55,9 @@ async function start(local,loot,hold=false){
   assert.deepEqual(s.active,['','','','']);
   assert.ok(s.a.on&&s.a.icon);
   assert.equal(s.b.on,local);
-  assert.match(s.a.text,/Sorpresa.*Usar al salir/);
-  if(local)assert.match(s.b.text,/Sorpresa.*Usar al salir/);
-  assert.doesNotMatch(s.notice.text,/Listo/);
+  assert.match(s.a.text,/Surprise.*Use on reveal/);
+  if(local)assert.match(s.b.text,/Surprise.*Use on reveal/);
+  assert.doesNotMatch(s.notice.text,/✓/);
   if(hold)return s;
   await run(()=>lab.step(.32));
   const pending=await read();
@@ -66,11 +66,11 @@ async function start(local,loot,hold=false){
   else await snap('rolling-'+await run(()=>innerWidth));
   await run(()=>lab.step(.72));
   const result=await read();
-  assert.doesNotMatch(result.a.text,/Sorpresa/);
+  assert.doesNotMatch(result.a.text,/Surprise/);
   assert.deepEqual(result.items,loot);
   if(!local){
     assert.ok(result.notice.on);
-    assert.match(result.notice.text,/Listo/);
+    assert.match(result.notice.text,/✓/);
   }
   return result;
 }
@@ -84,10 +84,10 @@ function caught(s,id){
   const hud=id?s.b:s.a;
   assert.equal(s.owner,id);
   assert.equal(s.active[id],'magnet');
-  assert.match(hud.text,/Lanzar.*Apunta/);
+  assert.match(hud.text,/Throw.*Aim/);
   assert.ok(hud.icon&&hud.on&&hud.time>0&&hud.time<=1);
   assert.ok(s.notice.on);
-  assert.match(s.notice.text,/Apunta y vuelve/);
+  assert.match(s.notice.text,/Aim and use again/);
 }
 function shot(s,id,sign){
   assert.equal(s.owner,-1);
@@ -111,7 +111,7 @@ async function open(touch=false){
     window.padsSim=[];
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>padsSim});
   });
-  await page.goto(new URL(process.env.LAB_HTML||'../dist/laboratorio.html',import.meta.url).href);
+  await page.goto(new URL(process.env.LAB_HTML||'../dist/lab.html',import.meta.url).href);
   await run(()=>document.fonts.ready);
   await page.addStyleTag({content:'*, *::before,*::after{animation:none!important;transition:none!important}'});
 }
@@ -126,7 +126,7 @@ async function touchControls(){
   for(const [width,height] of [[844,390],[390,844]]){
     await page.setViewportSize({width,height});
     const s=await start(false,['magnet','shield','turbo','shield']);
-    assert.match(s.a.text,/Imán.*Toca.*Usar/);
+    assert.match(s.a.text,/Magnet.*Tap.*Use/);
     const point=async (name,id,dx=0)=>{
       const box=await page.locator('#'+name).boundingBox();
       assert.ok(box&&box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height);
@@ -143,7 +143,7 @@ async function touchControls(){
     await touch('touchMove',right);
     const holding=await read();
     caught(holding,0);
-    assert.match(holding.a.text,/Apunta.*Toca/);
+    assert.match(holding.a.text,/Aim.*Tap/);
     await snap('touch-'+width);
     await touch('touchStart',right,button);
     shot(await read(),0,1);
@@ -159,8 +159,8 @@ try{
   await key('q',true);await key('q',false);
   await run(()=>lab.step(.37));
   s=await read();
-  assert.match(s.a.text,/Uso automático/);
-  assert.match(s.b.text,/Usar al salir/);
+  assert.match(s.a.text,/Auto-use/);
+  assert.match(s.b.text,/Use on reveal/);
   await page.keyboard.press('Escape');
   await tick();await tick();
   assert.equal((await read()).a.time,s.a.time);
@@ -176,20 +176,20 @@ try{
   await run(()=>{lab.step(1.05);const click=id=>document.getElementById(id).click();click('pause');click('opts');click('opt-reduce');click('ok');click('resume');});
   console.log('Queued use, pause, independent second player, reduced motion OK.');
   s=await start(false,['pulse','shield','turbo','shield']);
-  assert.match(s.a.text,/Pulso/);
+  assert.match(s.a.text,/Pulse/);
   await key('q',true);await key('q',false);
   await run(()=>lab.step(.93));
   s=await read();
   assert.deepEqual(s.active,['pulse','shield','turbo','shield']);
   assert.ok(s.a.time>0&&s.a.time<1);
-  assert.match(s.a.text,/Amplía el golpeo/);
+  assert.match(s.a.text,/Wider hit radius/);
   await snap('solo');
   console.log('Premier solo: all three CPU pilots collected and used their own items.');
 
   s=await start(true,['magnet','shield','turbo','shield']);
-  assert.match(s.a.text,/Imán.*Q.*LB.*Usar/);
-  assert.match(s.b.text,/Escudo.*\..*LB.*Usar/);
-  assert.doesNotMatch(s.notice.text,/J2.*Escudo/);
+  assert.match(s.a.text,/Magnet.*Q.*LB.*Use/);
+  assert.match(s.b.text,/Shield.*\..*LB.*Use/);
+  assert.doesNotMatch(s.notice.text,/P2.*Shield/);
   await snap('local');
   await aimBall(0);
   await key('q',true);
@@ -202,13 +202,13 @@ try{
   s=await read();
   caught(s,0);
   assert.equal(s.active[1],'shield');
-  assert.match(s.b.text,/Protege de golpes y olas/);
+  assert.match(s.b.text,/Blocks hits and waves/);
   await snap('magnet');
   await key('q',true);
   s=await read();shot(s,0,1);
   assert.equal(s.active[1],'shield');
   await key('q',false);await key('d',false);
-  console.log('Local keyboard: Q caught and fired right, Period activated J2 shield. vx='+s.vx.toFixed(2));
+  console.log('Local keyboard: Q caught and fired right, Period activated P2 shield. vx='+s.vx.toFixed(2));
 
   await run(()=>{
     window.padsSim=[0,1].map(index=>({id:'Test Pad '+index,index,connected:true,mapping:'standard',
@@ -219,7 +219,7 @@ try{
   await pad(0,4,true);await pad(0,4,false);
   s=await read();
   assert.equal(s.active[0],'titan');assert.equal(s.items[1],'magnet');
-  assert.match(s.a.text,/Titán.*Más tamaño y alcance/);
+  assert.match(s.a.text,/Titan.*More size and reach/);
   await aimBall(1);
   await pad(1,4,true);caught(await read(),1);
   await pad(1,4,false);
@@ -229,7 +229,7 @@ try{
   s=await read();shot(s,1,-1);
   assert.equal(s.active[0],'titan');
   await pad(1,4,false);
-  console.log('Two standard controllers: J1 used Titan, J2 caught and fired left with LB. vx='+s.vx.toFixed(2));
+  console.log('Two standard controllers: P1 used Titan, P2 caught and fired left with LB. vx='+s.vx.toFixed(2));
 
   await run(()=>{
     padsSim[1].axes[0]=0;tick();
@@ -237,13 +237,13 @@ try{
   });
   await pad(1,10,true);await pad(1,10,false);
   const binding=await run(()=>['padName','bind-item'].map(id=>document.getElementById(id).textContent));
-  assert.match(binding[0],/J2/);assert.match(binding[1],/B10/);
+  assert.match(binding[0],/P2/);assert.match(binding[1],/B10/);
   await run(()=>document.getElementById('padDone').click());
   s=await start(true,['turbo','ram','shield','turbo']);
   const hint=s.b.text;
-  assert.match(hint,/Ariete.*\..*B10.*Usar/);
+  assert.match(hint,/Ram.*\..*B10.*Use/);
   assert.doesNotMatch(hint,/LB/);
-  assert.match(s.a.text,/Superturbo.*Q.*LB.*Usar/);
+  assert.match(s.a.text,/Super boost.*Q.*LB.*Use/);
   await snap('remap');
   await pad(1,4,true);await pad(1,4,false);
   assert.equal((await read()).items[1],'ram');
@@ -251,7 +251,7 @@ try{
   await pad(0,4,true);await pad(0,4,false);
   s=await read();
   assert.deepEqual(s.active.slice(0,2),['turbo','ram']);
-  console.log('Remap: J2 uses B10, J1 still uses LB. J2 HUD hint: '+hint);
+  console.log('Remap: P2 uses B10, P1 still uses LB. P2 HUD hint: '+hint);
   await page.close();
   await touchControls();
   assert.deepEqual(errors,[]);

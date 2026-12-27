@@ -46,7 +46,7 @@ function physics(){
 }
 
 export function createDemolition(emit=()=>{},open=false){
-  if(!J)throw new Error('Falta iniciar Jolt.');
+  if(!J)throw new Error('Initialize Jolt first.');
   if(open)return createSiege(physics(),emit);
   const world=physics(),{box,remove,engine,api,pos,rot,v}=world;
   const hull=box(0,.84,14,2.52,0,0,0,2);

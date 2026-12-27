@@ -11,7 +11,7 @@ export function prepareBall(){
 // is the local zero of the swell. Goal frames and buoys are solid bodies,
 // while the side jets are force fields, so no wall boxes surround the pool.
 export function createBallPhysics(field,reefs=[]){
-  if(!J)throw new Error('Prepara Jolt antes de iniciar el fútbol en aguas abiertas.');
+  if(!J)throw new Error('Initialize Jolt before starting open-water football.');
   const cfg=new J.JoltSettings();
   cfg.mMaxBodies=64;cfg.mMaxBodyPairs=128;cfg.mMaxContactConstraints=64;cfg.mMaxWorkerThreads=0;
   const pairs=new J.ObjectLayerPairFilterTable(2);

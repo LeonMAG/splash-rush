@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 import * as T from 'three';
 
 const {PI, sin, cos, abs, min, max, hypot, floor} = Math;
@@ -96,7 +97,7 @@ function makeSky(scene){
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`
-  }),'Cielo de la bahía');
+  }),'Bay sky');
   sky.renderOrder=-100;sky.frustumCulled=false;return sky;
 }
 
@@ -118,7 +119,7 @@ function flareSheet(parent,list){
       #include <colorspace_fragment>
     }`
   });
-  const result=layer.bake(parent,mat,'Difusión de focos y balizas');result.frustumCulled=false;
+  const result=layer.bake(parent,mat,'Spotlight and beacon glow');result.frustumCulled=false;
   result.renderOrder=1;return result;
 }
 
@@ -174,9 +175,9 @@ function cityscape(scene,rand,flare){
     }
   }
   wheel.box(0,0,.28,1.55,1.55,1.3,0xdaeaff);
-  wheel.bake(wheelGroup,basic({fog:false}),'Noria');
-  city.bake(scene,basic(),'Torres del puerto');
-  glass.bake(scene,basic({map:windows}),'Ventanas de la ciudad');
+  wheel.bake(wheelGroup,basic({fog:false}),'Ferris wheel');
+  city.bake(scene,basic(),'Harbor towers');
+  glass.bake(scene,basic({map:windows}),'City windows');
   return wheelGroup;
 }
 
@@ -338,17 +339,17 @@ function stands(scene,rand,flare,tick,goal){
       transformed.x+=motion.y*.075*sin(phase*.75);
     `);
   };
-  fans.bake(scene,fanMat,'La hinchada');
+  fans.bake(scene,fanMat,'Crowd');
   const adMat=basic({map:adSheet()});
-  ads.bake(scene,adMat,'Paneles del circuito');
-  trees.bake(scene,basic(),'Palmeral');
-  stadium.bake(scene,basic(),'Gradas y cubiertas');
-  endStand.bake(back,basic(),'Tribuna sur');
-  endFans.bake(back,fanMat,'La hinchada sur');
-  endAds.bake(back,adMat,'Paneles sur');
-  endTrees.bake(back,basic(),'Palmeral sur');
+  ads.bake(scene,adMat,'Circuit boards');
+  trees.bake(scene,basic(),'Palm grove');
+  stadium.bake(scene,basic(),'Stands and canopies');
+  endStand.bake(back,basic(),'South stand');
+  endFans.bake(back,fanMat,'South crowd');
+  endAds.bake(back,adMat,'South boards');
+  endTrees.bake(back,basic(),'South palm grove');
   flareSheet(back,backFlares);
-  const wall=rear.bake(scene,basic({transparent:true,depthWrite:false}),'Muro sur');
+  const wall=rear.bake(scene,basic({transparent:true,depthWrite:false}),'South wall');
   return {wall,back};
 }
 
@@ -373,10 +374,15 @@ function lights(scene,flare){
       beam.quad(P(u-.91,-.97,.2),P(u+.91,-.97,.2),P(u*2+3.46,-10,12),P(u*2-3.46,-10,12),0x6ab2ff,0x000000);
     }
   }
-  flood.bake(scene,basic(),'Torres de luz');
-  beam.bake(scene,basic({fog:false,transparent:true,opacity:.115,blending:T.AdditiveBlending,depthWrite:false}),'Luz en la bruma');
+  flood.bake(scene,basic(),'Light towers');
+  beam.bake(scene,basic({fog:false,transparent:true,opacity:.115,blending:T.AdditiveBlending,depthWrite:false}),'Haze lighting');
 }
 
+const words={
+  goal: t("GOAL!", "¡GOL!", "BUT !", "GOL!", "TOR!", "ГОЛ!", "进球！", "ゴール！", "골!", "هدف!"),
+  target: t("TO ", "A ", "À ", "ATÉ ", "BIS ", "ДО ", "目标 ", "先取 ", "목표 ", "حتى "),
+  overtime: t("OVERTIME", "PRÓRROGA", "PROLONG.", "PRORROGAÇÃO", "VERLÄNGERUNG", "ДОП. ВРЕМЯ", "加时", "延長", "연장전", "وقت إضافي")
+};
 function scoreboard(scene,flare,side=-1){
   const housing=new Layer(),w=19.4,h=4.68,y=10.12,z=-40.33;
   // Backstop cuts glare through the mesh. The setback leaves room for net flex.
@@ -397,14 +403,14 @@ function scoreboard(scene,flare,side=-1){
     housing.rod([s*8.2,8.1,z-.6],[s*7,.1,z-.6],.17,0x6465ab);
     flare([s*(w*.5+.35),y,z+.15],1.6,4.2,s<0?cyan:rose);
   }
-  housing.bake(scene,basic(),'Marcador');
+  housing.bake(scene,basic(),'Scoreboard');
   const texture=paint(1024,256,()=>{});
-  const display=attach(scene,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,fog:false}),'Pantalla LED');
+  const display=attach(scene,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture,fog:false}),'LED screen');
   display.position.set(0,y,z+.046);
   const c=texture.image.getContext('2d');let last='';
   return m=>{
-    const a=m.score[0],b=m.score[1],t=Math.ceil(max(0,m.remaining||0));
-    const msg=m.phase==='point'?'¡GOL!':m.open&&!m.premier?'A '+(m.goal||3):m.overtime?'PRÓRROGA':floor(t/60)+':'+String(t%60).padStart(2,'0');
+    const a=m.score[0],b=m.score[1],seconds=Math.ceil(max(0,m.remaining||0));
+    const msg=m.phase==='point'?words.goal:m.open&&!m.premier?words.target+(m.goal||3):m.overtime?words.overtime:floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     const key=[a,b,msg].join('/');
     if(last===key)return;last=key;
     c.fillStyle='#06102b';c.fillRect(0,0,1024,256);c.textAlign='center';c.textBaseline='middle';
@@ -448,7 +454,7 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
     net.uvQuad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),i*7.5/cols,j*3.55/rows,7.5/cols,3.55/rows);
   }
   const main=basic({transparent:side>0,depthWrite:side<0});
-  frame.bake(scene,main,'Portería');
+  frame.bake(scene,main,'Goal');
   const amplitude={value:0},hit=new T.Vector2();
   const mat=basic({map:netMap,color:edge,transparent:true,depthWrite:false,opacity:.71});
   mat.onBeforeCompile=shader=>{
@@ -460,7 +466,7 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
       transformed.z+=sign(position.z)*b*force*(.6+.64*sin(clock*19.-r*2.7))*exp(-r*.15);
     `);
   };
-  net.bake(scene,mat,'Malla de la portería');
+  net.bake(scene,mat,'Goal net');
   return (m,camera,reduce)=>{
     const goal=m.phase==='point'&&m.winner===(side<0?0:1);
     const impact=goal&&m.b?T.MathUtils.smoothstep(abs(m.b.z),line-1.15,line+.52):0;
@@ -521,7 +527,7 @@ function marina(scene,rand){
   });
   surface.wrapS=surface.wrapT=T.RepeatWrapping;
   sea.uvQuad([-260,-2.8,-260],[260,-2.8,-260],[260,-2.8,260],[-260,-2.8,260],0,0,14,14);
-  sea.bake(scene,basic({map:surface,fog:false}),'Dársena');
+  sea.bake(scene,basic({map:surface,fog:false}),'Harbor');
   g.box(0,-1.92,0,80,2.1,109,0x0c1230,0x192151);
   for(const s of [-1,1]){
     for(const z of [-1,1]){
@@ -555,7 +561,7 @@ function marina(scene,rand){
       }
     }
   }
-  g.bake(scene,basic(),'Paseo marítimo');
+  g.bake(scene,basic(),'Promenade');
 }
 
 // The offshore venues share these geometry batches and spectator atlases.
