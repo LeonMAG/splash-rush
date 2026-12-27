@@ -30,3 +30,13 @@ Apple M1 Pro, 16 GiB, Chrome 159, WebGL via Metal. The drawing buffer stayed at 
 | Classic | 60 | 17.7 | 0.3 | 2.1 | 3.86 | 385 |
 
 Coral Coast had a 285.5 ms outlier. A fresh 30-second repeat measured 1,800 frames at 60 FPS, p95 19.1 ms, maximum 40.4 ms and two frames over 33.34 ms. The original stall remains unexplained. A separate adaptive smoke run held native resolution on all four maps, so it cannot establish a benefit from scaling.
+
+## Twenty minutes on Storm Cape
+
+The original rider completed a full 1,200-second Premier match benchmark with effects enabled, four riders and the same Mac and viewport. All 71,988 frames used the native buffer. Mean FPS rounded to 60. The median was 16.7 ms, p95 19.9 ms and p99 21.3 ms. Seven frames exceeded 33.34 ms. The longest took 88.1 ms. The 60 FPS average therefore still includes occasional visible hitches.
+
+Simulation p95 was 0.3 ms per frame, CPU submission p95 4.1 ms and GPU p95 5.01 ms across 11,998 samples. JS heap snapshots started at 49.0 MiB, peaked at 73.5 MiB and ended at 57.2 MiB. Texture count stayed at 11. Tracked geometries increased from 85 to 120. Repeated match restarts and explicit disposal checks would be needed to diagnose retention.
+
+## Playable SR-17 trial
+
+Use the [rider lab build](rider-lab.md) and add `--rider` to the benchmark. Each six-second run on the Mac above averaged 60 FPS. Frame p95 was 20.6, 20.9, 20.2 and 20.6 ms for Coast, Lake, Storm and Classic respectively. The corresponding GPU p95 values were 4.45, 4.47, 4.27 and 3.78 ms. Click-to-ready times were 1,055, 432, 411 and 526 ms. This metric excludes parsing the GLB before the menu opens. Recheck cold starts and frame pacing before adoption. The long Storm run used the original rider only. Other full-length runs and Windows hardware results remain open.
