@@ -1,4 +1,5 @@
 import {t} from './i18n.js';
+import {ballAltitude,swellY} from './swell.js';
 import * as T from 'three';
 
 const {PI, sin, cos, abs, min, max, hypot, floor} = Math;
@@ -426,6 +427,50 @@ function scoreboard(scene,flare,side=-1){
   };
 }
 
+// Fade only the sections of the near frame that cross a rider or ball.
+// These five screen-space masks reuse the goal's existing draw call.
+function goalSightlines(main){
+  const masks=Array.from({length:5},()=>new T.Vector3(20,0,0));
+  const strength={value:0},aspect={value:1};
+  main.onBeforeCompile=shader=>{
+    shader.uniforms.goalSubjects={value:masks};
+    shader.uniforms.goalStrength=strength;
+    shader.uniforms.goalAspect=aspect;
+    shader.vertexShader='varying vec4 goalClip;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>','#include <project_vertex>\n goalClip=gl_Position;');
+    shader.fragmentShader=`
+      varying vec4 goalClip;
+      uniform vec3 goalSubjects[5];
+      uniform float goalStrength, goalAspect;
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      if(goalStrength>0.){
+        vec2 point=goalClip.xy/goalClip.w;
+        float visibility=1.;
+        for(int i=0;i<5;i++){
+          vec3 subject=goalSubjects[i];
+          float r=length((point-subject.xy)*vec2(goalAspect,1.));
+          visibility=min(visibility,smoothstep(.57,1.,r/subject.z));
+        }
+        diffuseColor.a*=mix(1.,.04+.96*visibility,goalStrength);
+      }
+      #include <opaque_fragment>
+    `);
+  };
+  return (m,camera,amount)=>{
+    strength.value=amount;
+    if(!amount)return;
+    aspect.value=camera.aspect;
+    for(let i=0;i<masks.length;i++){
+      const obj=i?m.ps[i-1]:m.b,point=masks[i];
+      if(!obj||obj.out>0){point.set(20,0,1);continue;}
+      const water=swellY(obj.x,obj.z,m.time,m.wave,m.map);
+      const y=i?obj.y+water+1.25:ballAltitude(obj.y,water);
+      point.set(obj.x,y,obj.z).project(camera);
+      point.z=i?(obj.titan>0?.25:.18):.135;
+    }
+  };
+}
+
 function makeGoal(scene,side,flare,netMap,tick,field=null){
   const width=field?.mouth??7.5,height=field?.bar??6.8,post=field?.post??.24;
   const line=field?.z??38,z=line*side,d=(field?5.4:3.5)*side,edge=trim(side),color=teamColor(side);
@@ -454,6 +499,7 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
     net.uvQuad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),i*7.5/cols,j*3.55/rows,7.5/cols,3.55/rows);
   }
   const main=basic({transparent:side>0,depthWrite:side<0});
+  const sightlines=side>0&&field?goalSightlines(main):null;
   frame.bake(scene,main,'Goal');
   const amplitude={value:0},hit=new T.Vector2();
   const mat=basic({map:netMap,color:edge,transparent:true,depthWrite:false,opacity:.71});
@@ -472,8 +518,14 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
     const impact=goal&&m.b?T.MathUtils.smoothstep(abs(m.b.z),line-1.15,line+.52):0;
     amplitude.value=reduce?0:impact*(m.timer>2?max(.15,m.timer-1.91)*2.65:1.55);
     if(goal&&m.b)hit.set(m.b.x,m.b.y);
-    const fade=side<0||camera.position.y>24?1:1-T.MathUtils.smoothstep(camera.position.z,line-2,line+5);
-    main.opacity=.115+.885*fade;mat.opacity=(.71+.21*impact)*fade;
+    const view=side>0&&field&&m.balance?camera.userData.homeGoal||0:0;
+    // Leave the defending goal in view without screening the player or
+    // the ball. The near net stays faint when viewed from behind.
+    if(sightlines)sightlines(m,camera,view);
+    const overhead=view?T.MathUtils.smoothstep(camera.position.y,22,29):Number(camera.position.y>24);
+    const fade=side<0?1:1-(1-overhead)*T.MathUtils.smoothstep(camera.position.z,line-2,line+5);
+    main.opacity=T.MathUtils.lerp(.115+.885*fade,.57,view);
+    mat.opacity=T.MathUtils.lerp((.71+.21*impact)*fade,.068,view);
   };
 }
 

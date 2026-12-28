@@ -23,7 +23,8 @@ The game starts in English. Settings also offers Spanish, French, Portuguese, Ge
 
 ## Recent milestones
 
-- **[SR-18 handling trial](https://splashrush.vercel.app/sr18/)** adds analog throttle and braking, variable jump height, airborne boost and a speed reward for landing a crest jump. [See the controls and measurements](docs/crest-drive.md).
+- **[SR-18 handling trial](https://splashrush.vercel.app/sr18/)** raises unboosted top speed by 50%. Lean into corners to keep momentum and follow the arrow after a heavy hit. In solo football the camera widens to reveal your goal during a counterattack. [See the handling tests](docs/handling.md).
+- **[Crest jumps](https://splashrush.vercel.app/sr18-v3/)** introduced analog throttle and braking, variable jump height, airborne boost and a speed reward for landing a crest jump. [See the controls and measurements](docs/crest-drive.md).
 - **Language selection** brings the same game to ten languages. English is the default for new players.
 - **High Tide (v5)** expanded the football field to 128 × 208 m. [Wave-sensitive shots](docs/ball-contact.md), [lighting for each venue](docs/lighting.md), a [rider introduction](docs/opening.md) and a [power-up roulette](docs/roulette.md) all share the match clock.
 - **Open water** brought all six sports to three destinations, from calm practice water to breaking waves that can capsize a rider.

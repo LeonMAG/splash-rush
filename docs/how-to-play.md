@@ -22,7 +22,7 @@ Reduced motion keeps the flip impulse while removing the visible rotation, intro
 
 ## SR-18 trial controls
 
-[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare the previous controls](https://splashrush.vercel.app/sr18-v2/)
+[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare the previous handling](https://splashrush.vercel.app/sr18-v3/)
 
 | Action | Standard gamepad | Blue · P1 | Coral · P2 |
 | --- | --- | --- | --- |
@@ -35,6 +35,14 @@ Reduced motion keeps the flip impulse while removing the visible rotation, intro
 | Lean in open water | Right stick horizontal | Z / X | J / K |
 
 Ease off the throttle to coast. Squeeze the brake for a tight stop. A tap gives a short hop. Hold for a quarter second for the highest arc. Boost during flight to extend your reach or release jump and tap again to dodge. On touchscreens the left pad drives, the slider controls lean and the brake is a separate button.
+
+**Try a fast corner in open water.** Hold RT on a straight. At three quarters of its travel you reach the previous top speed. Squeeze all the way to keep accelerating. In Football, the speedometer climbs toward 116 km/h. Boost still gets you there faster and takes you beyond it.
+
+Start a right turn with the left stick and move the right stick right. The cyan gauge shows you are holding speed through the turn. Let the stick return to center as the craft straightens. Doing the same to the left works in reverse.
+
+**Recover after a hit.** An amber gauge means a wave or hard side impact could tip you. Steering alone is safe. If an arrow appears under the rider, move the right stick toward the arrow until you see the recovery message. In solo play the warning also sounds on that side. A square, high-speed turbo ram can still knock you off immediately. The stabilizer protects you.
+
+**Read a counterattack.** In solo Football, Reef or Premier, use the regular follow camera. A threat behind you brings both posts into view. The camera keeps left and right consistent and closes in again when you clear the ball. [See the handling examples](handling.md).
 
 On **Coral Coast** or **Storm Cape**, press jump just as you cross the white lip. The rider raises a hand and the boost comes on landing. A straight, fast boost into the ball delivers the hardest shot. A glancing hit keeps more of the ball within reach. See [handling notes](crest-drive.md) and [balancing on waves](balance.md).
 

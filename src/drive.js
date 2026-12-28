@@ -5,25 +5,45 @@ const unit=v=>max(0,min(1,v));
 export const CREST_WINDOW=.1;
 export const HOLD_TIME=.25;
 
-export function propel(p,a,dt,speed,cruise,mag){
+export function propel(p,a,dt,speed,stats,mag,yaw){
+  const {cruise}=stats;
   const wet=p.y<.03&&p.vy<=0;
   const brake=unit(a.brake||0);
   const pedal=unit(a.throttle??mag);
   const thrust=p.boost?1:pedal;
+  const grip=p.flip>.2?.35:p.impact>.44?.54:1;
+  // Rotate a fraction of the existing velocity into the turn before
+  // resolving slip. Orthogonal rotation adds no kinetic energy.
+  if(wet&&p.carve>0&&yaw*p.lean<0){
+    const arc=max(-3.2*dt,min(3.2*dt,yaw*stats.carve*p.carve*grip));
+    const c=cos(arc),s=sin(arc),vx=p.vx;
+    p.vx=vx*c+p.vz*s;
+    p.vz=p.vz*c-vx*s;
+  }
   const u=-sin(p.angle),v=-cos(p.angle);
   const forward=p.vx*u+p.vz*v,side=p.vx*v-p.vz*u;
   // With the throttle closed the hull glides. Squeezing the other trigger
   // brakes both components of the slide, even while the bars are turned.
-  const coast=wet?1.05:.105;
-  const brakeDrag=brake*(wet?6.4:.22);
-  const grip=p.flip>.2?.35:p.impact>.44?.54:1;
+  const coast=wet?stats.coastDrag:.105;
+  const brakeDrag=brake*(wet?stats.brakeDrag:.22);
   let next=forward;
   if(thrust>0){
-    const target=speed*thrust*(p.boost&&!wet?1.12:1)*(1-brake);
+    const base=speed*thrust*(p.boost&&!wet?1.12:1)*(1-brake);
+    // Keep fine low-speed control through half throttle. Above halfway
+    // another band progressively opens, reaching cruise at 75% on SR-18.
+    const extra=p.boost?0:(stats.topSpeed-cruise)*max(0,2*thrust-1)*(1-brake);
+    const target=wet||p.boost?base+extra:min(base+extra,max(forward,cruise));
     const rate=wet?(p.boost?3.1:2.08):p.boost?3.55:.23;
     const gain=target<forward&&!wet?.14:rate;
-    const pull=(target-forward)*(1-exp(-gain*dt*grip));
-    const limit=cruise*dt*(p.boost?2.45:1.26)*grip;
+    let pull;
+    if(wet&&extra>0&&target>forward){
+      // Stay on the heavy launch curve, then use diminishing thrust on
+      // long straights. No timer to bank by idling, braking or jumping.
+      const launch=(base-forward)*(1-exp(-rate*dt*grip));
+      const runUp=(target-forward)*(1-exp(-stats.runUp*dt*grip));
+      pull=max(launch,runUp);
+    }else pull=(target-forward)*(1-exp(-gain*dt*grip));
+    const limit=cruise*dt*(p.boost?stats.boostAcceleration:stats.acceleration)*grip;
     next+=max(-limit,min(limit,pull));
   }else next*=exp(-coast*dt);
   // A crest landing delivers a short, fuel-free pulse along the bow.

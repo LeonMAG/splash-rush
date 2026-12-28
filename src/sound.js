@@ -21,7 +21,7 @@ const SCORE = [
 ];
 const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 const unit = x => Math.max(0, Math.min(1, x || 0));
-const cooldown = {rollTick:.024,rollStart:.06,loot:.08,tap:.035, turbo:.21, wave:1.2, splash:.13, pickup:.07, win:1, lose:1,
+const cooldown = {unsteady:.36,righted:.52,rollTick:.024,rollStart:.06,loot:.08,tap:.035, turbo:.21, wave:1.2, splash:.13, pickup:.07, win:1, lose:1,
   break:.072, clear:.6, bumper:.13};
 
 export function createSound() {
@@ -216,7 +216,7 @@ export function createSound() {
     return {output, rpm:rpm.frequency, volume:body.gain, jet, spray, sources, next:now};
   }
 
-  function drive(t, speed, boost, air) {
+  function drive(t, speed, boost, air, carve) {
     if (!ride) ride = startRide(t);
     if (t < ride.next) return;
     ride.next = t + .026;
@@ -227,8 +227,9 @@ export function createSound() {
     ride.jet.level.setTargetAtTime((.08 + .19 * speed) * wet, t, .055);
     ride.spray.forEach(({freq, level}, i) => {
       const swell = Math.sin(t * 1.73 + i * 1.8) + .5 * Math.sin(t * 3.37 - i);
-      freq.setTargetAtTime(920 + 1930 * speed + 530 * boost + 170 * swell, t, .09);
-      level.setTargetAtTime((.023 + .006 * swell + .078 * speed + .02 * boost) * wet, t, .06);
+      const outside = Math.max(0, i ? -carve : carve);
+      freq.setTargetAtTime(920 + 1930 * speed + 530 * boost + 170 * swell + 1260 * outside, t, .09);
+      level.setTargetAtTime((.023 + .006 * swell + .078 * speed + .02 * boost + .16 * outside) * wet, t, .06);
     });
   }
 
@@ -270,7 +271,7 @@ export function createSound() {
     if (!musicOn) stopSong();
   }
 
-  function update(_dt, {playing, speed, boost, air} = {}) {
+  function update(_dt, {playing, speed, boost, air, carve} = {}) {
     if (!ctx || muted) return;
     if (!playing) {
       stopRide();
@@ -278,7 +279,7 @@ export function createSound() {
       return;
     }
     const now = ctx.currentTime;
-    drive(now, unit(speed), boost ? 1 : 0, unit(air));
+    drive(now, unit(speed), boost ? 1 : 0, unit(air), carve || 0);
     if (musicOn) score(now);
   }
 
@@ -358,6 +359,20 @@ export function createSound() {
         wash(out, t, 295, 4900, .35, .63, .125);
         wash(out, t + .135, 4800, 1350, .16, .69, .065);
         tone(out, t, 'triangle', 88, 392, .115, .54, .032, .76);
+        break;
+      }
+      case 'unsteady': {
+        const out=local();
+        for(const at of [t,t+.095]){
+          wash(out,at,2900,410,.3,.11);
+          tone(out,at,'triangle',324,140,.165,.13,.004);
+        }
+        break;
+      }
+      case 'righted': {
+        const out=local();
+        wash(out,t,640,3700,.19,.18,.012);
+        tone(out,t,'sine',530,1140,.12,.23,.004,.48);
         break;
       }
       case 'perfect': {

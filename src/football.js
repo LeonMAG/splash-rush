@@ -1,3 +1,4 @@
+import {ballRoll} from './balance.js';
 import {containBall} from './air-cushion.js';
 import {ballAltitude,crestDistance,swellY} from './swell.js';
 import {OPEN,openStep,openDrag,turboTransfer} from './open-ball.js';
@@ -39,7 +40,7 @@ export function setupPremier(m,pilot){
 export function boostFlip(m,p,dx,dz,topSpeed){
   if(!dx&&!dz){dx=-sin(p.angle);dz=-cos(p.angle);}
   const speed=hypot(p.vx,p.vz);
-  if(m.balance){
+  if(m.inertia){
     // A dodge adds a short impulse to the existing flight. A side flip
     // redirects part of the momentum, a reverse flip brakes, and releasing
     // turbo just before a dodge never deletes speed already earned.
@@ -297,6 +298,7 @@ function touches(m,ps){
     const charged=!m.balance||power>27||p.pulse>0;
     if(strong&&charged)bursts++;
     if(dodge&&charged)flip=true;
+    if(m.balance)ballRoll(m,p,b,nx,nz);
     p.hitLock=dodge?.24:.205;
     const recoil=min(4.5,max(0,approach)*.103);
     p.vx-=nx*recoil;p.vz-=nz*recoil;
@@ -474,7 +476,10 @@ function openBot(m,p,attack,level){
   }
   const dx=x-p.x,dz=z-p.z,d=hypot(dx,dz)||.001;
   const speed=[.66,.86,.98][level]*min(1,d/(attack?1.95:4.7));
-  return {x:dx/d*speed,z:dz/d*speed,boost:boost&&d>2.3,jump};
+  // Avoid repeated one-tick bursts as a depleted tank crosses the AI's
+  // cut-off. The rider can finish a burst before waiting to restart.
+  const ready=!m.balance||p.boost||p.tank>=m.driveStats.boostRestart;
+  return {x:dx/d*speed,z:dz/d*speed,boost:ready&&boost&&d>2.3,jump};
 }
 
 function bot(m,p,attack,level){

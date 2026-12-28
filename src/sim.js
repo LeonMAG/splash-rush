@@ -1,3 +1,4 @@
+import {driveStats} from './craft-stats.js';
 import {propel,jumpHull} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
@@ -50,6 +51,7 @@ export class Match {
     this.reefs=open&&reef?OPEN_REEFS:null;
     this.premier=mode===1&&premier;this.remaining=120;this.overtime=false;
     this.mode=mode; this.local=local&&mode<2;this.reef=mode===1&&reef&&!this.premier;this.demolition=demolition; this.level=level;this.waves=waves;this.emit=emit;this.circuit=circuit;
+    this.driveStats=driveStats(this);
     this.seed=seed;this.time=0;this.playTime=0;this.wave=+(open&&waves);this.waveClock=0;this.score=[0,0];this.goal=mode===0?5:3;
     this.round=0; this.serve=0;this.winner=-1;this.circuitState={time:45,score:0,combo:0};this.begin();
   }
@@ -168,15 +170,17 @@ export class Match {
     let dx=d>.06?a.x/d:0,dz=d>.06?a.z/d:0;
     p.flip=Math.max(0,p.flip-dt);p.impact=Math.max(0,p.impact-dt*3.8);
     p.jumpLock-=dt; p.kick-=dt;p.hitLock-=dt;
-    if(p.tank>=24||!a.boost) p.empty=false;
+    if(p.tank>=this.driveStats.boostRestart||!a.boost) p.empty=false;
     const turbo=!!a.boost&&!p.empty&&p.tank>.05&&!(a.brake>.6);
     if(turbo&&!p.boost)this.emit('turbo',id,p);
     p.boost=turbo;
     if(!d&&turbo){dx=-Math.sin(p.angle);dz=-Math.cos(p.angle);}
     p.overdrive=Math.max(0,p.overdrive-dt);
-    const fullPitch=this.open&&this.mode===1;
-    const speed=fullPitch?(turbo?(p.overdrive>0?47:38.5):21.5):this.premier||this.open&&this.mode!==0?(turbo?(p.overdrive>0?31:26.8):15.65):turbo?(p.overdrive>0?25.5:21.8):12.45;
-    p.tank=clamp(p.tank+(turbo?(p.overdrive>0?0:fullPitch?-28:-34):fullPitch?19:16)*dt,0,100);
+    const stats=this.driveStats;
+    // A dodge draws from the base speed scale. Unlocking a faster top
+    // speed on the water must not buff a standing flip.
+    const speed=turbo?(p.overdrive>0?stats.overdriveSpeed:stats.boostSpeed):stats.cruise;
+    p.tank=clamp(p.tank+(turbo?(p.overdrive>0?0:-stats.drain):stats.recharge)*dt,0,100);
     if(p.tank<=.05)p.empty=true;
     const launched=this.inertia&&jumpHull(this,p,a,dt);
     if(!this.inertia&&a.jump&&!p.held&&p.jumpLock<=0&&p.y<.03){
@@ -186,13 +190,14 @@ export class Match {
       boostFlip(this,p,dx,dz,speed);
     }
     p.held=!!a.jump;
+    let yaw=0;
     if(dx||dz){
       let diff=Math.atan2(-dx,-dz)-p.angle;diff=Math.atan2(Math.sin(diff),Math.cos(diff));
-      p.angle+=diff*(1-Math.exp(-(this.inertia?8:12)*dt));p.turn=mix(p.turn,clamp(-diff*1.3,-1,1),dt*8.6);
+      yaw=diff*(1-Math.exp(-(this.inertia?stats.steering:12)*dt));
+      p.angle+=yaw;p.turn=mix(p.turn,clamp(-diff*1.3,-1,1),dt*8.6);
     }else p.turn*=1-6*dt;
     if(this.inertia){
-      const cruise=fullPitch?21.5:this.premier||this.open&&this.mode!==0?15.65:12.45;
-      propel(p,a,dt,speed,cruise,mag);
+      propel(p,a,dt,speed,stats,mag,yaw);
     }else{
       const v=speed*(turbo?1:mag),turnEase=1-Math.exp(-dt*(p.flip>.2?1.05:p.impact>.44?2.75:p.y>.1?3.9:turbo?6.6:d?7:4.7));
       p.vx=mix(p.vx,dx*v,turnEase);p.vz=mix(p.vz,dz*v,turnEase);

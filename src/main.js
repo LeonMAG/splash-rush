@@ -217,6 +217,13 @@ function finish(){
 function noticeFor(text,duration=1){notice=text;expiry=m.time+duration;}
 function emit(name,id=0,pos){
   const human=id===0||m?.local&&id===1;
+  if(name==='unsteady'||name==='righted'){
+    // A personal cue points to the required stick direction. In shared
+    // play keep separate channels for P1 and P2, with the arrows on screen.
+    if(human)sound.event(name,id,{pan:m.local?(id?.68:-.68):name==='unsteady'?pos.correction*.88:0,
+      volume:m.local?.76:1});
+    return;
+  }
   if(name==='rollTick'||name==='rollStart'){
     if(human)sound.event(name,id,{pan:m.local?(id?.42:-.42):0,volume:m.local?.78:1,step:pos.rollIndex});
     return;
@@ -292,7 +299,7 @@ function start(pass=false){
 }
 function turbo(el,p){
   el.classList.toggle('aerial',(m.mode===1||m.open)&&p.canFlip&&p.y>.035&&m.phase==='live');
-  if(m.balance)gauges[p.id](p);
+  if(m.inertia)gauges[p.id](p,m,view);
   const n=Math.round(p.tank);el.querySelector('b').textContent=n;el.querySelector('i').style.transform='scaleX('+n/100+')';
   el.style.borderColor=p.boost?'#efff00':'';el.classList.toggle('charged',p.overdrive>0||p.kickTime>0);
 }
@@ -397,7 +404,7 @@ function frame(now){
       inputs.endStep();acc-=DT;
     }
     const p=m.ps[0];
-    sound.update(dt,{playing:m.phase!=='over',speed:clamp(Math.hypot(p.vx,p.vz)/(m.open&&m.mode===1?44:21.8),0,1),boost:(p.boost||p.kickTime>0)&&m.phase==='live',air:Math.min(1,p.y*.52)});
+    sound.update(dt,{playing:m.phase!=='over',speed:clamp(Math.hypot(p.vx,p.vz)/(m.open&&m.mode===1?44:21.8),0,1),boost:(p.boost||p.kickTime>0)&&m.phase==='live',air:Math.min(1,p.y*.52),carve:p.carve*Math.sign(p.turnLoad)});
     view.draw(m,dt,prefs.wide,prefs.reduce);hud();if(m.phase==='over')finish();
   }
   requestAnimationFrame(frame);

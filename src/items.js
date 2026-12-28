@@ -1,4 +1,4 @@
-import {broadside,resetBalance,OUT_TIME} from './balance.js';
+import {broadside,resetBalance,OUT_TIME,rockHull} from './balance.js';
 import {fallImpact} from './ejection.js';
 import {t} from './i18n.js';
 import {OPEN} from './pitch.js';
@@ -202,7 +202,7 @@ function rollContact(m,p,q,nx,nz,closing){
     }else if(abs(amount)>9) capsize(m,victim,amount,1,by);
     else{
       victim.bankHit=.18;
-      victim.bankRate=clip(victim.bankRate+amount,9);
+      rockHull(m,victim,amount);
     }
   }
   transfer(q,p,push);transfer(p,q,reaction);

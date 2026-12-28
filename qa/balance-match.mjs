@@ -54,7 +54,9 @@ async function crossing(correct){
       const p=lab.match.ps[0];
       axes[2]=correct&&(Math.abs(p.bankRate)>1||Math.abs(p.bank)>.2)?-Math.sign(p.bank+p.bankRate*.17):0;
       tick();
-      return [p.bank,p.lean,p.y,p.out,p.x,p.z,p.safe];
+      const badge=document.querySelector('#turbo1 + .leanBadge');
+      return [p.bank,p.lean,p.y,p.out,p.x,p.z,p.safe,p.correction,
+        !badge.hidden&&badge.classList.contains('saved'),badge.hidden||badge.lastChild.getBoundingClientRect().width===0?0:badge.classList.contains('left')?-1:1];
     },correct);
     trace.push(sample);
     const label=(correct?{19:'save',30:'flight',45:'landing'}:{15:'risk',27:'ejection',43:'splash',85:'respawn'})[i];
@@ -64,11 +66,15 @@ async function crossing(correct){
     const peak=Math.max(...trace.map(row=>Math.abs(row[0])))*180/Math.PI;
     console.log({correct,peak,events,last:trace.at(-1)});
     assert.deepEqual(errors,[]);
+    assert.ok(events.includes('unsteady'));
+    assert.equal(events.includes('righted'),correct);
+    assert.equal(trace.some(row=>row[8]),correct);
     if(correct){
       assert.ok(trace.some(row=>row[1]>.8));
       assert.ok(peak<55&&trace.every(row=>!row[3]));
       assert.ok(trace.some(row=>row[2]>2));
     }else{
+      assert.ok(trace.some(row=>row[7]===1&&row[9]===1));
       assert.ok(peak>=62&&events.includes('capsize')&&events.includes('respawn'));
       assert.ok(trace.at(-1)[6]>0&&trace.at(-1)[5]>70);
     }
