@@ -8,7 +8,10 @@ export const SR18=Object.freeze({
   acceleration:1.26,      // cruising speeds per second from rest
   boostAcceleration:2.45,
   speedRatio:1.5,         // full throttle relative to cruise
-  steering:8,             // heading response per second
+  steering:8,             // map steering response per second
+  helmRate:5.35,          // full lock, radians per second at rest
+  helmTaper:.22,          // fraction of yaw rate lost at top speed
+  helmGrip:.60,           // fraction of yaw followed by a level hull
   carve:.60,              // share of yaw transferred into momentum at full lean
   brakeDrag:6.4,          // water drag per second at full brake
   coastDrag:1.05

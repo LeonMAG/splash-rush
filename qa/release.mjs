@@ -65,7 +65,8 @@ async function test(engine,name,options){
     await p.waitForFunction(()=>document.querySelector('#callout').hidden);
     await framed(['world','hud','pause','cam','turbo1',timed?'timing':'scoreboard']);
     assert.equal(await by('charge').isVisible(),open&&i===3);
-    assert.equal(await by('radar').isVisible(),i===5||open&&i!==0);
+    const helm=await p.locator('#turbo1 .skiSpeed').count()>0;
+    assert.equal(await by('radar').isVisible(),i===5||open&&(i!==0||helm));
     if(open&&i===3)await framed(['charge','stage']);
     if(open&&i!==0)await framed(['radar']);
     assert.deepEqual(errors,[]);

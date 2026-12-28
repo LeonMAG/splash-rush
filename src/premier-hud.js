@@ -37,7 +37,7 @@ export function makeTelecast(){
     const height=p=>m.open?swellY(p.x,p.z,m.time,m.wave,m.map):0;
     const centre=ballAltitude(m.b.y,height(m.b));
     const ball=view.project(m.b.x,centre,m.b.z);
-    const edge=view.project(m.b.x+1.18,centre,m.b.z);
+    const edge=view.project(m.b.x+1.18*Math.cos(view.heading),centre,m.b.z-1.18*Math.sin(view.heading));
     const radius=Math.abs(edge.x-ball.x);
     locator.hidden=!m.open||m.mode!==1||ball.depth>1||ball.depth<0||m.b.owner>=0||radius>19;
     if(!locator.hidden){
@@ -72,7 +72,7 @@ export function mapTeams(c,m){
   c.fillStyle='#36cfff';c.fillRect(-7.5,37,15,2);
   for(const pad of m.pads)if(pad.wait<=0){c.fillStyle='#f9ff61';c.fillRect(pad.x-.65,pad.z-.65,1.3,1.3);}
   for(const p of m.ps){
-    c.save();c.translate(p.x,p.z);c.rotate(p.angle);
+    c.save();c.translate(p.x,p.z);c.rotate(-p.angle);
     c.beginPath();c.moveTo(0,-4);c.lineTo(2.75,2.6);c.lineTo(0,1.65);c.lineTo(-2.75,2.6);c.closePath();
     c.fillStyle=p.id%2?'#ff5362':'#24caff';c.strokeStyle=p.id?'#071344':'white';c.lineWidth=1.5;c.stroke();c.fill();c.restore();
   }

@@ -39,3 +39,8 @@
 .balanceGauge:is(.safe,.saved) output:before{content:'';display:inline-block;width:.39em;height:.72em;border:solid currentColor;border-width:0 .19em .19em 0;transform:rotate(45deg)}
 .leanBadge.saved{background:#002951e8;color:#80ffc7;border-color:currentColor;box-shadow:0 0 .5em #12feec55}
 .turbo[hidden]+.leanBadge,.leanBadge[hidden],body:not(.openSea) .leanBadge{display:none}
+
+#direction.bearing{direction:ltr;display:flex;align-items:center;gap:.32em;font-size:clamp(12px,1em,19px);font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1;color:#fff;padding:.42em .6em;border:1px solid #74ecffb8;box-shadow:0 .14em .45em #001349a6;border-radius:1.55em}
+#direction.bearing svg{width:1.2em;height:1.2em;color:var(--acid)}
+#direction.bearing:after{content:'';position:absolute;top:50%;left:50%;width:1em;height:.72em;transform:translate(-50%,-50%) rotate(var(--bearing)) translateY(var(--reach));background:var(--acid);clip-path:polygon(0 100%,50% 0,100% 100%,50% 75%)}
+#rideHelp{font-size:.92em;line-height:1.35;color:#cbf1ff}

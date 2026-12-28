@@ -1,6 +1,6 @@
 // Fixed-step hull dynamics. Positive bank puts the rider's right rail down.
 // The right stick applies torque in the craft's frame, independently of yaw.
-import {CREST_WINDOW,perfectCrest} from './drive.js';
+import {CREST_WINDOW,perfectCrest,usesHelm} from './drive.js';
 import {crestDistance,swellY} from './swell.js';
 
 const {sin,cos,abs,min,max,hypot,exp,atan2,sign}=Math;
@@ -43,11 +43,15 @@ function readLean(m,p,a,dt,speed,wet){
     const lean=-(p.bank+.17*p.bankRate)*[.6,1.18,1.65][m.level];
     p.botLean=clip(lean+(p.disturbance?0:p.turnLoad*[.1,.24,.46][m.level]),.92);
   }
-  p.lean=cpu?p.botLean:clip(Number.isFinite(a.lean)?a.lean:0,1);
   const pace=max(0,min(1,(speed/m.driveStats.cruise-.29)/.74));
   const target=wet?clip(p.turn*1.72,1)*pace:0;
   const rate=abs(target)>abs(p.turnLoad)?23:6.4;
   p.turnLoad+=(target-p.turnLoad)*(1-exp(-rate*dt));
+  // The assist drives only the same lean input a rider could supply.
+  // Leave the final part of the carve to manual control.
+  if(m.ride==='assist'&&usesHelm(m,p)){
+    p.lean=p.correction ? .41*p.correction : .38*target;
+  }else p.lean=cpu?p.botLean:clip(Number.isFinite(a.lean)?a.lean:0,1);
   const inside=sign(p.turnLoad)*p.lean;
   const commitment=max(0,min(1,(inside-.1)/.60));
   p.carve=wet&&p.turn*p.lean>0?abs(p.turnLoad)*commitment:0;

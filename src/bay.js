@@ -498,8 +498,8 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
     const p=(u,v)=>[2*width*u/cols-width,(height+.2)*v/rows-.2,z+d];
     net.uvQuad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),i*7.5/cols,j*3.55/rows,7.5/cols,3.55/rows);
   }
-  const main=basic({transparent:side>0,depthWrite:side<0});
-  const sightlines=side>0&&field?goalSightlines(main):null;
+  const main=basic({transparent:side>0||!!field,depthWrite:side<0&&!field});
+  const sightlines=field?goalSightlines(main):null;
   frame.bake(scene,main,'Goal');
   const amplitude={value:0},hit=new T.Vector2();
   const mat=basic({map:netMap,color:edge,transparent:true,depthWrite:false,opacity:.71});
@@ -519,13 +519,14 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
     amplitude.value=reduce?0:impact*(m.timer>2?max(.15,m.timer-1.91)*2.65:1.55);
     if(goal&&m.b)hit.set(m.b.x,m.b.y);
     const view=side>0&&field&&m.balance?camera.userData.homeGoal||0:0;
+    const crossing=camera.userData.helm?T.MathUtils.smoothstep(side*camera.position.z,line-1,line+2):0;
     // Leave the defending goal in view without screening the player or
     // the ball. The near net stays faint when viewed from behind.
-    if(sightlines)sightlines(m,camera,view);
+    if(sightlines)sightlines(m,camera,max(view,crossing));
     const overhead=view?T.MathUtils.smoothstep(camera.position.y,22,29):Number(camera.position.y>24);
     const fade=side<0?1:1-(1-overhead)*T.MathUtils.smoothstep(camera.position.z,line-2,line+5);
-    main.opacity=T.MathUtils.lerp(.115+.885*fade,.57,view);
-    mat.opacity=T.MathUtils.lerp((.71+.21*impact)*fade,.068,view);
+    main.opacity=T.MathUtils.lerp(.115+.885*fade,.57,view)*(1-.88*crossing);
+    mat.opacity=T.MathUtils.lerp((.71+.21*impact)*fade,.068,view)*(1-.95*crossing);
   };
 }
 

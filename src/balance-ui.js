@@ -111,7 +111,7 @@ export function makeGauge(el){
     }
     const safe=p.shield>0||p.safe>0;
     const active=m.balance&&!p.out&&m.phase==='live'&&!view.replay&&!safe;
-    const cue=active?p.correction:0;
+    const cue=active&&m.ride!=='assist'?p.correction:0;
     const save=active&&!cue&&p.saved>0;
     badge.hidden=!cue&&!save;
     if(!badge.hidden){

@@ -45,18 +45,27 @@ export function seaLighting(scene,map){
       uniform float venue,clock,flash;
       uniform vec3 haze,skyHigh,sun,sunlight;
       float hash21(vec2 a){vec3 p=fract(vec3(a.xyx)*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+1.),f.x),f.y);}
+      // Full spins expose the longitude seam. Wrap both lattice corners
+      // at an integer number of noise cells per revolution in every octave.
+      float clouds(vec2 uv,float cells,float stretch){
+        vec2 p=uv*vec2(cells,stretch),i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        i.x=mod(i.x,cells);
+        vec2 next=vec2(mod(i.x+1.,cells),i.y);
+        return mix(mix(hash21(i),hash21(next),f.x),
+                   mix(hash21(i+vec2(0,1)),hash21(next+vec2(0,1)),f.x),f.y);
+      }
       void main(){
         vec3 d=normalize(ray);
         float h=max(0.,d.y);
         vec3 col=mix(haze,skyHigh,1.-exp(-h*(venue>1.5?11.:6.2)));
         float md=distance(d,sun);
         vec2 p=vec2(atan(d.x,-d.z),d.y);
-        vec2 cloud=p*vec2(3.5,17.)+vec2(.014*clock+2.,3.);
-        float density=noise(cloud)*.54+noise(cloud*2.7)*.28+noise(cloud*5.2)*.13+noise(cloud*13.)*.05;
+        vec2 cloud=p*vec2(.159154943,17.)+vec2((.014*clock+2.)/22.,3.);
+        float density=clouds(cloud,22.,1.)*.54+clouds(cloud,59.,2.7)*.28+clouds(cloud,114.,5.2)*.13+clouds(cloud,286.,13.)*.05;
         // The high stratum drifts more slowly than the sharp, low shelf.
-        float veil=noise(cloud*vec2(1.71,2.22)+vec2(-.021*clock,1.94));
-        float low=noise(cloud+vec2(.036,-.104));
+        float veil=clouds(cloud+vec2(-.021*clock/38.,1.94/2.22),38.,2.22);
+        float low=clouds(cloud+vec2(.036/22.,-.104),22.,1.);
         float coverage=smoothstep(.45,.71,density+.14*max(.0,.13-h)+.066*(veil-.46));
         float litEdge=max(0.,low-density)*smoothstep(.31,.62,density);
         float fringe=(1.-smoothstep(.105,.74,md))*coverage;

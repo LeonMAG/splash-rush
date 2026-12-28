@@ -4,9 +4,15 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Steering from the saddle
+
+[Manual lean](https://splashrush.vercel.app/sr18/?ride=manual) · [Automatic lean](https://splashrush.vercel.app/sr18/?ride=assist) · [Map steering](https://splashrush.vercel.app/sr18/?ride=map)
+
+The latest SR-18 uses the bow as the reference for steering, dodges, aiming and the camera. [The steering study](helm.md) separates controller sampling, steering response and drift after a change of direction.
+
 ## Keeping speed through a turn
 
-[Play the latest SR-18](https://splashrush.vercel.app/sr18/) · [Handling tests, camera study and vehicle data](handling.md)
+[Play the handling build](https://splashrush.vercel.app/sr18-v4/) · [Handling tests, camera study and vehicle data](handling.md)
 
 Lean into a fast turn to hold your line. A sharp turn leaves an upright rider open to a side hit. A short directional warning gives you a chance to recover. During a breakaway, the camera shows your goal behind you.
 

@@ -84,6 +84,13 @@ try {
         match.step=function(dt,input,other){
           const x=this.b.x-this.ps[0].x,z=this.b.z-this.ps[0].z,d=Math.hypot(x,z)||1;
           const control={x:x/d,z:z/d,throttle:balance?1:undefined,boost:this.time%4<2,jump:this.time%3<.1,item:this.time%2<.1};
+          if(balance&&this.ride!=='map'){
+            // Use the short turn to the ball from the current bow.
+            const p=this.ps[0],diff=p.angle-Math.atan2(-x,-z);
+            control.x=Math.max(-1,Math.min(1,Math.atan2(Math.sin(diff),Math.cos(diff))*1.45));
+            control.z=-1;
+            control.lean=p.correction||control.x*.65;
+          }
           const before=performance.now();
           step.call(this,dt,control,other);
           physics+=performance.now()-before;
