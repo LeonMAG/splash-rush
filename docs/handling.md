@@ -1,6 +1,6 @@
 # Cornering, recovery and home defense
 
-[Play the SR-18](https://splashrush.vercel.app/sr18/) · [Compare the crest build](https://splashrush.vercel.app/sr18-v3/) · [Controls](how-to-play.md#sr-18-trial-controls) · [Notebook](README.md)
+[Play this build](https://splashrush.vercel.app/sr18-v4/) · [New steering trial](helm.md) · [Compare the crest build](https://splashrush.vercel.app/sr18-v3/) · [Controls](how-to-play.md#sr-18-trial-controls) · [Notebook](README.md)
 
 **Try this in Football.** Build speed along the touchline with RT. Cut toward the ball with the left stick. On your next run, lean into the turn with the right stick. Watch where you reach the ball and how much speed you keep. When a rival slips past, keep driving in the same frame of reference. The view backs up to show your goal.
 

@@ -1,3 +1,4 @@
+import {usesHelm} from './drive.js';
 import {broadside,resetBalance,OUT_TIME,rockHull} from './balance.js';
 import {fallImpact} from './ejection.js';
 import {t} from './i18n.js';
@@ -330,7 +331,9 @@ export function stepItems(m,dt,inputs=[]){
     const owner=m.b.owner===p.id;
     if(!disabled(p)){
       let dx=control?.x||0,dz=control?.z||0;
-      if(!human(m,p)){
+      if(usesHelm(m,p)){
+        dx=-sin(p.angle);dz=-cos(p.angle);
+      }else if(!human(m,p)){
         dx=-p.x;dz=(p.id%2?m.halfZ:-m.halfZ)-p.z;
       }
       const d=hypot(dx,dz);

@@ -16,7 +16,7 @@ try{
       window.requestAnimationFrame=fn=>tasks.push(fn);
       window.tick=()=>{const work=tasks;tasks=[];work.forEach(fn=>fn(performance.now()));};
     });
-    await page.goto(new URL('../dist/lab-SR18-Wake-Balance.html',import.meta.url).href);
+    await page.goto(new URL('../dist/lab-SR18-Wake-Balance.html?ride=map',import.meta.url).href);
     await page.waitForFunction(()=>window.lab!==undefined,null,{polling:50});
     await page.evaluate(()=>{
       document.querySelector('#sport-1').click();

@@ -1,22 +1,40 @@
-// Inputs are sampled by the 120 Hz match clock. Steering sets a heading.
-// Keyboard, touch and bot directions include throttle, analog pads don't.
+// Inputs are sampled by the 120 Hz match clock. Map steering requests a
+// heading. The solo helm requests a turn rate with a separate throttle.
 const {hypot,min,max,exp,cos,sin}=Math;
 const unit=v=>max(0,min(1,v));
 export const CREST_WINDOW=.1;
 export const HOLD_TIME=.25;
 
-export function propel(p,a,dt,speed,stats,mag,yaw){
+export function usesHelm(m,p){
+  return m.inertia&&!m.local&&p.id===0&&(m.ride==='manual'||m.ride==='assist');
+}
+
+export function turnHelm(p,x,dt,stats){
+  // Give small corrections more travel around centre. No yaw filter:
+  // releasing or reversing the bars changes the bow on the very next tick.
+  const bar=max(-1,min(1,x??0));
+  p.turn=bar*(.42+.58*bar*bar);
+  const pace=unit(hypot(p.vx,p.vz)/stats.topSpeed);
+  const yaw=-p.turn*dt*stats.helmRate*(1-stats.helmTaper*pace);
+  p.angle+=yaw;
+  return yaw;
+}
+
+export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
   const {cruise}=stats;
   const wet=p.y<.03&&p.vy<=0;
   const brake=unit(a.brake||0);
-  const pedal=unit(a.throttle??mag);
+  const pedal=unit(a.throttle??(helm?0:mag));
   const thrust=p.boost?1:pedal;
   const grip=p.flip>.2?.35:p.impact>.44?.54:1;
   // Rotate a fraction of the existing velocity into the turn before
   // resolving slip. Orthogonal rotation adds no kinetic energy.
-  if(wet&&p.carve>0&&yaw*p.lean<0){
-    const arc=max(-3.2*dt,min(3.2*dt,yaw*stats.carve*p.carve*grip));
-    const c=cos(arc),s=sin(arc),vx=p.vx;
+  const carving=p.carve>0&&yaw*p.lean<0;
+  if(wet&&yaw&&(helm||carving)){
+    const arc=carving?yaw*stats.carve*p.carve*grip:0;
+    const rotation=helm?yaw*stats.helmGrip*grip+(1-stats.helmGrip)*arc:
+      max(-3.2*dt,min(3.2*dt,arc));
+    const c=cos(rotation),s=sin(rotation),vx=p.vx;
     p.vx=vx*c+p.vz*s;
     p.vz=p.vz*c-vx*s;
   }
@@ -53,7 +71,8 @@ export function propel(p,a,dt,speed,stats,mag,yaw){
     p.kickTime=max(0,p.kickTime-dt);
   }
   next*=exp(-brakeDrag*dt);
-  const slip=side*exp(-dt*(brakeDrag+grip*(wet?thrust?4.8:1.65:p.boost?1.95:.18)));
+  const waterDrag=helm?(thrust?6.6:4.7):(thrust?4.8:1.65);
+  const slip=side*exp(-dt*(brakeDrag+grip*(wet?waterDrag:p.boost?1.95:.18)));
   p.vx=u*next+v*slip;p.vz=v*next-u*slip;
   if(!thrust&&!p.kickTime&&hypot(next,slip)<.12)p.vx=p.vz=0;
 }

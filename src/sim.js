@@ -1,5 +1,5 @@
 import {driveStats} from './craft-stats.js';
-import {propel,jumpHull} from './drive.js';
+import {propel,jumpHull,turnHelm,usesHelm} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
 import {rideHull,resetBalance} from './balance.js';
@@ -44,7 +44,8 @@ function volleyFlight(b,dt,match){
   b.x+=b.vx*dt;b.z+=b.vz*dt;
 }
 export class Match {
-  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,balance=false,seed=45253}={}){
+  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,balance=false,ride='map',seed=45253}={}){
+    this.ride=ride;
     this.inertia=balance;this.balance=!!(open&&balance);this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
     this.halfX=open?(mode===0?16:mode===1?OPEN.x:32):premier?24:14;
     this.halfZ=open?(mode===0?24:mode===1?OPEN.z:52):premier?38:22;
@@ -166,7 +167,7 @@ export class Match {
         this.bound(p);return;
       }
     }
-    const id=p.id, d=length(a.x,a.z), mag=Math.min(1,d);
+    const id=p.id,helm=usesHelm(this,p),d=length(a.x,a.z),mag=Math.min(1,d);
     let dx=d>.06?a.x/d:0,dz=d>.06?a.z/d:0;
     p.flip=Math.max(0,p.flip-dt);p.impact=Math.max(0,p.impact-dt*3.8);
     p.jumpLock-=dt; p.kick-=dt;p.hitLock-=dt;
@@ -174,7 +175,7 @@ export class Match {
     const turbo=!!a.boost&&!p.empty&&p.tank>.05&&!(a.brake>.6);
     if(turbo&&!p.boost)this.emit('turbo',id,p);
     p.boost=turbo;
-    if(!d&&turbo){dx=-Math.sin(p.angle);dz=-Math.cos(p.angle);}
+    if(!helm&&!d&&turbo){dx=-Math.sin(p.angle);dz=-Math.cos(p.angle);}
     p.overdrive=Math.max(0,p.overdrive-dt);
     const stats=this.driveStats;
     // A dodge draws from the base speed scale. Unlocking a faster top
@@ -187,17 +188,23 @@ export class Match {
       p.canFlip=this.mode===1||this.open;
       p.vy=(!this.open&&this.wave>.4?10.7:8.55)+(turbo?.82:0);p.kick=.67;p.jumpLock=.87; this.emit('jump',id,p);
     }else if(!launched&&(this.mode===1||this.open)&&a.jump&&!p.held&&p.canFlip&&p.y>.035){
-      boostFlip(this,p,dx,dz,speed);
+      if(helm){
+        // The dodge uses the stick in the bow frame at takeoff. With
+        // no stick input boostFlip already defaults to straight ahead.
+        const c=Math.cos(p.angle),s=Math.sin(p.angle);
+        boostFlip(this,p,dx*c+dz*s,dz*c-dx*s,speed);
+      }else boostFlip(this,p,dx,dz,speed);
     }
     p.held=!!a.jump;
     let yaw=0;
-    if(dx||dz){
+    if(helm)yaw=turnHelm(p,a.helmX??a.x,dt,stats);
+    else if(dx||dz){
       let diff=Math.atan2(-dx,-dz)-p.angle;diff=Math.atan2(Math.sin(diff),Math.cos(diff));
       yaw=diff*(1-Math.exp(-(this.inertia?stats.steering:12)*dt));
       p.angle+=yaw;p.turn=mix(p.turn,clamp(-diff*1.3,-1,1),dt*8.6);
     }else p.turn*=1-6*dt;
     if(this.inertia){
-      propel(p,a,dt,speed,stats,mag,yaw);
+      propel(p,a,dt,speed,stats,mag,yaw,helm);
     }else{
       const v=speed*(turbo?1:mag),turnEase=1-Math.exp(-dt*(p.flip>.2?1.05:p.impact>.44?2.75:p.y>.1?3.9:turbo?6.6:d?7:4.7));
       p.vx=mix(p.vx,dx*v,turnEase);p.vz=mix(p.vz,dz*v,turnEase);
@@ -236,9 +243,10 @@ export class Match {
       }
       z=7.4+this.random()*10;
     }else{
-      const side=clamp(a.x*1.08+(b.x-p.x)*.18,-1,1);
+      const helm=usesHelm(this,p);
+      const side=clamp((helm?-Math.sin(p.angle):a.x)*1.08+(b.x-p.x)*.18,-1,1);
       x=clamp(side*11.7+(1-Math.abs(side))*(b.x*.48+Math.sin(this.time*1.7)*3.25),-11.75,11.75);
-      z=clamp(13.6+5.25*s*a.z,6.6,19.65);
+      z=clamp(13.6+5.25*s*(helm?-Math.cos(p.angle):a.z),6.6,19.65);
     }
     if(this.open){
       x*=1.139;z*=1.08;b.fanReturn=0;

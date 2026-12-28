@@ -400,7 +400,11 @@ export function openRadar(c,m){
   }
   for(const p of m.ps){
     if(p.out>0||m.mode>=2&&p.id)continue;
-    c.save();c.translate(p.x*scale,p.z*scale);c.rotate(p.angle);
+    c.save();c.translate(p.x*scale,p.z*scale);c.rotate(-p.angle);
+    if(!p.id&&m.inertia&&m.ride!=='map'&&!m.local){
+      c.beginPath();c.moveTo(0,0);c.arc(0,0,45,-2.36,-.78);c.closePath();
+      c.fillStyle='#87f6ff42';c.fill();
+    }
     c.beginPath();c.moveTo(0,-11);c.lineTo(7,8);c.lineTo(0,5);c.lineTo(-7,8);c.closePath();
     c.fillStyle=p.id%2?'#ff5667':'#29caff';c.strokeStyle=p.id?'#040a39':'white';c.lineWidth=3.5;c.stroke();c.fill();c.restore();
   }

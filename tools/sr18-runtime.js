@@ -248,7 +248,7 @@ function poseDriver(root,phase){
   }
   let previous=-Infinity,lean=0,shift=0,throttle=0,drive=0,flight=0,recoil=0;
   let height=0,landing=0,roll=0,falling=false;
-  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false,balance=0,trick=0){
+  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false,balance=0,trick=0,helm=false){
     // Use elapsed seconds, not frames. Discard history after a replay cut.
     const reset=t<previous||t-previous>.22||dt<0;
     previous=t;
@@ -292,7 +292,9 @@ function poseDriver(root,phase){
       neck.bone.quaternion.slerp(q.fromArray(neckScan.evaluate(time)),idle*.84);
       head.bone.quaternion.slerp(q.fromArray(headScan.evaluate(time)),idle*.84);
     }
-    steering.rotate(0,-.224*lean,0);
+    // The wrists follow the bars on the input frame. Keep the rider's
+    // mass on its existing damped motion so weight can settle behind them.
+    steering.rotate(0,-.224*(helm?clamp(turn,-1,1):lean),0);
     curl(-.065*throttle);
     plume.visible=boost&&root.userData.lod!==2;
     if(plume.visible){

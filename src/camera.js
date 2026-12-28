@@ -2,6 +2,7 @@ import {fallTrack,OUT_TIME} from './ejection.js';
 import {ballAltitude,swellY} from './swell.js';
 import {clamp,mix} from './sim.js';
 import {OPEN} from './pitch.js';
+import {usesHelm} from './drive.js';
 const {sin,cos,hypot,PI,atan2,abs,min,max}=Math;
 const rad=PI/180, ease=x=>x*x*(3-2*x);
 
@@ -62,6 +63,68 @@ function goalFrame(frame,p,b,aspect,fov,altitudeAt,touch){
   frame.pitch=pitch;
 }
 
+// Mount the boom in the hull's horizontal frame. Keeping it off the
+// handlebar, roll and pitch joints leaves a stable horizon through flips.
+// Position follows the rider in the current tick. Only height, lens and
+// a few degrees of yaw have inertia, independent of the ball or objective.
+function chase(camera,m,rider,spring,cut,dt,reduce,shake,spill){
+  const narrow=clamp(1.38-camera.aspect,0,1);
+  const touch=camera.userData.touch;
+  const speed=hypot(rider.vx,rider.vz);
+  const run=reduce?0:spring('helmRun',clamp(speed/m.driveStats.topSpeed,0,1),10);
+  const boost=reduce?0:spring('helmBoost',rider.boost&&speed>3?1:0,10);
+  const size=spring('helmSize',rider.titan>0?1:0,12);
+  const previous=camera.userData.helmYaw;
+  let yaw=rider.angle;
+  if(!cut&&!reduce&&dt>0){
+    // Use the short arc across the -pi / pi boundary. Even an instant
+    // direction change puts the view behind the new heading immediately.
+    const delta=previous-yaw;
+    yaw+=clamp(atan2(sin(delta),cos(delta))*Math.exp(-42*dt),-.064,.064);
+  }
+  camera.userData.helmYaw=yaw;
+  const sn=sin(yaw),cs=cos(yaw);
+  const sea=(x,z)=>m.open?swellY(x,z,m.time,m.wave,m.map):0;
+  let x=rider.x,z=rider.z,level=sea(x,z)+rider.y;
+  if(rider.out>0&&!reduce){
+    fallTrack(rider,spill);
+    const k=ramp(OUT_TIME-rider.out,0,.4);
+    x=mix(x,spill.x,k);z=mix(z,spill.z,k);
+    level=mix(level,sea(x,z)+max(0,spill.y-1),k);
+  }
+  // Leave headroom for the arc of a serve. The lens stays independent
+  // of the ball so a spike never pulls the camera away from a turn.
+  const volley=m.mode===0;
+  const distance=(volley?10.95:8.65)+.78*run+1.24*narrow+1.84*size;
+  const height=(volley?6.95:5.64)+.47*run+.63*narrow+1.01*size;
+  // Look back along the boom for a breaker passing between lens and hull.
+  // Lift before the camera reaches it and settle on a damped spring.
+  let lift=level*.74;
+  if(m.open&&m.wave&&m.map==='storm'){
+    for(let i=0;i<3;i++){
+      const d=distance*(.35+.3*i);
+      lift=max(lift,sea(x+d*sn,z+d*cs)*.9);
+    }
+  }
+  const y=height+spring('helmLift',lift,15);
+  const eyeY=max(y,level+3.72+size);
+  const fov=(volley?76+(touch?6:0)+6*narrow:62+13*narrow)+run*2.7+boost*3.1;
+  camera.fov=fov;
+  // The rider sits below the horizon. Keep extra room above touch controls
+  // and avoid clipping the stern as the water drops away during a landing.
+  const base=(volley?.155:.26)+.03*narrow+(touch?.12+.05*narrow:0);
+  const half=Math.atan((touch?.68:.88)*Math.tan(fov*rad*.5));
+  const stern=1.96+.82*size;
+  const drop=eyeY-level+.12;
+  // Share exceptional clearance between pitch and distance so the horizon
+  // does not snap upwards just as the hull drops into a steep trough.
+  const pitch=base+max(0,atan2(drop,distance-stern)-half-base)*(reduce?0:.45);
+  const reach=max(distance,stern+drop/Math.tan(pitch+half));
+  camera.position.set(x+sn*reach,eyeY,z+cs*reach);
+  const bump=reduce?0:shake*.019*sin(m.time*93);
+  camera.rotation.set(-pitch+bump,yaw,0,'YXZ');
+}
+
 // Analytic critically damped tracking. Each axis keeps its momentum when the
 // subject changes direction. Neither steering nor the replay affects physics.
 export function createRig(camera){
@@ -76,9 +139,17 @@ export function createRig(camera){
   }
   return (m,elapsed,wide,reduce,reset,shake,replay)=>{
     dt=elapsed;
-    const type=replay?'replay':wide?'wide':'follow';
+    const helm=usesHelm(m,m.ps[0]);
+    const type=replay?'replay':wide?'wide':helm?'helm':'follow';
     cut=reset||type!==previous||(out&&!m.ps[0].out);previous=type;out=m.ps[0].out>0;
     const {aspect}=camera,eye=camera.position,solo=m.mode>=2;
+    camera.userData.homeGoal=0;
+    camera.userData.helm=type==='helm';
+    if(camera.userData.helm){
+      chase(camera,m,m.ps[0],spring,cut,dt,reduce,shake,spill);
+      camera.updateProjectionMatrix();camera.updateMatrixWorld();
+      return;
+    }
     const altitudeAt=o=>m.open?swellY(o.x,o.z,m.time,m.wave,m.map):0;
     const rider=m.ps[0],p={...rider,y:rider.y+altitudeAt(rider)};
     // Timed sports only frame a short section of the route. An objective
@@ -90,7 +161,6 @@ export function createRig(camera){
       b={x:p.x+dx*k,z:p.z+dz*k,y:1.75,vx:0,vz:0};
     }else if(m.open)b={...m.b,y:ballAltitude(m.b.y,altitudeAt(m.b))};
     const large=m.open&&m.mode!==0;
-    camera.userData.homeGoal=0;
     if(replay){
       const f=clamp(1-m.timer/2,0,1),dir=m.winner?1:-1;
       const side=replay.side;

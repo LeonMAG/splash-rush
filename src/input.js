@@ -44,7 +44,7 @@ export function createInputs($,onKey,unlock){
   const keys=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','Enter','NumpadEnter','KeyE','KeyQ','Period','Slash','KeyP','KeyC','KeyR','KeyM','KeyF','Escape'];
   const buttons=[['leap','jump'],['boost','boost'],['itemTouch','item']];
   if(balance){
-    keys.push('KeyZ','KeyX','KeyJ','KeyK','KeyB','KeyN');
+    keys.push('KeyV','KeyZ','KeyX','KeyJ','KeyK','KeyB','KeyN');
     const brake=document.createElement('button');
     brake.id='brakeTouch';brake.type='button';brake.textContent=brakeLabel;
     $('touch').append(brake);buttons.push([brake.id,'brake']);
@@ -71,7 +71,7 @@ export function createInputs($,onKey,unlock){
     el.onpointercancel=el.onlostpointercapture=()=>{touch[key]=false;};
   }
   const pads=gamepads($,onKey,unlock);
-  function read(id,local,shared=false){
+  function read(id,local,shared=false,helm=false){
     const a=down,p=pads.read(shared&&pads.read(1)?1:id),arrows=id||!local;
     const flag=(k)=>a.has(k)?1:0;
     let x=arrows?flag('ArrowRight')-flag('ArrowLeft'):0,z=arrows?flag('ArrowDown')-flag('ArrowUp'):0;
@@ -82,6 +82,7 @@ export function createInputs($,onKey,unlock){
     // A connected but idle pad must not take throttle away from WASD,
     // the arrow keys or touch. Sticks alone only change the heading.
     const manualDrive=x!==0||z!==0;
+    const bars=x,forward=-z;
     if(p){x+=p.x;z+=p.z;}
     const item=id?hit('Period'):hit('KeyQ')||touch.item||(shared&&hit('Period'));
     let lean=p?.lean||0;
@@ -94,6 +95,14 @@ export function createInputs($,onKey,unlock){
       if(!manualDrive||p?.throttle)cmd.throttle=p?.throttle;
       const brake=id?a.has('KeyN'):a.has('KeyB')||touch.brake||(shared&&a.has('KeyN'));
       cmd.brake=brake?1:p?.brake||0;
+      if(helm){
+        // Keep the original stick vector for a directional aerial dodge.
+        // On keyboards and touch, up is the throttle and down brakes.
+        const fallback=p&&p.throttle===undefined?-p.z:0;
+        cmd.helmX=clamp(bars+(p?.helmX??p?.x??0),-1,1);
+        cmd.throttle=clamp(Math.max(forward,p?.throttle||0,fallback),0,1);
+        cmd.brake=clamp(Math.max(cmd.brake,-forward,-fallback),0,1);
+      }
     }
     return cmd;
   }

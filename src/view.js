@@ -148,6 +148,7 @@ export function createView(canvas){
   const halo=mesh(actors,new T.SphereGeometry(1.33,30,18),new T.MeshBasicMaterial({color:0xffff22,transparent:true,opacity:.8,side:T.BackSide,depthWrite:false}));
   const adapt=typeof __LAB__!=='undefined' && __LAB__ && new URLSearchParams(location.search).get('adaptive')==='1'
     ?adaptiveResolution():null;
+  let lastHelm=false;
   let dpr=1,quality=1,prev=null,shake=0,pitch=.42,camType=-1,frameTime=0,frames=0;
   function resize(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -180,7 +181,9 @@ export function createView(canvas){
   }
   function focusZ(m){return m.mode===2?(m.circuitState.target?.z??0):m.b.z;}
   function draw(m,dt,wide,reduce=false){
-    const reset=m!==prev||camType!==wide;
+    const helm=m.inertia&&!m.local&&m.ride!=='map'&&!wide;
+    const reset=m!==prev||camType!==wide||lastHelm!==helm;
+    lastHelm=helm;
     if(reset){
       fx.reset();particles.clear();shake=0;camType=wide;
       camera.userData.touch=document.body.classList.contains('touch');
@@ -216,8 +219,9 @@ export function createView(canvas){
     const stage=island?island.env:big?bay:scene;
     if(actors.parent!==stage)stage.add(actors);
     shake*=Math.exp(-dt*9.9);
-    if(m.open||m.mode===1)rig(m,dt,wide||m.local,reduce,change,shake,shot);
+    if(helm||m.open||m.mode===1)rig(m,dt,wide||m.local,reduce,change,shake,shot);
     else{
+      camera.userData.helm=false;
       const f=reset?1:1-Math.exp(-dt*5.2);
       let cx,cy,cz,angle,fov;
       const narrow=clamp(1.35-camera.aspect,0,.92);
@@ -331,7 +335,7 @@ export function createView(canvas){
       const age=t-s.trickAt;
       const lift=age>0&&age<.76?Math.min(1,age/.21,(.76-age)/.33,air*2):0;
       const pump=lift*lift*(3-2*lift);
-      jet.userData.animate(t,sp,s.turn,s.boost||s.kickTime>0,air,m.balance?Math.max(recoil,s.landing):recoil,bend,dt,reduce,s.lean,pump);
+      jet.userData.animate(t,sp,s.turn,s.boost||s.kickTime>0,air,m.balance?Math.max(recoil,s.landing):recoil,bend,dt,reduce,s.lean,pump,!shot&&i===0&&m.inertia&&!m.local&&m.ride!=='map');
       sh.position.set(s.x+.10,y+.083,s.z+.05);sh.rotation.set(-PI/2,s.angle,0,'YXZ');sh.material.opacity=Math.max(0,.85-.16*s.y);
       wakes[i](m,s,change);
     }
@@ -368,5 +372,5 @@ export function createView(canvas){
     renderer.render(stage,camera);
 
   }
-  return {draw,event,project,riderScreen,circuit,resize,renderer,record:film.record,get replay(){return shot;}};
+  return {draw,event,project,riderScreen,get heading(){return camera.userData.helm?camera.userData.helmYaw:0;},circuit,resize,renderer,record:film.record,get replay(){return shot;}};
 }

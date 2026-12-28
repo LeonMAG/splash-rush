@@ -178,6 +178,12 @@ function strength(p,s,analog=false){
   if(analog)return v>.025?Math.min(1,v/Math.max(.025,1-zero*dir)):0;
   return v>.19?Math.min(1,v):0;
 }
+// Relative steering needs tiny corrections from the first sampled frame.
+// Leave drift at rest, ease out of the dead zone, and keep the upper half
+// of stick travel 1:1. Apply per side so a resting stick cannot fight a D-pad.
+function helmPressure(v){
+  return v<=.1?0:v<.5?(v-.1)*1.25:v;
+}
 export function decode(p,map){
   function value(k,analog=false){
     let result=0;
@@ -189,6 +195,9 @@ export function decode(p,map){
   // with a sudden 19% shove. Keep the existing steering curve intact.
   const lean=balance?(value('leanRight')-value('leanLeft')):0;
   const cmd={x,z,lean:Math.sign(lean)*Math.max(0,(Math.abs(lean)-.19)/.81),jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
+  // Read calibrated travel before the legacy directional threshold. Keep
+  // x/z unchanged for the map controls, menu navigation and airborne flips.
+  if(balance)cmd.helmX=helmPressure(value('right',true))-helmPressure(value('left',true));
   if(balance&&map.throttle&&map.brake){
     if(map.throttle.length)cmd.throttle=value('throttle',true);
     cmd.brake=value('brake',true);

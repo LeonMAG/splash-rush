@@ -27,7 +27,7 @@ async function crossing(correct){
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
   });
   const file='lab-SR18-Wake-Balance.html';
-  await page.goto(new URL('../dist/'+file,import.meta.url).href);
+  await page.goto(new URL('../dist/'+file+'?ride=map',import.meta.url).href);
   await page.waitForFunction(()=>window.lab!==undefined,null,{polling:50});
   await page.evaluate(()=>{
     document.querySelector('#mapChoice').click();

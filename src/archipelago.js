@@ -215,7 +215,7 @@ function goalStations(scene,clock){
     panel.rotation.y=side>0?PI:0;
     const display=scoreboard(panel,()=>{},side);
     return (m,camera,reduce)=>{
-      const show=side<0||camera.position.z<OPEN.z-14;
+      const show=camera.userData.helm?side*camera.position.z<OPEN.z-10:side<0||camera.position.z<OPEN.z-14;
       panel.visible=show;
       if(show)display(m);
       net(m,camera,reduce);

@@ -29,6 +29,7 @@ Use [hardware measurements](https://github.com/LeonMAG/splash-rush/issues/11) an
 | [craft-stats](../src/craft-stats.js), drive | Per-course speed ranges, SR-18 parameters, acceleration, carving, brakes and [crest jumps](crest-drive.md) |
 | balance, balance-ui, ejection | Turn load, side impacts, [recovery inputs](handling.md), warnings, falls and respawn |
 | camera, bay | Solo defensive framing and goal visibility in the [SR-18 trial](handling.md#seeing-the-home-goal) |
+| [ride-options](../src/ride-options.js), [heading](../src/heading.js) | Solo steering profiles, control hints and [rider-relative cues](helm.md) |
 | sim, main, input, pads | Rules, driving, AI, menus, pause and controls |
 | view, arena, power, circuit | Field, net, goals, shadows, trails, buoys and rings |
 | water, resort, riders | Waves, caustics, scenery, spectators, vehicles and riders |

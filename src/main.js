@@ -1,3 +1,6 @@
+import {targetCue} from './heading.js';
+import {rideName,rideTitle,rideHelp,rideHint,readRide,rideModes} from './ride-options.js';
+import {usesHelm} from './drive.js';
 import {padGuide,brakeKeys,crestWin,crestKick,balanceGuide,balanceHint,leanKeys,balanceRules,warning,makeGauge} from './balance-ui.js';
 import {lang,languages,t} from './i18n.js';
 import {translateMenu,languageLabel,modes} from './menu-i18n.js';
@@ -22,6 +25,7 @@ const $=id=>document.getElementById(id);
 translateMenu();
 if(balance)balanceRules(rules,maps);
 const gauges=balance?[makeGauge($('turbo1')),makeGauge($('turbo2'))]:[];
+let ride=balance?readRide():'map',helmWide=false;
 const player=t('P','J','J','J','S','И','玩家','P','P','لاعب ');
 const lineup=[5,3,4,0,1,2],timed=()=>mode===2||mode===3;
 const openSea=()=>prefs.map!=='classic';
@@ -48,6 +52,24 @@ function config(){
   icon('soundIcon',prefs.mute?'off':'sound');$('audio').setAttribute('aria-label',prefs.mute?copy.unmute:copy.mute);
   $('audio').setAttribute('aria-pressed',String(!prefs.mute));
   $('foam').hidden=prefs.reduce;save();
+}
+const canSelectRide=()=>balance&&(!local||timed());
+const soloRide=()=>canSelectRide()?ride:'map';
+const wide=()=>soloRide()==='map'?prefs.wide:helmWide;
+function toggleWide(){
+  if(soloRide()==='map')prefs.wide=!prefs.wide;
+  else helmWide=!helmWide;
+}
+function cycleRide(){
+  if(!canSelectRide())return;
+  ride=rideModes[(rideModes.indexOf(ride)+1)%rideModes.length];
+  try{localStorage.setItem('splashrush.ride',ride);}catch{}
+  helmWide=false;
+  if(m){
+    m.ride=ride;
+    document.body.classList.toggle('autoLean',ride==='assist');
+    noticeFor(rideName[ride],1);
+  }
 }
 function sunset(){return !openSea()&&mode!==5&&(prefs.light===2||(prefs.light===0&&(mode===4||mode===2)));}
 function chooseMap(map){
@@ -90,6 +112,7 @@ function setFrame(inGame){
   show('pads',!inGame);show('prefs',!inGame);show('pause',inGame);show('cam',inGame&&!m?.local);
   show('screen',!!document.documentElement.requestFullscreen);
   if(!inGame){document.body.classList.remove('replaying');return;}
+  document.body.classList.toggle('autoLean',m.ride==='assist');
   const touch=isTouch&&!m.local;show('itemTouch',m.open&&mode!==3);
   document.body.classList.toggle('touch',touch);show('touch',touch);
   show('turnGoal',duel());
@@ -130,12 +153,13 @@ function guide(){
   <div class="cells"><span></span><b>${player}1 · ${copy.blue}</b><b>${player}2 · ${copy.coral}</b>
   <span>${copy.steer}</span><span><kbd>WASD</kbd></span><span><kbd>← ↑ ↓ →</kbd></span>
   ${balance?brakeKeys:''}
-  ${balance&&openSea()?leanKeys:''}
+  ${balance&&openSea()&&soloRide()!=='assist'?leanKeys:''}
   <span>Turbo</span><span><kbd>${copy.leftShift}</kbd></span><span><kbd>${copy.rightShift}</kbd></span>
   <span>${copy.jump}</span><span><kbd>${copy.space}</kbd></span><span><kbd>${copy.enter}</kbd></span></div>
+  ${canSelectRide()?`<p><b>${rideName[ride]}</b> · <kbd>V</kbd> ${rideTitle}<br>${rideHelp(ride,openSea(),isTouch,inputs.driveHint())}</p>`:''}
   <p>${balance?padGuide:copy.soloGuide}</p>
   ${openSea()&&[1,4,5].includes(mode)?`<p><strong>${copy.shotHeight}</strong> · ${copy.angleGuide}</p>`:''}
-  ${balance&&openSea()?balanceGuide:''}
+  ${balance&&openSea()&&soloRide()!=='assist'?balanceGuide:''}
   ${openSea()?fieldGuide(mode,prefs.map,prefs.waves):''}
   ${timed()&&openSea()?`<p>${copy.duelGuide}</p>`:''}
   <p>${copy.mapGuide}</p>
@@ -160,15 +184,18 @@ function languageMenu(){
 }
 function settings(focus=0){
   returnTo=state==='paused'?'pause':'home';
-  const options=[['level',copy.cpuDifficulty,[copy.easy,copy.normal,copy.hard][prefs.level]],['light',copy.arenaLighting,[copy.byMode,copy.noon,copy.sunset][prefs.light]],['waves',copy.specialWaves],['music',copy.music],['mute',copy.sound,prefs.mute?copy.off:copy.on],['wide',copy.soloCamera,prefs.wide?copy.wide:copy.follow],['reduce',copy.reduceMotion]];
+  const options=[['level',copy.cpuDifficulty,[copy.easy,copy.normal,copy.hard][prefs.level]],['light',copy.arenaLighting,[copy.byMode,copy.noon,copy.sunset][prefs.light]],['waves',copy.specialWaves],['music',copy.music],['mute',copy.sound,prefs.mute?copy.off:copy.on],['wide',copy.soloCamera,wide()?copy.wide:copy.follow],['reduce',copy.reduceMotion]];
   if(mode===5||openSea())options.splice(1,1);
+  if(canSelectRide())options.unshift(['ride',rideTitle,rideName[ride]]);
   if(state==='paused'&&duel())options.splice(options.findIndex(o=>o[0]==='waves'),1);
   // The locale is initialized with the game modules. Never reload an active match.
   const language=state==='home'?`<button class="option" id="opt-lang"><span>◎ ${languageLabel}</span><b>${languages[lang]} ›</b></button>`:'';
   modalOpen('settings',copy.settings,language+options.map(([id,label,val])=>`<button class="option" id="opt-${id}"><span>${label}</span><b>${val||(prefs[id]?copy.on:copy.off)} &nbsp;›</b></button>`).join('')+`<button class="action" id="ok">${copy.done}</button>`);
   if(language)bind('opt-lang',languageMenu);
   options.forEach(([key],i)=>bind('opt-'+key,()=>{
-    prefs[key]=(key==='level'||key==='light')?(prefs[key]+1)%3:!prefs[key];
+    if(key==='ride')cycleRide();
+    else if(key==='wide')toggleWide();
+    else prefs[key]=(key==='level'||key==='light')?(prefs[key]+1)%3:!prefs[key];
     if(m){m.waves=prefs.waves;m.level=prefs.level;m.sunset=sunset();}
     config();if(state==='home')homeMode();settings(i);
   }));
@@ -179,10 +206,18 @@ function pauseMenu(){
   state='paused';inputs.clear();sound.update(0,{playing:false});
   modalOpen('pause',copy.pause,`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
     <button id="resume" class="primary">${copy.resume}</button>
+    ${balance&&!m.local?`<button id="ride" class="option"><span>${rideTitle}</span><b>${rideName[ride]} ›</b></button>
+    <p id="rideHelp">${rideHelp(ride,m.open,isTouch,inputs.driveHint())}</p>`:''}
     <button class="action" id="how">${copy.controls}</button>
     <button class="action" id="opts">${copy.settings}</button>
     <button class="action" id="again">${duel()?copy.restartDuel:copy.restartMatch}</button>
     <button class="action" id="exit">${copy.mainMenu}</button>`);
+  if(balance&&!m.local)bind('ride',()=>{
+    cycleRide();
+    $('ride').lastChild.textContent=rideName[ride]+' ›';
+    say('rideHelp',rideHelp(ride,m.open,isTouch,inputs.driveHint()));
+    $('ride').focus({preventScroll:true});
+  });
   bind('resume',resume);bind('again',start);bind('exit',toMenu);bind('opts',()=>settings());bind('how',guide);
 }
 function resume(){
@@ -220,7 +255,7 @@ function emit(name,id=0,pos){
   if(name==='unsteady'||name==='righted'){
     // A personal cue points to the required stick direction. In shared
     // play keep separate channels for P1 and P2, with the arrows on screen.
-    if(human)sound.event(name,id,{pan:m.local?(id?.68:-.68):name==='unsteady'?pos.correction*.88:0,
+    if(human&&!(m.ride==='assist'&&name==='unsteady'))sound.event(name,id,{pan:m.local?(id?.68:-.68):name==='unsteady'?pos.correction*.88:0,
       volume:m.local?.76:1});
     return;
   }
@@ -234,7 +269,8 @@ function emit(name,id=0,pos){
   if((m.premier||m.open)&&pos&&Number.isFinite(pos.x+pos.z)&&name!=='point'){
     const dx=pos.x-m.ps[0].x,dz=pos.z-m.ps[0].z;
     const distance=Math.hypot(dx,dz);
-    field={pan:clamp((m.local?pos.x:dx)/22,-.82,.82),volume:m.local?.85:.19+.81/(1+(distance/15)**2)};
+    const side=usesHelm(m,m.ps[0])&&!wide()?dx*Math.cos(view.heading)-dz*Math.sin(view.heading):dx;
+    field={pan:clamp((m.local?pos.x:side)/22,-.82,.82),volume:m.local?.85:.19+.81/(1+(distance/15)**2)};
   }
   if(m.balance&&field){
     if(name==='splash'&&pos.landing>0)field.force=pos.landing;
@@ -285,10 +321,10 @@ function start(pass=false){
       m?.dispose();m=null;
       await Promise.all([resortReady,mode===3?prepareDemolition():mode===4?prepareReef(openSea()):null,openSea()&&[1,4,5].includes(mode)?prepareBall():null]);
       view??=createView($('world'));
-      m=new Match({balance,map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
+      m=new Match({balance,ride:soloRide(),map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
       warmBallWorld(m);
       lastLap=1;m.sunset=sunset();notice='';goUntil=expiry=0;
-      setFrame(true);view.resize();view.draw(m,0,prefs.wide,prefs.reduce);hud();
+      setFrame(true);view.resize();view.draw(m,0,wide(),prefs.reduce);hud();
       last=performance.now();acc=0;state='playing';if(document.hidden)pauseMenu();
     }catch(error){
       console.error(error);toMenu();returnTo='home';
@@ -304,7 +340,7 @@ function turbo(el,p){
   el.style.borderColor=p.boost?'#efff00':'';el.classList.toggle('charged',p.overdrive>0||p.kickTime>0);
 }
 function radar(){
-  const showMap=!prefs.wide&&!m.local&&!view.replay&&(m.open&&mode!==0||mode===3&&m.demolition.stage>1||m.premier);
+  const showMap=!wide()&&!m.local&&!view.replay&&(m.open&&(mode!==0||usesHelm(m,m.ps[0]))||mode===3&&m.demolition.stage>1||m.premier);
   show('radar',showMap);if(!showMap)return;
   const c=$('radar').getContext('2d'),d=m.demolition,p=m.ps[0];
   c.setTransform(1,0,0,1,80,120);c.clearRect(-80,-120,160,240);
@@ -324,7 +360,7 @@ function radar(){
 }
 function hud(){
   broadcast(m,prefs.reduce,modes[mode].name,maps[prefs.map][0],prefs.waves?maps[prefs.map][1]:copy.calmWater);
-  radar();telecast(m,view,prefs.wide);equipment(m,isTouch&&!m.local,inputs.itemKey,second(),prefs.reduce);
+  radar();telecast(m,view,wide());equipment(m,isTouch&&!m.local,inputs.itemKey,second(),prefs.reduce);
   if(timed()){
     const c=mode===3?m.demolition:m.circuitState;
     if(mode===3){say('stageName',copy.wave+' '+c.stage);say('progress',Math.min(c.goal,c.cleared)+' / '+c.goal);$('progressBar').style.transform='scaleX('+clamp(c.cleared/c.goal,0,1)+')';}
@@ -342,14 +378,22 @@ function hud(){
   show('callout',!!title);
   if(title!==pop.textContent){pop.textContent=title;pop.classList.remove('bump');void pop.offsetWidth;pop.classList.add('bump');}
   show('message',m.time<expiry&&!title&&m.phase==='live');say('message',notice);
-  const tip=balance&&m.phase==='count'&&inputs.driveHint()||(m.balance?balanceHint(isTouch&&!m.local,m.local):m.open?(m.local&&m.mode===1?copy.attackDirections:tips[mode]):mode===3&&isTouch?copy.boostIntoTowerBases:m.local&&m.mode===1?copy.attackDirections:modes[mode].hint);
+  const tip=usesHelm(m,m.ps[0])?rideHint(m.ride,m.open,isTouch,inputs.driveHint()):balance&&m.phase==='count'&&inputs.driveHint()||(m.balance?balanceHint(isTouch&&!m.local,m.local):m.open?(m.local&&m.mode===1?copy.attackDirections:tips[mode]):mode===3&&isTouch?copy.boostIntoTowerBases:m.local&&m.mode===1?copy.attackDirections:modes[mode].hint);
   show('hint',!(m.balance&&m.ps[0].out>0)&&m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]));say('hint',tip);
   const o=mode===3?m.demolition.target:mode===2?m.circuitState.target:mode===0&&m.showLanding()?m.landing():m.b;
   let arrow=false;
-  if(o&&m.phase==='live'&&!m.local&&!prefs.wide){
+  if(o&&m.phase==='live'&&!m.local&&!wide()&&!view.replay&&!m.ps[0].out){
+    if(usesHelm(m,m.ps[0])){
+      show('direction',targetCue($('direction'),m,view,o,isTouch));
+      return;
+    }
     const s=view.project(o.x,m.mode===1?m.b.y:1,o.z),x=s.x/innerWidth,y=s.y/innerHeight;
     if(x<.03||x>.97||y<.025||y>.96||s.depth>1){
       arrow=true;const e=$('direction'),u=o.x-m.ps[0].x,v=o.z-m.ps[0].z;
+      if(e.classList.contains('bearing')){
+        e.classList.remove('bearing');delete e.dataset.icon;
+        e.innerHTML='<svg><use href="#i-jump"/></svg>';
+      }
       e.style.left=clamp(x*100,6,94)+'%';e.style.top=clamp(y*100,16,90)+'%';e.style.transform='translate(-50%,-50%) rotate('+Math.atan2(u,-v)+'rad)';
     }
   }
@@ -359,7 +403,7 @@ function full(){
   try{const task=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();task?.catch(()=>{});}catch{}
 }
 function camera(){
-  if(m?.local||!m)return;prefs.wide=!prefs.wide;save();noticeFor(prefs.wide?copy.wide:copy.follow,.8);
+  if(m?.local||!m)return;toggleWide();save();noticeFor(wide()?copy.wide:copy.follow,.8);
 }
 function onKey(key,pad=false){
   if(booting)return;
@@ -390,6 +434,7 @@ function onKey(key,pad=false){
   if(state==='playing'){
     if(key==='KeyP'||(!pad&&key==='Escape'))pauseMenu();
     if(key==='KeyC')camera();
+    if(key==='KeyV')cycleRide();
     if(key==='KeyR')start();
   }
 }
@@ -398,14 +443,14 @@ function frame(now){
   inputs.poll();
   if(state==='playing'){
     acc+=dt;
-    while(acc>=DT&&m.phase!=='over'){
-      m.step(DT,inputs.read(0,m.local,second()),m.local?inputs.read(1,true):undefined);
+    while(acc+1e-9>=DT&&m.phase!=='over'){
+      m.step(DT,inputs.read(0,m.local,second(),usesHelm(m,m.ps[0])),m.local?inputs.read(1,true):undefined);
       if(m.mode===1)view.record(m);
-      inputs.endStep();acc-=DT;
+      inputs.endStep();acc=Math.max(0,acc-DT);
     }
     const p=m.ps[0];
     sound.update(dt,{playing:m.phase!=='over',speed:clamp(Math.hypot(p.vx,p.vz)/(m.open&&m.mode===1?44:21.8),0,1),boost:(p.boost||p.kickTime>0)&&m.phase==='live',air:Math.min(1,p.y*.52),carve:p.carve*Math.sign(p.turnLoad)});
-    view.draw(m,dt,prefs.wide,prefs.reduce);hud();if(m.phase==='over')finish();
+    view.draw(m,dt,wide(),prefs.reduce);hud();if(m.phase==='over')finish();
   }
   requestAnimationFrame(frame);
 }
@@ -426,8 +471,8 @@ function interrupt(){inputs.clear();if(state==='playing')pauseMenu();}
 addEventListener('blur',interrupt);document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt();});
 addEventListener('gamepaddisconnected',interrupt);
 $('world').addEventListener('webglcontextlost',e=>{e.preventDefault();interrupt();});
-$('world').addEventListener('webglcontextrestored',()=>{if(view&&m)view.draw(m,0,prefs.wide,prefs.reduce);});
-addEventListener('resize',()=>{if(m&&state!=='playing'&&view)view.draw(m,0,prefs.wide,prefs.reduce);});
+$('world').addEventListener('webglcontextrestored',()=>{if(view&&m)view.draw(m,0,wide(),prefs.reduce);});
+addEventListener('resize',()=>{if(m&&state!=='playing'&&view)view.draw(m,0,wide(),prefs.reduce);});
 for(let i=0;i<27;i++){
   const n=document.createElement('i'),r=Math.random;
   n.style.cssText='left:'+(38+62*r())+'%;top:'+(52+48*r())+'%;--sz:'+(2+5*r())+'px;--vx:'+(r()-.53)*24+'vw;--vy:-'+(4+r()*17)+'vh;--duration:'+(1.6+r()*3)+'s;--start:-'+r()*5+'s';
@@ -435,6 +480,6 @@ for(let i=0;i<27;i++){
 }
 homeMode();config();setFrame(false);requestAnimationFrame(frame);
 if(__LAB__)window.lab={get match(){return m},get view(){return view},get state(){return state},step(seconds){
-  for(let i=0;i<seconds/DT&&m.phase!=='over';i++){m.step(DT,inputs.read(0,m.local,second()),m.local?inputs.read(1,true):undefined);if(m.mode===1)view.record(m);inputs.endStep();}
-  view.draw(m,0,prefs.wide,prefs.reduce);hud();
+  for(let i=0;i<seconds/DT&&m.phase!=='over';i++){m.step(DT,inputs.read(0,m.local,second(),usesHelm(m,m.ps[0])),m.local?inputs.read(1,true):undefined);if(m.mode===1)view.record(m);inputs.endStep();}
+  view.draw(m,0,wide(),prefs.reduce);hud();
 }};
