@@ -75,7 +75,9 @@ async function test(engine,name,options){
     assert.ok((await by('opt-light').textContent()).includes(label));
   }
   try{
-    await p.goto(target);await p.evaluate(()=>document.fonts.ready);
+    await p.goto(target);
+    await by('sport-0').waitFor({state:'attached'});
+    await p.evaluate(()=>document.fonts.ready);
     assert.equal(await p.evaluate(()=>typeof window.lab),'undefined');
     assert.equal(await by('sports').getByRole('button').count(),6);
     assert.equal(await by('sport-5').getAttribute('aria-pressed'),'true');

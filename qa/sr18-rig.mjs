@@ -1,0 +1,117 @@
+// Run from the repository root after exporting both GLBs. No browser required.
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {Matrix4,Quaternion,Vector3} from 'three';
+import {sr18Bundle} from '../tools/sr18-bundle.mjs';
+
+const world=(node,v=new Vector3())=>v.setFromMatrixPosition(node.matrixWorld);
+const side=['L','R'];
+function measure(root){
+  const pair=(end,anchor)=>side.map(s=>[root.getObjectByName(end+s),root.getObjectByName(anchor+s)]);
+  const wrists=pair('Hand','Grip'),boots=pair('Foot','Boot');
+  const a=new Vector3(),b=new Vector3();
+  const gap=([joint,target])=>world(joint,a).distanceTo(world(target,b));
+  const inverse=new Matrix4();
+  const left=root.getObjectByName('ShinL'),right=root.getObjectByName('ShinR');
+  const hip=root.getObjectByName('Pelvis'),seat=root.getObjectByName('Seat');
+  return result=>{
+    root.updateMatrixWorld(true);
+    // Compare anchor envelopes in craft space. This catches gross clipping
+    // under Titan scale or bank without assuming a rigid vertex cage.
+    inverse.copy(root.matrixWorld).invert();
+    const local=joint=>world(joint,a).applyMatrix4(inverse);
+    const clearance=local(hip).y-local(seat).y;
+    assert.ok(clearance>.12&&clearance<.25,'pelvis travel outside seat envelope');
+    assert.ok(local(left).x<-.35&&local(right).x>.35,'knee enters saddle envelope');
+    for(const limb of wrists)result.hand=Math.max(result.hand,gap(limb));
+    for(const limb of boots)result.foot=Math.max(result.foot,gap(limb));
+  };
+}
+
+for(const high of [false,true]){
+  const bundle=await build({entryPoints:['tools/sr18-runtime.js'],bundle:true,format:'cjs',
+    plugins:[sr18Bundle(high)],write:false});
+  const module={};
+  Function('module',bundle.outputFiles[0].text)(module);
+  const {prepare,createRider}=module.exports;
+  await prepare();
+  const roots=Array.from({length:4},(_,i)=>createRider(i%2,i>1));
+  assert.equal(new Set(roots.map(r=>r.getObjectByName('Pelvis'))).size,4);
+  assert.equal(new Set(roots.map(r=>r.userData.number)).size,4);
+  const counts=[];
+  for(const [id,root] of roots.entries()){
+    const data=root.userData;
+    for(const [d,tier] of [[0,0],[15,0],[17,1],[13,1],[42,1],[50,2],[40,2],[36,1],[10,0]]){
+      data.detail(d<44,d);assert.equal(data.lod,tier);
+      let triangles=0,skins=0,draws=0;
+      root.traverseVisible(mesh=>{
+        if(!mesh.isMesh)return;
+        assert.ok(mesh.name.startsWith(['Near','Mid','Far'][tier]),mesh.name);
+        triangles+=(mesh.geometry.index??mesh.geometry.attributes.position).count/3;
+        draws++;
+        if(mesh.isSkinnedMesh){
+          skins++;
+          assert.ok(mesh.skeleton.bones.includes(root.getObjectByName('Head')));
+        }
+      });
+      assert.ok(skins>0);
+      if(!id)counts[tier]={triangles,skins,draws};
+    }
+    root.rotation.set(.29,1.3,-.56);root.position.set(13+id,3,-49);root.scale.setScalar(1.44);
+  }
+  console.log('Geometry',counts);
+  // Check real color buffers as well as race IDs. Wing and lead must
+  // differ even when the paint belongs to the same team.
+  for(const [lead,wing] of [[0,2],[1,3],[0,1]]){
+    const attrs=id=>roots[id].getObjectByName('NearSuit').geometry.attributes;
+    assert.equal(attrs(lead).position,attrs(wing).position);
+    assert.notDeepEqual(attrs(lead).color.array,attrs(wing).color.array);
+  }
+  for(const [i,root] of roots.entries()){
+    const data=root.userData;
+    const head=root.getObjectByName('Head'),chest=root.getObjectByName('Chest');
+    const start=head.quaternion.clone();
+    data.animate(1);
+    assert.ok(head.quaternion.angleTo(start)>.05);
+    const idle=chest.getWorldQuaternion(new Quaternion());
+    data.animate(2,1,-1,true);
+    assert.ok(chest.getWorldQuaternion(new Quaternion()).angleTo(idle)>.2);
+    assert.ok(root.getObjectByName('Pump jet').visible);
+    // Uniform backwards seeks should always restore the same posture.
+    data.animate(0);
+    assert.ok(head.quaternion.angleTo(start)<.001);
+    assert.ok(!root.getObjectByName('Pump jet').visible);
+    const helmet=root.getObjectByName('NearHelmet');
+    assert.equal(helmet.skeleton,root.getObjectByName('NearSuit').skeleton);
+    if(i>0)assert.notEqual(helmet.skeleton,roots[0].getObjectByName('NearHelmet').skeleton);
+  }
+  const checks=roots.map(measure);
+  for(const hz of [30,60,120]){
+    const worst={hand:0,foot:0};
+    for(let frame=0;frame<6*hz;frame++){
+      const t=frame/hz;
+      for(const [i,root] of roots.entries()){
+        const turn=Math.sin(4*t+i),dt=1/hz;
+        const air=Math.max(0,Math.sin(t*3));
+        root.userData.detail(true,30+29*Math.sin(t*2+i));
+        root.userData.animate(t,(i%2)?1:0,turn,i===1,air,(t*3)%1<.15?1:0,i===2?air:0,dt,i===3);
+        checks[i](worst);
+      }
+    }
+    console.log(hz+' Hz, worst anchor error in metres',worst);
+    assert.ok(worst.hand<.01&&worst.foot<.01);
+  }
+  for(const [i,root] of roots.entries()){
+    const data=root.userData;
+    const tip=root.getObjectByName('IndexTipL'),closed=tip.quaternion.clone();
+    assert.equal(data.fall(1.15),true);
+    assert.ok(tip.quaternion.angleTo(closed)>.5);
+    assert.equal(root.getObjectByName('Pump jet').visible,false);
+    root.updateMatrixWorld(true);
+    assert.ok(world(root.getObjectByName('Pelvis')).distanceTo(world(root.getObjectByName('Seat')))>1);
+    assert.equal(data.fall(.2),false);
+    assert.equal(data.fall(0),false);
+    const recovery={hand:0,foot:0};
+    checks[i](recovery);assert.ok(recovery.hand<.01&&recovery.foot<.01);
+  }
+}
