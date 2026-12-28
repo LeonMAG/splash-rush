@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { R,NET } from './sim.js';
+import {netVisibility} from './net-visibility.js';
 const PI=Math.PI, TAU=2*PI;
 export function mesh(parent,g,m,x=0,y=0,z=0){
   const n=new T.Mesh(g,m);n.position.set(x,y,z);parent.add(n);return n;
@@ -55,7 +56,13 @@ export function createCourt(scene){
     // Keep the near goal transparent so a player defending it is always visible.
     if(s===1)goal.children.forEach(n=>{n.material=n.material.clone();n.material.transparent=true;n.material.depthWrite=false;n.material.opacity*=.30;});
   }
-  return (mode,cam)=>{dome.position.copy(cam.position);net.visible=mode===0;goals.visible=mode===1;closed.visible=mode!==1;};
+  const volleySight=netVisibility(net.children);
+  const goalSight=netVisibility(goals.children.flatMap(goal=>goal.children));
+  return (mode,cam,m)=>{
+    dome.position.copy(cam.position);net.visible=mode===0;goals.visible=mode===1;closed.visible=mode!==1;
+    if(net.visible)volleySight(m,cam);
+    if(goals.visible)goalSight(m,cam);
+  };
 }
 // A sewn, six-region volleyball texture with bent panel seams.
 export function makeBall(scene){

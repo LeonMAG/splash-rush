@@ -31,6 +31,10 @@ for(const [engine,cfg] of browsers){
       await page.waitForSelector('#hud');
       await page.waitForFunction(()=>document.querySelector('#callout').hidden);
       if(ride==='manual'){
+        const locked=()=>page.getAttribute('#cam','aria-pressed');
+        assert.equal(await locked(),'true');
+        await tap(3);assert.equal(await locked(),'false');
+        await tap(3);assert.equal(await locked(),'true');
         await set(7,1);
         await page.waitForFunction(()=>Number(document.querySelector('#turbo1 .skiSpeed strong').textContent)>79);
         await page.evaluate(()=>steer(-1));

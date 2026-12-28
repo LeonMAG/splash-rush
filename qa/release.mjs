@@ -95,7 +95,15 @@ async function test(engine,name,options){
     // Keep this path on the standalone release bundle. No test hooks or
     // simulated clock, including when switching map with an existing scene.
     await map('coast');await start(5);await snap('coast-premier');
-    await key('c');await by('radar').waitFor({state:'hidden'});await snap('coast-panorama');
+    if(await by('cam').getAttribute('aria-pressed')==='true'){
+      await key('c');
+      assert.equal(await by('cam').getAttribute('aria-pressed'),'false');
+      await snap('coast-chase');
+      await key('Escape');await click('opts');await click('opt-wide');
+      assert.match(await by('opt-wide').textContent(),/Wide/);
+      await click('ok');await click('resume');
+    }else await key('c');
+    await by('radar').waitFor({state:'hidden'});await snap('coast-panorama');
     await key('c');await by('radar').waitFor({state:'visible'});await home();
     await map('lagoon');await p.setViewportSize({width:1024,height:768});
     await start(0);await snap('lagoon-volley');await home();
@@ -107,7 +115,7 @@ async function test(engine,name,options){
     await map('classic');
     await start(5);
     await p.waitForFunction(()=>document.querySelector('#goal').textContent!=='2:00');
-    await snap('premier');await click('cam');await snap('premier-wide');await click('cam');await home();
+    await snap('premier');await click('cam');await snap(await by('cam').getAttribute('aria-pressed')===null?'premier-wide':'premier-chase');await click('cam');await home();
     await start(3);
     assert.equal(await by('stageName').textContent(),'Wave 1');
     assert.equal(parseInt(await by('ptsNum').textContent()),0);

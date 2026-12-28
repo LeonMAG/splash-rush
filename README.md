@@ -23,7 +23,8 @@ The game starts in English. Settings also offers Spanish, French, Portuguese, Ge
 
 ## Recent milestones
 
-- **[SR-18 steering trial](https://splashrush.vercel.app/sr18/)** puts the camera behind your craft. Use the left stick for the handlebars and the right stick for body weight, or choose automatic lean. [Compare the three control schemes](docs/helm.md).
+- **[SR-18 ball camera](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball)** follows passes over your shoulder in Football, Premier, Reef and Volley. Press **Y** on a standard gamepad or **C** on the keyboard to switch back to the rider. [Try both views](docs/ball-camera.md).
+- **[SR-18 steering trial](https://splashrush.vercel.app/sr18-v5/)** puts the camera behind your craft. Use the left stick for the handlebars and the right stick for body weight, or choose automatic lean. [Compare the three control schemes](docs/helm.md).
 - **[SR-18 handling study](https://splashrush.vercel.app/sr18-v4/)** raises unboosted top speed by 50%. Lean into corners to keep momentum and follow the arrow after a heavy hit. In solo football the camera widens to reveal your goal during a counterattack. [See the handling tests](docs/handling.md).
 - **[Crest jumps](https://splashrush.vercel.app/sr18-v3/)** introduced analog throttle and braking, variable jump height, airborne boost and a speed reward for landing a crest jump. [See the controls and measurements](docs/crest-drive.md).
 - **Language selection** brings the same game to ten languages. English is the default for new players.

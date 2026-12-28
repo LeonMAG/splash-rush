@@ -1,5 +1,5 @@
 import {targetCue} from './heading.js';
-import {rideName,rideTitle,rideHelp,rideHint,readRide,rideModes} from './ride-options.js';
+import {rideName,rideTitle,rideHelp,rideHint,readRide,rideModes,ballView,chaseView,readBallCam} from './ride-options.js';
 import {usesHelm} from './drive.js';
 import {padGuide,brakeKeys,crestWin,crestKick,balanceGuide,balanceHint,leanKeys,balanceRules,warning,makeGauge} from './balance-ui.js';
 import {lang,languages,t} from './i18n.js';
@@ -25,7 +25,7 @@ const $=id=>document.getElementById(id);
 translateMenu();
 if(balance)balanceRules(rules,maps);
 const gauges=balance?[makeGauge($('turbo1')),makeGauge($('turbo2'))]:[];
-let ride=balance?readRide():'map',helmWide=false;
+let ride=balance?readRide():'map',helmWide=false,ballCam=balance&&readBallCam();
 const player=t('P','J','J','J','S','И','玩家','P','P','لاعب ');
 const lineup=[5,3,4,0,1,2],timed=()=>mode===2||mode===3;
 const openSea=()=>prefs.map!=='classic';
@@ -56,9 +56,32 @@ function config(){
 const canSelectRide=()=>balance&&(!local||timed());
 const soloRide=()=>canSelectRide()?ride:'map';
 const wide=()=>soloRide()==='map'?prefs.wide:helmWide;
-function toggleWide(){
+const ballSport=()=>!timed()&&soloRide()!=='map';
+const cameraName=()=>wide()?copy.wide:ballSport()?(ballCam?ballView:chaseView):copy.follow;
+function syncCamera(){
+  if(!m)return;
+  m.ballCam=ballSport()&&ballCam&&!wide();
+  const button=$('cam');
+  button.querySelector('use').setAttribute('href',m.ballCam?'#i-'+(mode===0?'volley':'goal'):'#i-camera');
+  if(ballSport()){
+    button.setAttribute('aria-pressed',String(m.ballCam));
+    button.setAttribute('aria-label',ballView);
+  }else{
+    button.removeAttribute('aria-pressed');
+    button.setAttribute('aria-label',copy.camera);
+  }
+  button.title=copy.camera+' (C) · '+cameraName();
+}
+function changeCamera(settings=false){
   if(soloRide()==='map')prefs.wide=!prefs.wide;
-  else helmWide=!helmWide;
+  else if(!ballSport())helmWide=!helmWide;
+  else if(settings&&!ballCam&&!helmWide)helmWide=true;
+  else{
+    ballCam=helmWide||!ballCam;
+    helmWide=false;
+    try{localStorage.setItem('splashrush.camera',ballCam?'ball':'chase');}catch{}
+  }
+  syncCamera();
 }
 function cycleRide(){
   if(!canSelectRide())return;
@@ -67,6 +90,7 @@ function cycleRide(){
   helmWide=false;
   if(m){
     m.ride=ride;
+    syncCamera();
     document.body.classList.toggle('autoLean',ride==='assist');
     noticeFor(rideName[ride],1);
   }
@@ -110,6 +134,7 @@ function setFrame(inGame){
   document.body.classList.toggle('playing',inGame);
   show('home',!inGame);show('hud',inGame);show('world',inGame);
   show('pads',!inGame);show('prefs',!inGame);show('pause',inGame);show('cam',inGame&&!m?.local);
+  if(inGame)syncCamera();
   show('screen',!!document.documentElement.requestFullscreen);
   if(!inGame){document.body.classList.remove('replaying');return;}
   document.body.classList.toggle('autoLean',m.ride==='assist');
@@ -157,6 +182,7 @@ function guide(){
   <span>Turbo</span><span><kbd>${copy.leftShift}</kbd></span><span><kbd>${copy.rightShift}</kbd></span>
   <span>${copy.jump}</span><span><kbd>${copy.space}</kbd></span><span><kbd>${copy.enter}</kbd></span></div>
   ${canSelectRide()?`<p><b>${rideName[ride]}</b> · <kbd>V</kbd> ${rideTitle}<br>${rideHelp(ride,openSea(),isTouch,inputs.driveHint())}</p>`:''}
+  ${ballSport()?`<p><kbd>C</kbd> / <kbd>Y</kbd> · ${ballView} ↔ ${chaseView}</p>`:''}
   <p>${balance?padGuide:copy.soloGuide}</p>
   ${openSea()&&[1,4,5].includes(mode)?`<p><strong>${copy.shotHeight}</strong> · ${copy.angleGuide}</p>`:''}
   ${balance&&openSea()&&soloRide()!=='assist'?balanceGuide:''}
@@ -184,7 +210,7 @@ function languageMenu(){
 }
 function settings(focus=0){
   returnTo=state==='paused'?'pause':'home';
-  const options=[['level',copy.cpuDifficulty,[copy.easy,copy.normal,copy.hard][prefs.level]],['light',copy.arenaLighting,[copy.byMode,copy.noon,copy.sunset][prefs.light]],['waves',copy.specialWaves],['music',copy.music],['mute',copy.sound,prefs.mute?copy.off:copy.on],['wide',copy.soloCamera,wide()?copy.wide:copy.follow],['reduce',copy.reduceMotion]];
+  const options=[['level',copy.cpuDifficulty,[copy.easy,copy.normal,copy.hard][prefs.level]],['light',copy.arenaLighting,[copy.byMode,copy.noon,copy.sunset][prefs.light]],['waves',copy.specialWaves],['music',copy.music],['mute',copy.sound,prefs.mute?copy.off:copy.on],['wide',copy.soloCamera,cameraName()],['reduce',copy.reduceMotion]];
   if(mode===5||openSea())options.splice(1,1);
   if(canSelectRide())options.unshift(['ride',rideTitle,rideName[ride]]);
   if(state==='paused'&&duel())options.splice(options.findIndex(o=>o[0]==='waves'),1);
@@ -194,7 +220,7 @@ function settings(focus=0){
   if(language)bind('opt-lang',languageMenu);
   options.forEach(([key],i)=>bind('opt-'+key,()=>{
     if(key==='ride')cycleRide();
-    else if(key==='wide')toggleWide();
+    else if(key==='wide')changeCamera(true);
     else prefs[key]=(key==='level'||key==='light')?(prefs[key]+1)%3:!prefs[key];
     if(m){m.waves=prefs.waves;m.level=prefs.level;m.sunset=sunset();}
     config();if(state==='home')homeMode();settings(i);
@@ -375,11 +401,13 @@ function hud(){
   else if(m.time<goUntil)title=copy.go;
   $('hud').classList.toggle('starting',m.phase==='count'&&m.round===0&&m.open&&!prefs.reduce);
   const pop=$('callout');
+  pop.classList.toggle('ballStart',!!view.ballCam&&(m.phase==='count'||m.phase==='live'));
   show('callout',!!title);
   if(title!==pop.textContent){pop.textContent=title;pop.classList.remove('bump');void pop.offsetWidth;pop.classList.add('bump');}
   show('message',m.time<expiry&&!title&&m.phase==='live');say('message',notice);
   const tip=usesHelm(m,m.ps[0])?rideHint(m.ride,m.open,isTouch,inputs.driveHint()):balance&&m.phase==='count'&&inputs.driveHint()||(m.balance?balanceHint(isTouch&&!m.local,m.local):m.open?(m.local&&m.mode===1?copy.attackDirections:tips[mode]):mode===3&&isTouch?copy.boostIntoTowerBases:m.local&&m.mode===1?copy.attackDirections:modes[mode].hint);
   show('hint',!(m.balance&&m.ps[0].out>0)&&m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]));say('hint',tip);
+  if(view.ballCam){show('direction',false);return;}
   const o=mode===3?m.demolition.target:mode===2?m.circuitState.target:mode===0&&m.showLanding()?m.landing():m.b;
   let arrow=false;
   if(o&&m.phase==='live'&&!m.local&&!wide()&&!view.replay&&!m.ps[0].out){
@@ -403,7 +431,8 @@ function full(){
   try{const task=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();task?.catch(()=>{});}catch{}
 }
 function camera(){
-  if(m?.local||!m)return;toggleWide();save();noticeFor(wide()?copy.wide:copy.follow,.8);
+  if(m?.local||!m)return;
+  changeCamera();save();noticeFor(cameraName(),.85);
 }
 function onKey(key,pad=false){
   if(booting)return;

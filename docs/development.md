@@ -28,6 +28,7 @@ Use [hardware measurements](https://github.com/LeonMAG/splash-rush/issues/11) an
 | fx, sunset, sports-art | Impact effects, sunset lighting and sport illustrations |
 | [craft-stats](../src/craft-stats.js), drive | Per-course speed ranges, SR-18 parameters, acceleration, carving, brakes and [crest jumps](crest-drive.md) |
 | balance, balance-ui, ejection | Turn load, side impacts, [recovery inputs](handling.md), warnings, falls and respawn |
+| [ball-camera](../src/ball-camera.js), [net-visibility](../src/net-visibility.js) | [Solo ball tracking](ball-camera.md), joint framing and net transparency |
 | camera, bay | Solo defensive framing and goal visibility in the [SR-18 trial](handling.md#seeing-the-home-goal) |
 | [ride-options](../src/ride-options.js), [heading](../src/heading.js) | Solo steering profiles, control hints and [rider-relative cues](helm.md) |
 | sim, main, input, pads | Rules, driving, AI, menus, pause and controls |

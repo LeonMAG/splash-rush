@@ -1,4 +1,5 @@
 import {OPEN} from './pitch.js';
+import {netVisibility} from './net-visibility.js';
 import * as T from 'three';
 import {Layer,basic,paint,flareSheet,fanSheet,makeGoal,scoreboard} from './bay.js';
 import {makeSea,openWaterY,mapIndex} from './seascape.js';
@@ -247,7 +248,11 @@ function volleyball(scene){
   g.box(0,3.02,0,31.9,.083,.15,ink);
   g.box(0,.57,0,31.8,.11,.13,0xeaffff);
   g.bake(group,basic(),'Volleyball net and tape');
-  return group;
+  const visibility=netVisibility(group.children);
+  return (m,camera)=>{
+    group.visible=m.mode===0;
+    if(group.visible)visibility(m,camera);
+  };
 }
 function buoyLine(scene){
   const body=new Layer(),holder=new T.Group();
@@ -304,7 +309,7 @@ export function createArchipelago(scene,map){
     sea(m,reduce);
     fans(m,dt,camera,reduce);
     gates(m,camera,reduce);
-    poles.visible=m.mode===0;
+    poles(m,camera);
     buoys(m);
   };
 }
