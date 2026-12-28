@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splash Rush • SR-18 Studio</title>
+<style>
+@font-face{font-family:Archivo;src:url(UI_FONT);font-weight:100 900}
+@font-face{font-family:Race;src:url(RACE_FONT)}
+:root{color-scheme:dark;--acid:#e1ff20;--text:#e9f4ff;--dim:#8facc5}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);font:500 clamp(13px,1.1vw,17px) Archivo,system-ui;background:#081628;overflow:hidden}
+main{width:100%;height:100dvh;position:relative;background:radial-gradient(ellipse at 48% 54%,#174263 0,#102740 35%,#08172a 62%,#060f20 100%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,.telemetry,.buttons{position:absolute;z-index:1}
+header{left:4%;top:5%;pointer-events:none}
+header small,.telemetry span,.buttons label,footer small{font-size:.73em;letter-spacing:.18em;text-transform:uppercase;font-weight:800;color:var(--dim)}
+header small{display:flex;align-items:center;color:#cce9fa;gap:12px}
+header small:before{content:'';width:1.75em;height:.9em;background:repeating-linear-gradient(90deg,var(--acid) 0 23%,transparent 23% 36%);transform:skewX(-19deg)}
+h1{font:normal clamp(48px,6.6vw,114px)/.95 Race,sans-serif;letter-spacing:-.04em;margin:.12em 0;transform:skewX(-7deg)}
+header p{margin:0;color:#9eb9d6;font-weight:600}
+.telemetry{right:4%;top:5%;display:flex;gap:2em;text-align:right}
+.telemetry b{font:normal 1.65em Race,system-ui;display:block;font-variant-numeric:tabular-nums}
+.buttons{right:4%;top:35%;display:flex;flex-direction:column;align-items:end;gap:6px}
+.buttons label{margin-bottom:4px}
+button{color:inherit;cursor:pointer;font:700 1em Archivo,system-ui;border:1px solid #a2dcff2e;background:#0d223ad9;border-radius:8px;min-height:42px;padding:0 1.2em;transition:background .16s}
+button:hover{background:#23435f}button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--acid);color:#071429}
+.buttons button{width:104px}
+footer{bottom:4%;left:4%;width:92%;display:flex;flex-direction:column;gap:1em}
+.row{display:flex;align-items:center;gap:.45em;flex-wrap:wrap}
+#clip{color:var(--acid);font-weight:750}
+.playback{display:flex;gap:1em;align-items:center}
+#play{width:46px;padding:0;display:grid;place-items:center}
+input{flex:1;min-width:0;accent-color:var(--acid);cursor:pointer}output{font-variant-numeric:tabular-nums;min-width:4.7em}
+.spacer{flex:1}.team{width:42px;padding:0;border-radius:50%;border:3px solid #07182b;background:var(--color)!important;box-shadow:0 0 0 1px #6586a6}
+.team[aria-pressed=true]{box-shadow:0 0 0 2px #fff}
+@media(max-width:800px),(max-height:550px){
+ header{top:3%}header small{font-size:.65em}h1{font-size:2.5em}
+ header p,footer small{display:none}.telemetry{top:3%;gap:.9em}.telemetry span{font-size:.62em}.telemetry b{font-size:1.15em}
+ button{min-height:34px;padding:0 .7em;font-size:.94em}.team{width:34px}
+ .buttons{top:24%;gap:3px}.buttons button{width:72px}
+ footer{bottom:3%;gap:.5em}.row{gap:.32em}
+}
+@media(max-aspect-ratio:4/5){
+ .buttons{top:15%;flex-direction:row;right:4%;left:4%;justify-content:center;gap:.45em}.buttons label{display:none}
+ .telemetry{display:block}.telemetry div{display:flex;align-items:baseline;gap:.55em;justify-content:end}
+ .spacer{display:block;flex-basis:100%;height:0}.row{justify-content:center;gap:.4em}button{min-height:38px}.team{width:38px}
+}
+button:disabled{opacity:.5;cursor:default}
+body:has([data-view="Cockpit"][aria-pressed=true]) h1,body:has([data-view="Cockpit"][aria-pressed=true]) header p{display:none}
+@media(min-aspect-ratio:2/1){.buttons{top:26%}footer{bottom:2%;gap:.3em}}
+</style>
+</head>
+<body><main>
+<canvas aria-label="Rotate the race craft by dragging. Scroll or pinch to zoom."></canvas>
+<header><small>Splash Rush &nbsp; / &nbsp; Studio</small><h1>SR-18</h1><p>Drag to orbit · Scroll to zoom</p></header>
+<div class="telemetry"><div><span title="Hull and rider, excluding boost effects">Triangles</span><b id="tris">—</b></div><div><span>Bones</span><b id="bones">—</b></div></div>
+<div class="buttons" role="group" aria-label="Camera"><label>View</label>
+<button data-view="Hero" aria-pressed="true">Hero</button>
+<button data-view="Chase">Chase</button>
+<button data-view="Profile">Profile</button>
+<button data-view="Cockpit">Controls</button>
+</div>
+<footer>
+<div class="row"><small>Detail</small>
+<button data-tier="Near" aria-pressed="true">Near</button><button data-tier="Mid">Mid</button><button data-tier="Far">Far</button>
+<div class="spacer"></div><button id="skeleton" aria-pressed="false">Skeleton</button>
+<button id="original" aria-pressed="false">Original</button>
+<button class="team" aria-label="Blue team" data-team="0" style="--color:#2367ff" aria-pressed="true"></button>
+<button class="team" aria-label="Coral team" data-team="1" style="--color:#ff5346"></button>
+</div>
+<div class="playback">
+<button id="play" aria-label="Play or pause">▶</button>
+<span id="clip" role="status">Loading</span><input type="range" min="0" max="12" value="0" step=".01" aria-label="Scrub demonstration"><output>0.00 s</output>
+</div>
+</footer></main>
+<script>/*STAGE*/</script>
+</body></html>

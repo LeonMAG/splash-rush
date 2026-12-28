@@ -27,6 +27,9 @@ const palette=[0xfffb38,0x06e8ff,0xff4175,0xffffff,0x2457ff];
 function sprayFX(scene){
   const max=730, parts=new Array(max),mat=new T.MeshBasicMaterial({transparent:true,opacity:.91,depthWrite:false,side:T.DoubleSide});
   const inst=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),mat,max);
+  // Select the colored instance shader at load instead of recompiling both
+  // sides of the material when the first spray particles appear.
+  inst.setColorAt(0,color);
   inst.instanceMatrix.setUsage(T.DynamicDrawUsage);inst.frustumCulled=false;inst.renderOrder=1;scene.add(inst);
   let head=0;
   function put(x,y,z,vx,vy,vz,size,col,life,kind){
@@ -86,7 +89,9 @@ function wake(scene,team){
     const t=m.time,sp=hypot(p.vx,p.vz),sn=sin(p.angle),cs=cos(p.angle);
     const pt={x:p.x+sn*.96,z:p.z+cs*.96,dx:cs,dz:-sn,str:p.y>.18||m.phase!=='live'?0:Math.min(1,sp/8),b:p.boost,t};
     if(t-last>.021||last<0){history.unshift(pt);last=t;if(history.length>N-1)history.pop();}
-    const h=[pt,...history];model.visible=h.length>2;
+    // On reset this strip has two coincident rows. Allow the renderer to
+    // prepare it during the countdown, before movement starts.
+    const h=[pt,...history];model.visible=reset||h.length>2;
     geo.setDrawRange(0,Math.max(0,(h.length-1)*(M-1)*6));
     for(let i=0;i<h.length;i++){
       const q=h[i],life=t-q.t,alpha=Math.max(0,1-life*1.27)*q.str;
@@ -257,7 +262,7 @@ export function createView(canvas){
     drops(m,surface,reduce);
     for(let i=0;i<jets.length;i++){
       const jet=jets[i],s=m.ps[i],sh=shade[i];jet.visible=sh.visible=!!s&&!(i&&solo)&&!(s.out>0);
-      if(typeof __SR17__!=='undefined' && __SR17__ && s && !(i&&solo)){
+      if(typeof __RIDER_TRIAL__!=='undefined' && __RIDER_TRIAL__ && s && !(i&&solo)){
         if(jet.userData.fall(reduce?0:s.out)){
           jet.visible=true;
           jet.position.set(s.x,surface(s.x,s.z)+.012,s.z);
@@ -276,7 +281,12 @@ export function createView(canvas){
       const angle=.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
       const tumble=s.tumble>0?sin(PI*s.tumble/1.12):0;
       const scale=s.titan>0?1+.44*clamp(Math.min(6-s.titan,s.titan)*6,0,1):1;
-      jet.userData.detail(camera.position.distanceToSquared(jet.position)<1900||change);
+      if(typeof __SR18__!=='undefined' && __SR18__){
+        // Use the current pose even on cuts. Old positions would briefly
+        // select the wrong mesh after a teleport, replay or respawn.
+        const metres=camera.position.distanceTo(v.set(s.x,y+s.y+.012,s.z))/scale;
+        jet.userData.detail(metres<44,metres);
+      }else jet.userData.detail(camera.position.distanceToSquared(jet.position)<1900||change);
       jet.scale.setScalar(scale);sh.scale.set(scale,scale,1);
       jet.rotation.set(angle-tumble*.19,s.angle,bank+roll+tumble*(reduce?.34:1.77),'YXZ');
       jet.position.set(s.x,y+s.y+.012+tumble*.37,s.z);
@@ -285,7 +295,7 @@ export function createView(canvas){
         jet.position.y+=.82;
         jet.position.add(v.set(0,-.82,0).applyQuaternion(jet.quaternion));
       }
-      jet.userData.animate(t,sp,s.turn,s.boost,air,recoil,bend);
+      jet.userData.animate(t,sp,s.turn,s.boost,air,recoil,bend,dt,reduce);
       sh.position.set(s.x+.10,y+.083,s.z+.05);sh.rotation.set(-PI/2,s.angle,0,'YXZ');sh.material.opacity=.85-.16*s.y;
       wakes[i](m,s,change);
     }

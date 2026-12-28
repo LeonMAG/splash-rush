@@ -4,6 +4,7 @@ import {copy} from './match-copy.js';
 import {makeBroadcast} from './broadcast.js';
 import {maps,rules,tips,fieldGuide,equipment,openRadar} from './voyage.js';
 import {prepareBall} from './ball-physics.js';
+import {warmBallWorld} from './open-ball.js';
 import {ITEMS} from './items.js';
 import {makeTelecast,mapTeams} from './premier-hud.js';
 import {prepareDemolition,createDemolition} from './demolition.js';
@@ -261,6 +262,7 @@ function start(pass=false){
       await Promise.all([resortReady,mode===3?prepareDemolition():mode===4?prepareReef(openSea()):null,openSea()&&[1,4,5].includes(mode)?prepareBall():null]);
       view??=createView($('world'));
       m=new Match({map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
+      warmBallWorld(m);
       lastLap=1;m.sunset=sunset();notice='';goUntil=expiry=0;
       setFrame(true);view.resize();view.draw(m,0,prefs.wide,prefs.reduce);hud();
       last=performance.now();acc=0;state='playing';if(document.hidden)pauseMenu();

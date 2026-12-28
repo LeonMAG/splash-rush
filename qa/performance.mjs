@@ -2,18 +2,24 @@
 // node qa/performance.mjs --smoke          6 seconds per map after the countdown
 // node qa/performance.mjs --adaptive       opt into the experimental resolution profile
 // node qa/performance.mjs                  20 minutes per map, four fresh pages
-// MAP=storm WIDTH=1280 HEIGHT=720 SECONDS=30 OUT=qa/storm.json node qa/performance.mjs
+// MODE=football MAP=coast SECONDS=30 OUT=qa/football.json node qa/performance.mjs --wake
+// Use --sr18 or --sr18-high for the matching trial builds (optionally with --wake).
 import {chromium} from 'playwright';
 import {writeFileSync} from 'node:fs';
 import {arch,platform,release,cpus,totalmem} from 'node:os';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
-const {MAP,WIDTH,HEIGHT,SECONDS,OUT}=process.env;
+const {MAP,WIDTH,HEIGHT,SECONDS,OUT,MODE='premier'}=process.env;
+assert.ok(['football','premier'].includes(MODE),'MODE must be football or premier');
+const football=MODE==='football';
 const adaptive=process.argv.includes('--adaptive');
 const trial=process.argv.includes('--rider');
 const wake=process.argv.includes('--wake');
-const target=pathToFileURL('dist/lab'+(trial?'-SR17':'')+(wake?'-Wake':'')+'.html');
+const variants=['--rider','--sr18','--sr18-high'].filter(flag=>process.argv.includes(flag));
+assert.ok(variants.length<=1,'Select one rider build');
+const rider=({'--rider':'SR17','--sr18':'SR18','--sr18-high':'SR18-High'})[variants[0]]||'';
+const target=pathToFileURL('dist/lab'+(rider?'-'+rider:'')+(wake?'-Wake':'')+'.html');
 if(adaptive)target.searchParams.set('adaptive','1');
 const maps=['coast','lagoon','storm','classic'];
 const seconds=Number(SECONDS??(process.argv.includes('--smoke')?6:1200));
@@ -25,7 +31,7 @@ try {
   const {gpu}=await (await browser.newBrowserCDPSession()).send('SystemInfo.getInfo');
   const report={date:new Date().toISOString(),os:[platform(),release(),arch()].join(' '),
     cpu:cpus()[0].model,ramGiB:Math.round(totalmem()/2**30),chrome:browser.version(),
-    webgl:gpu.featureStatus.webgl,trial,wake,adaptive,viewport,secondsPerMap:seconds,mode:'Premier',results:[]};
+    webgl:gpu.featureStatus.webgl,trial,rider:rider||'original',wake,adaptive,viewport,secondsPerMap:seconds,mode:football?'Football':'Premier',results:[]};
   for(const map of MAP?[MAP]:maps){
     const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'no-preference'});
     const errors=[];
@@ -33,29 +39,46 @@ try {
     await page.context().setOffline(true);
     await page.addInitScript(()=>{
       let seed=8148;
+      // The game picks its match seed on Play. Ignore random draws made
+      // earlier by the menu, asset decoding or an optional model variant.
+      document.addEventListener('click',e=>{if(e.target.closest('#play'))seed=8148;},true);
       Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     });
     try {
       await page.goto(target.href);
+      await page.waitForSelector('#sport-0',{state:'attached'});
       const loadMs=await page.evaluate(async()=>{await document.fonts.ready;return Math.round(performance.now());});
-      for(const id of ['mapChoice','map-'+map,'sport-5'])await page.click('#'+id);
+      for(const id of ['mapChoice','map-'+map,football?'sport-1':'sport-5'])await page.click('#'+id);
       await page.evaluate(()=>{
         document.querySelector('#play').addEventListener('click',()=>window.clicked=performance.now(),{capture:true});
       });
       await page.click('#play');
       await page.waitForFunction(()=>window.lab?.state==='playing');
-      const result=await page.evaluate(({seconds,map})=>{
+      const result=await page.evaluate(({seconds,map,football})=>{
         const {match,view}=window.lab;
         const playReadyMs=Math.round(performance.now()-window.clicked);
-        if(!match.premier||match.ps.length!==4||!match.waves||match.map!==map)throw Error('Incorrect scenario');
-        // Keep Premier active past two minutes without skipping scores, kickoffs or replays.
-        match.remaining=Math.max(120,seconds+60);
+        if(match.premier===football||match.mode!==1||match.reef||match.ps.length!==(football?2:4)||
+            !match.waves||match.map!==map)throw Error('Incorrect scenario');
+        // Extend the match without skipping scores, kickoffs or replays.
+        if(football)match.goal=Infinity;
+        else match.remaining=Math.max(120,seconds+60);
         const {renderer}=view,gl=renderer.getContext();
         const debug=gl.getExtension('WEBGL_debug_renderer_info');
         const gpuName=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'Unknown';
         const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
         const queue=[],frame=[],simulation=[],submission=[],samples=[],calls=[],triangles=[],memory=[],resolutions={};
-        const step=match.step,draw=view.draw;
+        const step=match.step,draw=view.draw,emit=match.emit;
+        // Keep diagnostics bounded. The game passes through its callback interval
+        // clamped at 115 ms. This is separate from draw and GPU times.
+        const events=[],counts={},worst=[],raf=[],ticksPerFrame={};
+        let firstStep=null;
+        let ticks=0,previousDraw=0,previousCount=renderer.info.programs.length;
+        match.emit=function(name,id,p){
+          counts[name]=(counts[name]||0)+1;
+          if(events.length===8)events.shift();
+          events.push({name,id,time:this.time});
+          return emit.call(this,name,id,p);
+        };
         let physics=0,start=0,last=0,live=0,steps=0,nextMemory=0;
         // Steer P1 at the moving ball, pulsing jump, items and boost.
         match.step=function(dt,input,other){
@@ -64,7 +87,7 @@ try {
           const before=performance.now();
           step.call(this,dt,control,other);
           physics+=performance.now()-before;
-          if(last)steps++;
+          if(last){steps++;ticks++;}
         };
         function snapshot(elapsed){
           memory.push({elapsedMs:Math.round(elapsed),jsHeapMiB:performance.memory?.usedJSHeapSize/2**20||null,
@@ -97,10 +120,32 @@ try {
             if(query){gl.endQuery(ext.TIME_ELAPSED_EXT);queue.push(query);}
             if(!start){
               physics=0;
-              if(match.phase==='live'){start=last=now;snapshot(0);}
+              if(match.phase==='live'){
+                start=last=now;
+                previousCount=renderer.info.programs.length;previousDraw=now-before;
+                snapshot(0);
+              }
               return;
             }
-            frame.push(now-last);last=now;
+            const interval=now-last,rafMs=args[1]*1000;
+            raf.push(rafMs);
+            const programs=renderer.info.programs.length;
+            ticksPerFrame[ticks]=(ticksPerFrame[ticks]||0)+1;
+            const outlier=(interval>25||rafMs>25) && (worst.length<12||worst.at(-1).ms<interval);
+            if(!firstStep||outlier){
+              const round=n=>+n.toFixed(2);
+              const info={ms:round(interval),rafMs:round(rafMs),elapsedMs:Math.round(now-start),ticks,
+                simulationMs:round(physics),drawMs:round(now-before),previousDrawMs:round(previousDraw),
+                programs,newPrograms:programs-previousCount,drawCalls:renderer.info.render.calls,
+                phase:match.phase,replay:!!view.replay,
+                events:events.filter(e=>match.time-e.time<.25).map(e=>e.name)};
+              firstStep??=info;
+              if(outlier)worst.push(info);
+              worst.sort((a,b)=>b.ms-a.ms);
+              if(worst.length>12)worst.pop();
+            }
+            previousCount=programs;previousDraw=now-before;ticks=0;
+            frame.push(interval);last=now;
             simulation.push(physics);physics=0;
             submission.push(now-before);
             calls.push(renderer.info.render.calls);
@@ -111,16 +156,17 @@ try {
             const elapsed=now-start;
             if(elapsed>=nextMemory||elapsed>=seconds*1000)snapshot(elapsed);
             if(elapsed<seconds*1000)return;
-            view.draw=draw;match.step=step;clearTimeout(timeout);
+            view.draw=draw;match.step=step;match.emit=emit;clearTimeout(timeout);
             for(const q of queue)gl.deleteQuery(q);
             resolve({map,playReadyMs,gpuName,timerQuery:!!ext,elapsedMs:Math.round(elapsed),
-              riders:match.ps.length,liveFrames:live,steps,resolutions,memory,
+              riders:match.ps.length,liveFrames:live,steps,resolutions,memory,events:counts,worstFrames:worst,ticksPerFrame,firstStep,
+              rafMs:stats(raf),rafOver25ms:raf.filter(x=>x>25).length,
               fps:Number((1000*frame.length/elapsed).toFixed(1)),over33ms:frame.filter(x=>x>33.34).length,
               frameMs:stats(frame),simulationMs:stats(simulation),submissionMs:stats(submission),
               gpuMs:stats(samples),drawCalls:stats(calls),triangles:stats(triangles)});
           };
         });
-      },{seconds,map});
+      },{seconds,map,football});
       assert.deepEqual(errors,[]);
       assert.ok(result.liveFrames>0);
       report.results.push({loadMs,...result});

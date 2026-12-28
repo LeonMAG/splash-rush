@@ -4,6 +4,12 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Steering, jumping and landing with the SR-18
+
+[Play the trial](https://splashrush.vercel.app/sr18/) · [Inspect the rider](https://splashrush.vercel.app/studio/) · [Read the comparisons](sr18.md)
+
+The new rider steers with both hands, bends into boost and absorbs landings. The [SR-18 notebook](sr18.md) compares two Blender models, looks for contact with the saddle and measures the first playable frame in Football.
+
 ## Choosing visual upgrades at 60 Hz
 
 [Rendering notes](rendering.md) explain the water experiment, geometry alternatives and lighting trade-offs. [Tracker #16](https://github.com/LeonMAG/splash-rush/issues/16) holds the three phases and acceptance checks.

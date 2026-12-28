@@ -56,9 +56,16 @@ function waves(m,b){
   b.vx+=h*.71*cos(b.x*.119+m.time*.41);
   m.emit('splash',-1,b);
 }
+// Allocate the match-owned world during loading. No speculative steps:
+// the initial contact, ball velocity and match clock remain untouched.
+export function warmBallWorld(m){
+  if(m.open&&m.mode===1&&!m.ballPhysics)
+    m.ballPhysics=createBallPhysics(OPEN,m.reef?OPEN_REEFS:[]);
+}
 export function openStep(m,dt){
   const b=m.b;
-  m.ballPhysics??=createBallPhysics(OPEN,m.reef?OPEN_REEFS:[]);
+  // Headless callers can enter a match without the browser's loading screen.
+  if(!m.ballPhysics)warmBallWorld(m);
   b.wallLock-=dt;
   const angle=b.curve*dt,damping=Math.exp(-dt*(b.y<=R+.01?.215:.054));
   const cs=cos(angle)*damping,sn=sin(angle)*damping,vx=b.vx;
