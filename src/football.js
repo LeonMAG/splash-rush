@@ -218,12 +218,22 @@ function bowContact(m,p,b,d,dy,nx,nz,approach,cross,dodge,add){
   const fore=max(m.balance?.1:5.8,bow+flat*impulse);
   const lateral=b.vz*nx-b.vx*nz;
   const tangent=limit(m.balance?lateral*.62+.24*cross:lateral*.72+.35*cross,-fore*1.1,fore*1.1);
-  const rawLift=ny*impulse*(m.balance?1.14:1)+.64*p.vy+(b.vy<0?-b.vy*.23:b.vy*.50);
+  const flick=dodge&&p.dodgeStyle?kickLift(p,scoopFactor(p,dy,nx,nz)):0;
+  const rawLift=flick+ny*impulse*(m.balance?1.14:1)+.64*p.vy+(b.vy<0?-b.vy*.23:b.vy*.50);
   // A soft knee keeps a rising hit useful near the bar while allowing
   // a low diving strike. Water contact on the next step resolves the bounce.
   const lift=rawLift>17?17+6*Math.tanh((rawLift-17)/6):max(-16,rawLift);
   const power=min(hypot(fore,tangent),Math.sqrt(max(16,cap*cap-lift*lift)));
   return {power,side:tangent/fore,lift};
+}
+
+function scoopFactor(p,dy,nx,nz){
+  const bow=-sin(p.angle)*nx-cos(p.angle)*nz;
+  return p.scoop*limit((bow-.5)*2,0,1)*limit(1+dy*.5,0,1);
+}
+
+function kickLift(p,scoop){
+  return 5.6*scoop+1.6*p.airLift;
 }
 
 function touches(m,ps){
@@ -254,7 +264,15 @@ function touches(m,ps){
     const approach=(p.vx-b.vx)*nx+(p.vz-b.vz)*nz;
     // Sharing a drift is not a new impact each time the contact lock expires.
     if(m.balance&&!extra&&hypot(p.vx-b.vx,p.vz-b.vz,p.vy-b.vy)<.12)continue;
-    if(approach<-.1&&(d>reach-.33||m.open&&p.magnet<=0&&approach< -2))continue;
+    if(approach<-.1&&(d>reach-.33||m.open&&p.magnet<=0&&approach< -2)){
+      // The bow also sweeps up as a backflip starts. For one short
+      // contact window, catch a ball already on the nose even though
+      // the new horizontal velocity is carrying the hull away from it.
+      const scooping=p.flip>.39&&p.dodgeStyle==='flip'&&p.scoop>.5&&p.vy>b.vy&&
+        d<=reach&&dy>.3&&dy<2.1&&-sin(p.angle)*nx-cos(p.angle)*nz>.68&&
+        (p.beforeKickX-b.vx)*nx+(p.beforeKickZ-b.vz)*nz>=-.1;
+      if(!scooping)continue;
+    }
     // Include a second bow arriving within 25 ms of a real hit. This
     // avoids alternating two incompatible impulses one physics tick apart.
     if(d>reach&&d-reach>approach*.025)continue;
@@ -282,12 +300,21 @@ function touches(m,ps){
       const base=dodge?(p.vy<0?2.7:6.4):p.kick>0?10.3:p.boost?6.25:3.45;
       lift=limit(base+dy*.39-.65+max(0,-b.vy)*.21,2.1,13.2);
     }
+    // Resolve the kick in the contact plane, then combine all riders.
+    // Pulling back trades forward travel for a scoop under the ball.
+    const aimed=dodge&&p.dodgeStyle;
+    if(aimed){
+      side=limit(side+.58*(p.airZ*nx-p.airX*nz),-1.1,1.1);
+      const scoop=scoopFactor(p,dy,nx,nz);
+      if(!m.open)lift=limit(lift+kickLift(p,scoop),-16,16);
+      power*=1-.15*scoop;
+    }
     let ax=nx-nz*side,az=nz+nx*side;
     // Small aim assist for an attack already aimed upfield. Oblique hits
     // preserve their lateral momentum and can still be banked off a wall.
     if(az*s>.42){
       const dist=max(5,f.z-b.z*s),toward=hypot(dist,b.x);
-      const bias=(m.premier?.37:.43)*min(1,az*s*1.35);
+      const bias=(aimed?.14:1)*(m.premier?.37:.43)*min(1,az*s*1.35);
       ax=ax*(1-bias)-b.x/toward*bias;
       az=az*(1-bias)+s*dist/toward*bias;
     }

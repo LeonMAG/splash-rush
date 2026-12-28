@@ -1,7 +1,7 @@
 import {compressBank,containBall} from './air-cushion.js';
 import {createBallPhysics} from './ball-physics.js';
 import {OPEN_REEFS} from './navigation.js';
-import {crestDistance,swellY} from './swell.js';
+import {crestDistance,crossing,swellY} from './swell.js';
 
 import {OPEN} from './pitch.js';
 export {OPEN};
@@ -60,12 +60,26 @@ function airflow(m,b,dt){
 function waves(m,b,dt){
   const d=crestDistance(b.x,b.z,m.time),last=b.crest;
   b.crest=d;
-  if(!m.wave||last===undefined||last<0||d>0||d< -3||b.y>R+.75||b.vy>3)return;
+  const packet=m.balance&&crossing(b,b.x,b.z,m.time,m.wave,m.map);
+  const primary=last!==undefined&&last>=0&&d<=0&&d>=-3;
+  if(!m.wave||(!primary&&!packet)||b.y>R+.75||b.vy>3)return;
   const h=swellY(b.x,b.z,m.time,m.wave,m.map);
   if(h<.5)return;
   if(m.balance){
     // A heavier ball lifts more than it drifts. Use the actual closing
     // speed across the crest so following it produces a smaller skip.
+    // A crossing lifts the ball once, even if a long crest arrives
+    // on the same tick. The combined height includes cancellation.
+    if(!primary){
+      if(m.time<m.breakerGrace)return;
+      const approach=abs(packet.speed-b.vx*packet.nx-b.vz*packet.nz);
+      const strength=(.68+.32*min(1,approach/32))*min(1,(R+.75-b.y)/.75)*Math.sqrt(packet.strength);
+      const push=min(1.9,h*.55)*strength;
+      b.vy=max(b.vy,min(6,(2.25+h*1.38)*strength));
+      b.vx+=packet.nx*push;b.vz+=packet.nz*push;
+      m.emit('splash',-1,b);
+      return;
+    }
     const headOn=min(1,(last-d)/(dt*32));
     const strength=(.68+.32*headOn)*min(1,(R+.75-b.y)/.75);
     const slope=crestDistance(b.x+.5,b.z,m.time)-crestDistance(b.x-.5,b.z,m.time);

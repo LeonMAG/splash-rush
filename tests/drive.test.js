@@ -58,9 +58,9 @@ function flight(hold,boost=false){
 }
 test('Base jump rises with press length, caps at a quarter second and lands exactly once',()=>{
   const low=flight(1),mid=flight(15),high=flight(30),held=flight(200);
-  assert.ok(low.peak>1.45&&low.peak<1.7);
+  assert.ok(low.peak>.23&&low.peak<.31);
   assert.ok(mid.peak>low.peak+.8&&mid.peak<high.peak-.8);
-  assert.ok(high.peak>3.5&&high.peak<3.7);
+  assert.ok(high.peak>4.7&&high.peak<5.1);
   assert.equal(held.peak,high.peak);
   assert.ok(held.p.landing>low.p.landing);
   assert.deepEqual(held.events,['jump','splash']);

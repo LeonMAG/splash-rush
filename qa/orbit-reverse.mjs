@@ -130,7 +130,7 @@ try{
       }else assert.ok(ms>=125&&ms<=205,label+' reverse engaged at '+ms+' ms');
       const end=held.at(-1);
       assert.ok(held.slice(engaged).every(s=>s.reverse),label+' reverse dropped');
-      assert.ok(end.speed<-.5&&end.speed>-12&&end.z>held[engaged].z,label+' reverse '+JSON.stringify(end));
+      assert.ok(end.speed< -12&&end.speed> -16.2&&end.z>held[engaged].z,label+' reverse '+JSON.stringify(end));
       assert.equal(await page.locator('#turbo1 .skiSpeed span').isVisible(),true);
       if(!rolling)await snap('backing-'+key);
       if(key==='LT')await pad(6,false);
@@ -139,7 +139,7 @@ try{
       assert.ok(!released[0].reverse&&released.at(-1).speed>=end.speed,label+' release');
       assert.equal(await page.locator('#turbo1 .skiSpeed span').isVisible(),false);
       await pad(7,true);
-      const recover=await frames(45);
+      const recover=await frames(75);
       await pad(7,false);
       start=recover.at(-1);
       assert.ok(recover.every(s=>!s.reverse)&&start.speed>5,label+' forward recovery');

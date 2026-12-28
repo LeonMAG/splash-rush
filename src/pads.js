@@ -18,6 +18,8 @@ if(balance){
   labels.brake=brakeLabel;
   labels.leanLeft=t("Lean left", "Inclinar a la izquierda", "Pencher à gauche", "Inclinar à esquerda", "Nach links neigen", "Наклон влево", "向左倾斜", "左に傾く", "왼쪽으로 기울이기", "الميل لليسار");
   labels.leanRight=t("Lean right", "Inclinar a la derecha", "Pencher à droite", "Inclinar à direita", "Nach rechts neigen", "Наклон вправо", "向右倾斜", "右に傾く", "오른쪽으로 기울이기", "الميل لليمين");
+  labels.leanForward=t("Lean forward","Inclinar hacia delante","Pencher en avant","Inclinar para a frente","Nach vorne neigen","Наклон вперёд","向前倾斜","前に傾く","앞으로 기울이기","الميل للأمام");
+  labels.leanBack=t("Lean back","Inclinar hacia atrás","Pencher en arrière","Inclinar para trás","Nach hinten neigen","Наклон назад","向后倾斜","後ろに傾く","뒤로 기울이기","الميل للخلف");
 }
 export const defaultDriveLabels=balance?['throttle','brake','boost','jump','item']
   .map((key,i)=>['RT','LT','LB','A','X'][i]+' '+labels[key].split(' / ')[0]).join(' · '):'';
@@ -92,25 +94,34 @@ function interleavedTriggers(p,type){
   if(type==='standard'||n<6||axis(p,2)>=-.9)return false;
   return axis(p,5)<-.9||((n===6||n===8)&&(type==='xbox'||/gamesir|nova lite/i.test(p.id)));
 }
+// A six-axis raw Sony pad may connect with one trigger already held.
+// Other devices with RX/RY followed by LT/RT can connect with R held up.
+function sonyTriggers(p,type){
+  if(type==='standard'||p.axes.length<6)return false;
+  const left=axis(p,3)<-.9,right=axis(p,4)<-.9;
+  if(type==='ps'&&left&&right)return true;
+  return axis(p,5)>=-.9&&(type==='ps'?left||right:left&&right);
+}
 // Only the standard mapping promises a particular right stick. Some raw
 // PC profiles interleave two signed triggers with the four stick axes.
 // Leave ambiguous devices unbound so they can be learned in the panel.
-function rollAxis(p,type){
+function balanceAxes(p,type){
   const n=p.axes.length;
-  if(n<4)return null;
-  if(type==='standard')return 2;
+  if(n<4)return [];
+  if(type==='standard')return [2,3];
   const trigger=i=>axis(p,i)<-.9;
-  if(interleavedTriggers(p,type))return 3;
-  if(n>=6&&trigger(4)&&(trigger(3)||trigger(5)))return 2;
-  if(type==='xbox'&&(n===6||n===8))return 3;
-  if(n===4||type==='ps'||type==='ns'||/gamesir|nova lite/i.test(p.id))return 2;
-  return null;
+  if(interleavedTriggers(p,type))return [3,4];
+  // Raw Sony layouts put both signed triggers between the right stick axes.
+  if(sonyTriggers(p,type))return [2,5];
+  if(n>=6&&trigger(4)&&trigger(5))return [2,3];
+  if(type==='xbox'&&(n===6||n===8))return [3,4];
+  if(n===4||type==='ps'||type==='ns'||/gamesir|nova lite/i.test(p.id))return [2,3];
+  return [];
 }
 // A raw Xbox layout often uses axes 2 and 5 for the triggers and puts
 // Select/Start in buttons 6 and 7. Never send those buttons to the engine.
 function driveBindings(p,type,map){
   const n=p.buttons.length,hasAxes=type!=='standard'&&p.axes.length>=6;
-  const psAxes=hasAxes&&axis(p,3)<-.9&&axis(p,4)<-.9;
   map.item=n>2?[type==='ps'?'b0':'b2']:[];
   map.boost=n>4?['b4']:['b1'];
   if(n<=4)map.back=[];
@@ -119,7 +130,7 @@ function driveBindings(p,type,map){
   if(interleavedTriggers(p,type)){
     map.brake=['+2/-1'];map.throttle=['+5/-1'];
     if(n<=12)map.pause=['b7'];
-  }else if(psAxes){
+  }else if(sonyTriggers(p,type)){
     map.brake=['+3/-1'];map.throttle=['+4/-1'];
   }else if(hasAxes&&axis(p,4)<-.9&&axis(p,5)<-.9){
     map.brake=['+4/-1'];map.throttle=['+5/-1'];
@@ -152,9 +163,13 @@ export function preset(p,drive=balance){
   if(!standard&&axis(p,5)<-.9&&(type==='xbox'||sony||p.axes.length===8))map.boost.push('+5/-1');
   if(drive)driveBindings(p,type,map);
   if(balance){
-    const i=rollAxis(p,type);
-    map.leanLeft=i===null?[]:['-'+i];
-    map.leanRight=i===null?[]:['+'+i];
+    const [x,y]=balanceAxes(p,type);
+    map.leanLeft=x===undefined?[]:['-'+x];
+    map.leanRight=x===undefined?[]:['+'+x];
+    // Browsers report stick up as negative. The simulation treats a
+    // forward weight shift (bow down) as positive trim.
+    map.leanForward=y===undefined?[]:['-'+y];
+    map.leanBack=y===undefined?[]:['+'+y];
   }
   return {type,map};
 }
@@ -184,20 +199,27 @@ function strength(p,s,analog=false){
 function helmPressure(v){
   return v<=.1?0:v<.5?(v-.1)*1.25:v;
 }
+function balancePressure(v){
+  return Math.abs(v)<=.19?0:Math.sign(v)*(Math.abs(v)-.19)/.81;
+}
 export function decode(p,map){
   function value(k,analog=false){
     let result=0;
+    if(!map[k])return 0;
     for(const code of map[k])result=Math.max(result,strength(p,code,analog));
     return result;
   }
   const x=value('right')-value('left'),z=value('down')-value('up');
   // Remap the dead zone continuously so a small correction never starts
   // with a sudden 19% shove. Keep the existing steering curve intact.
-  const lean=balance?(value('leanRight')-value('leanLeft')):0;
-  const cmd={x,z,lean:Math.sign(lean)*Math.max(0,(Math.abs(lean)-.19)/.81),jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
+  const lean=balance?balancePressure(value('leanRight',true)-value('leanLeft',true)):0;
+  const cmd={x,z,lean,jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
   // Read calibrated travel before the legacy directional threshold. Keep
-  // x/z unchanged for the map controls, menu navigation and airborne flips.
-  if(balance)cmd.helmX=helmPressure(value('right',true))-helmPressure(value('left',true));
+  // x/z unchanged for map steering and menu navigation.
+  if(balance){
+    cmd.helmX=helmPressure(value('right',true))-helmPressure(value('left',true));
+    cmd.trim=balancePressure(value('leanForward',true)-value('leanBack',true));
+  }
   if(balance&&map.throttle&&map.brake){
     if(map.throttle.length)cmd.throttle=value('throttle',true);
     cmd.brake=value('brake',true);
@@ -231,6 +253,24 @@ function profile(p){
       }
     }else{
       for(const k of Object.keys(labels))if(valid(k))base.map[k]=saved[k];
+      // Upgrade existing SR-18 profiles without stealing custom bindings.
+      // A signed trigger owns its full axis, including its negative rest.
+      if(balance&&saved){
+        const taken=new Set();
+        for(const [k,codes] of Object.entries(base.map)){
+          if((k==='leanForward'||k==='leanBack')&&!valid(k))continue;
+          for(const s of codes){
+            const code=s.split('/')[0];
+            taken.add(code);
+            if((k==='throttle'||k==='brake')&&/^[+-]/.test(code)){
+              taken.add((code[0]==='+'?'-':'+')+code.slice(1));
+            }
+          }
+        }
+        for(const k of ['leanForward','leanBack']){
+          if(!valid(k))base.map[k]=base.map[k].filter(code=>!taken.has(code));
+        }
+      }
       if(!balance&&saved&&!saved.item&&Object.entries(saved).some(([k,v])=>k!=='item'&&v?.includes?.('b4')))base.map.item=[];
     }
   }catch{}

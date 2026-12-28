@@ -44,21 +44,48 @@ const reverseHelp=t(
   '停车后继续按住刹车即可倒车。','停止後もブレーキを押し続けると後退します。',
   '멈춘 뒤에도 브레이크를 누르고 있으면 후진합니다.','استمر في الضغط على الفرامل بعد التوقف للرجوع إلى الخلف.'
 );
-const lean=t('Lean','Inclinar','Pencher','Inclinar','Neigen','Наклон','倾斜','傾き','기울기','ميل');
+const lean=t('Balance','Equilibrio','Équilibre','Equilíbrio','Balance','Баланс','平衡','バランス','균형','التوازن');
+const aim=t('Aim jump','Dirigir salto','Orienter le saut','Direcionar salto','Sprungrichtung','Направление прыжка','跳跃方向','ジャンプ方向','점프 방향','توجيه القفزة');
+const stick=t('Right stick','Stick derecho','Stick droit','Analógico direito','Rechter Stick','Правый стик','右摇杆','右スティック','오른쪽 스틱','العصا اليمنى');
+const oval=t('Right oval','Óvalo derecho','Ovale droit','Oval direito','Rechtes Oval','Овал справа','右侧椭圆','右の楕円','오른쪽 타원','البيضاوي الأيمن');
+const pitch=t(
+  'Lean into turns. Push forward to lower the bow or pull back to raise it.',
+  'Inclínate hacia el interior de la curva. Hacia delante bajas la proa y hacia atrás la levantas.',
+  'Penche-toi vers l’intérieur du virage. Pousse en avant pour baisser la proue et tire vers toi pour la relever.',
+  'Incline-se para dentro da curva. Empurre para a frente para baixar a proa ou puxe para trás para levantá-la.',
+  'Lehne dich in die Kurve. Drücke nach vorn, um den Bug zu senken, oder ziehe zurück, um ihn anzuheben.',
+  'Наклоняйся внутрь поворота. Наклон вперёд опускает нос, а назад поднимает.',
+  '过弯时向内侧倾斜。前推压低艇首，后拉抬高艇首。','カーブの内側に傾けよう。前に倒すと船首が下がり、後ろに倒すと上がります。',
+  '커브 안쪽으로 기울이세요. 앞으로 밀면 뱃머리가 내려가고 뒤로 당기면 올라가요.',
+  'مِل إلى داخل المنعطف. ادفع للأمام لخفض مقدمة الدراجة أو اسحب للخلف لرفعها.'
+);
+const airAim=t(
+  'In the air, lean in any direction and tap jump again to launch that way.',
+  'En el aire, inclínate en cualquier dirección y vuelve a pulsar salto para impulsarte hacia allí.',
+  'En vol, penche-toi dans la direction voulue et saute à nouveau pour t’y propulser.',
+  'No ar, incline-se em qualquer direção e aperte o salto de novo para se lançar nessa direção.',
+  'Neige dich in der Luft in die gewünschte Richtung und drücke erneut die Sprungtaste.',
+  'В воздухе наклонись в нужную сторону и снова нажми прыжок для рывка в этом направлении.',
+  '在空中向任意方向倾斜，再按一次跳跃键即可向该方向冲刺。','空中で好きな方向に傾けてもう一度ジャンプすると、その方向に飛び出します。',
+  '공중에서 원하는 방향으로 기울이고 다시 점프하면 그쪽으로 튀어나가요.',
+  'في الهواء، مِل في أي اتجاه واضغط زر القفز مرة أخرى لتنطلق في ذلك الاتجاه.'
+);
 const touchDrive=t('Drag up to accelerate, down to brake.','Desliza arriba para acelerar y abajo para frenar.',
   'Glisse en haut pour accélérer et en bas pour freiner.','Para cima acelera, para baixo freia.',
   'Nach oben beschleunigen, nach unten bremsen.','Вверх — газ, вниз — тормоз.',
   '上滑加速，下滑刹车。','上で加速、下でブレーキ。','위로 가속하고 아래로 제동해요.','اسحب لأعلى للتسارع ولأسفل للفرملة.');
 export function rideHelp(mode,open,touch,pad=''){
-  if(mode==='map')return map;
-  const device=pad|| (touch?touchDrive:gas+' W · '+stop+' S · '+turn+' A/D');
-  const weight=mode==='manual'&&open&&!touch?' · '+lean+(pad?' R':' Z/X'):'';
-  return helm+(mode==='assist'&&open?' '+auto:'')+' '+reverseHelp+' '+device+weight;
+  const device=pad||(touch?touchDrive:gas+' W · '+stop+' S · '+turn+' A/D');
+  const control=pad?stick:touch?oval:'IJKL (J/L ↔ · I/K ↕)';
+  const driving=mode==='map'?map:helm+' '+reverseHelp+' '+device;
+  const water=open?' '+(mode==='assist'?auto:pitch):'';
+  return driving+water+' · '+control+' · '+airAim;
 }
 export function rideHint(mode,open,touch,pad){
-  if(touch)return touchDrive;
-  return rideName[mode]+' · '+turn+' '+(pad?'L':'A/D')+' · '+(pad?pad:gas+' W · '+stop+' S')+
-    (mode==='manual'&&open?' · '+lean+' '+(pad?'R':'Z/X'):'');
+  const cue=open&&mode!=='assist'?lean:aim;
+  if(touch&&!pad)return touchDrive+' · '+oval+' · '+cue;
+  return rideName[mode]+' · '+turn+' '+(pad?'L':'A/D')+' · '+(pad||gas+' W · '+stop+' S')+
+    ' · '+cue+' '+(pad?'R':'IJKL');
 }
 
 // A link starts a one-off comparison. Only an explicit change updates

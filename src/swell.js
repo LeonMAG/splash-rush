@@ -1,3 +1,5 @@
+import {mixedSeas,crossHeight,crossGLSL} from './cross-seas.js';
+export {crossing} from './cross-seas.js';
 // The simulation and the vertex shader share the same travelling wave.
 // A positive distance means the crest has not reached that point yet.
 const {sin,cos,exp,abs,floor}=Math;
@@ -13,20 +15,25 @@ export function swellY(x,z,t,wave,map){
   const v=d/(d>0?3.5:6.5);
   const lip=exp(-v*v)-.19*exp(-((d-6)**2)/24)+.34*exp(-((d+16)**2)/39);
   const roll=.093*sin(.31*z+.13*x-1.78*t)+.06*cos(.43*x-.16*z-1.22*t);
-  return wave*power*(lip*(.97+.16*sin(.16*x-.67*t))+roll);
+  const extra=mixedSeas&&map!=='classic'?crossHeight(x,z,t):0;
+  return wave*power*(lip*(.97+.16*sin(.16*x-.67*t))+roll+extra);
 }
 export const swellGLSL=`
   float crestDistance(vec2 p,float t){
     float lane=p.y+86.-t*11.6+3.4*sin(.119*p.x+.41*t)+1.4*cos(.22*p.x-.18*t);
     return mod(lane+86.,172.)-86.;
   }
-  float swellY(vec2 p,float t,float wave,float map){
+  float primarySwell(vec2 p,float t,float wave,float map){
     float d=crestDistance(p,t);
     float power=map<.5?.29:(map>1.5?3.87:1.55);
     float v=d/(d>0.?3.5:6.5);
     float lip=exp(-v*v)-.19*exp(-(d-6.)*(d-6.)/24.)+.34*exp(-(d+16.)*(d+16.)/39.);
     float roll=.093*sin(.31*p.y+.13*p.x-1.78*t)+.06*cos(.43*p.x-.16*p.y-1.22*t);
     return wave*power*(lip*(.97+.16*sin(.16*p.x-.67*t))+roll);
+  }
+  ${mixedSeas?crossGLSL:''}
+  float swellY(vec2 p,float t,float wave,float map){
+    return primarySwell(p,t,wave,map)${mixedSeas?'+crossSurface(p,t,wave,map).x':''};
   }
 `;
 export function rideWave(m,p,dt){

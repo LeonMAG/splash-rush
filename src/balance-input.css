@@ -1,26 +1,22 @@
-/* Right thumb, one row above Jump. Keep left/right physical in RTL locales. */
-#touch #leanTouch{display:none}
-.openSea #touch #leanTouch{
-  --thumb:28px;display:block;pointer-events:auto;appearance:none;-webkit-appearance:none;
-  width:clamp(96px,24vh,126px);height:44px;margin:0;padding:0 3px;border-radius:22px;
+/* Right thumb, one row above Jump. Keep the physical axes fixed in RTL. */
+#touch #leanTouch{
+  display:grid;place-items:center;pointer-events:auto;user-select:none;
+  width:clamp(98px,25vh,138px);height:clamp(62px,16vh,90px);margin:0;padding:0;
   right:calc(8% + clamp(58px,15vh,100px));bottom:calc(12% + clamp(58px,15vh,100px));
-  background:#03194cc9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 40'%3E%3Cpath fill='none' stroke='%2374eeff' stroke-width='3' stroke-linejoin='round' stroke-linecap='round' d='m19 14-7 6 7 6m52-12 7 6-7 6M45 6v28'/%3E%3C/svg%3E") center/100% 100% no-repeat
+  border-radius:50%;border-color:#86eaffc4;
+  background:#03194cc9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 124 80'%3E%3Cpath fill='none' stroke='%2374eeff' stroke-width='3' stroke-linejoin='round' stroke-linecap='round' d='m17 34-6 6 6 6m90-12 6 6-6 6M56 14l6-6 6 6M56 66l6 6 6-6'/%3E%3Cpath stroke='%2374eeff' stroke-opacity='.42' stroke-width='2' d='M25 40h74M62 19v42'/%3E%3C/svg%3E") center/100% 100% no-repeat
 }
-.openSea.autoLean #touch #leanTouch{display:none}
-#leanTouch::-webkit-slider-thumb{
-  appearance:none;-webkit-appearance:none;width:var(--thumb);height:var(--thumb);
-  background:var(--acid);border:2px solid white;border-radius:50%
+#leanTouch i{
+  width:clamp(19px,5vh,28px);aspect-ratio:1;border:2px solid white;
+  background:var(--acid);border-radius:50%;pointer-events:none
 }
-#leanTouch::-moz-range-thumb{
-  width:var(--thumb);height:var(--thumb);background:var(--acid);border:2px solid white;border-radius:50%
-}
-.openSea.touch #stage{bottom:calc(12% + clamp(58px,15vh,100px) + 52px)}
+.touch #stage{bottom:calc(12% + clamp(58px,15vh,100px) + clamp(62px,16vh,90px) + 8px)}
 @media(max-width:410px) and (orientation:portrait){
-  .openSea #touch #stick{width:min(33vw,22vh)}
-  .openSea #touch :is(#boost,#leap){width:min(25vw,15vh)}
-  .openSea #touch #leap{right:calc(6% + min(25vw,15vh))}
-  .openSea #touch #itemTouch{width:min(23vw,13vh);height:min(23vw,13vh);bottom:calc(6% + min(25vw,15vh))}
-  .openSea #touch #leanTouch{width:28vw;right:32%;bottom:calc(12% + min(25vw,15vh))}
+  #touch #stick{width:min(33vw,22vh)}
+  #touch :is(#boost,#leap){width:min(25vw,15vh)}
+  #touch #leap{right:calc(6% + min(25vw,15vh))}
+  #touch #itemTouch{width:min(23vw,13vh);height:min(23vw,13vh);bottom:calc(6% + min(25vw,15vh))}
+  #touch #leanTouch{width:28vw;height:max(58px,18vw);right:32%;bottom:calc(12% + min(25vw,15vh))}
 }
 /* Coasting and braking are separate gestures, even with no physical pad. */
 #touch #brakeTouch{

@@ -1,17 +1,25 @@
 // Fixed-step hull dynamics. Positive bank puts the rider's right rail down.
 // The right stick applies torque in the craft's frame, independently of yaw.
 import {CREST_WINDOW,perfectCrest,resetReverse,usesHelm} from './drive.js';
-import {crestDistance,swellY} from './swell.js';
+import {crestDistance,crossing,swellY} from './swell.js';
 
 const {sin,cos,abs,min,max,hypot,exp,atan2,sign}=Math;
 const clip=(v,r)=>max(-r,min(r,v));
 export const LIMIT=62*Math.PI/180;
+const PITCH_LIMIT=78*Math.PI/180;
+// In the rider's frame right is +X and pulling back raises the bow (+Y).
+// Keep the full length outside the ellipse so a HUD can clamp its own dot.
+export function attitude(p){
+  const x=(p.bank??0)/LIMIT,y=(p.pitch??0)/PITCH_LIMIT;
+  return {x,y,risk:hypot(x,y)};
+}
 export {OUT_TIME} from './ejection.js';
 export function resetBalance(p){
   resetReverse(p);
-  Object.assign(p,{bank:0,bankRate:0,pitch:0,pitchRate:0,landing:0,lean:0,
+  Object.assign(p,{bank:0,bankRate:0,pitch:0,pitchRate:0,landing:0,lean:0,trim:0,
     jumpAt:-Infinity,crestAt:-Infinity,trickAt:-Infinity,lift:0,kickTime:0,
     fallSide:1,fallForce:0,fallHeight:0,bankHit:0,crest:undefined,surf:0,
+    crossCrest:undefined,lastVx:undefined,lastVz:undefined,
     turnLoad:0,carve:0,exposure:0,disturbance:0,correction:0,atLimit:0,
     counterTime:0,saved:0,lastWater:undefined,waterSpeed:0,botLean:0,correctAt:0,sprayAt:0});
 }
@@ -20,9 +28,15 @@ export function resetBalance(p){
 // can cause a fall. The right stick transfers weight on the ski's own axes.
 export function rockHull(m,p,impulse){
   if(p.out>0||p.shield>0||p.safe>0)return;
-  const roll=impulse*(1+.78*p.exposure-.26*p.carve)/m.driveStats.stability;
+  const roll=impulse*(1+.78*p.exposure-.26*p.carve)/(m.driveStats.stability??1);
   p.bankRate=clip(p.bankRate+roll,10);
   if(abs(roll)>1.65)p.disturbance=.76;
+}
+
+function rockPitch(m,p,impulse){
+  if(p.out>0||p.shield>0||p.safe>0)return;
+  const inertia=(p.titan>0?.6:1)/(m.driveStats.stability??1);
+  p.pitchRate=clip(p.pitchRate+impulse*inertia,7);
 }
 
 // Only the incoming ball's velocity along the contact normal transfers
@@ -30,11 +44,24 @@ export function rockHull(m,p,impulse){
 export function ballRoll(m,p,b,nx,nz){
   const incoming=-b.vx*nx-b.vz*nz;
   if(incoming<14||p.bankHit>0||p.shield>0||p.safe>0)return;
+  const ahead=-nx*sin(p.angle)-nz*cos(p.angle);
+  rockPitch(m,p,-ahead*min(4.5,(incoming-14)*.145));
   const side=-nx*cos(p.angle)+nz*sin(p.angle);
   if(abs(side)<.35)return;
   const force=min(5.5,(incoming-14)*.185)*side*(p.titan>0?.6:1);
   rockHull(m,p,force);
   p.bankHit=.16;
+}
+
+function setStick(p,a,cpu,assisted,wet,target){
+  // Share one stick's travel between the axes, including keyboard diagonals.
+  const x=Number.isFinite(a.lean)?a.lean:0,y=Number.isFinite(a.trim)?a.trim:0;
+  const scale=(assisted?.45:1)/max(1,hypot(x,y));
+  p.trim=cpu||assisted&&wet?0:y*scale;
+  if(cpu)p.lean=wet||p.disturbance?p.botLean:0;
+  else if(assisted&&p.correction)p.lean=.41*p.correction;
+  else if(assisted&&wet)p.lean=.38*target;
+  else p.lean=x*scale;
 }
 
 function readLean(m,p,a,dt,speed,wet){
@@ -48,15 +75,60 @@ function readLean(m,p,a,dt,speed,wet){
   const target=wet?clip(p.turn*1.72,1)*pace:0;
   const rate=abs(target)>abs(p.turnLoad)?23:6.4;
   p.turnLoad+=(target-p.turnLoad)*(1-exp(-rate*dt));
-  // The assist drives only the same lean input a rider could supply.
-  // Leave the final part of the carve to manual control.
-  if(m.ride==='assist'&&usesHelm(m,p)){
-    p.lean=p.correction ? .41*p.correction : .38*target;
-  }else p.lean=cpu?p.botLean:clip(Number.isFinite(a.lean)?a.lean:0,1);
+  setStick(p,a,cpu,m.ride==='assist'&&usesHelm(m,p),wet,target);
   const inside=sign(p.turnLoad)*p.lean;
   const commitment=max(0,min(1,(inside-.1)/.60));
   p.carve=wet&&p.turn*p.lean>0?abs(p.turnLoad)*commitment:0;
   p.exposure=abs(p.turnLoad)*(1-.88*commitment);
+}
+
+// On release, the righting torque brings the hull back towards its flight
+// path. Full deflection can invert it. Crossing the landing limit in the
+// air is recoverable until the hull actually meets the next surface.
+function airRate(angle,rate,input,limit,level,dt){
+  const target=input*limit-angle*level*(1-.82*abs(input));
+  return rate+(clip(target,limit)-rate)*(1-exp(-17*dt));
+}
+
+function airBank(p,stats,dt){
+  p.bankRate=airRate(p.bank,p.bankRate,p.lean,stats.airRoll??4.8,stats.airRighting??4.6,dt);
+  p.bank=clip(p.bank+p.bankRate*dt,Math.PI);
+}
+
+function airPitch(p,stats,dt,path){
+  p.pitchRate=airRate(p.pitch-path,p.pitchRate,-p.trim,stats.airPitch??4.1,stats.airRighting??4.6,dt);
+  p.pitch=clip(p.pitch+p.pitchRate*dt,Math.PI);
+}
+
+function steerJet(p,stats,dt,cs,sn,speed){
+  // Keep the jet's horizontal momentum budget and divert thrust towards
+  // the low rail. Even a vertical bow cannot cancel 22 m/s² of gravity.
+  const bank=sin(p.bank)*abs(p.lean);
+  const strafe=bank*(stats.airStrafe??16)*dt;
+  if(strafe&&speed){
+    const vx=p.vx+cs*strafe,vz=p.vz-sn*strafe;
+    const scale=speed/max(speed,hypot(vx,vz));
+    p.vx=vx*scale;p.vz=vz*scale;
+  }
+  p.vy+=sin(p.pitch)*abs(p.trim)*clip(stats.airLift??8,11)*dt;
+}
+
+// Classic shares the SR-18 jet and right-stick controls. Its pool has
+// no breaker impulses or ejection rule, so every landing self-rights.
+export function classicAir(p,a,stats,dt,m){
+  if(p.y===0&&p.vy===0){
+    p.trim=p.lean=p.pitchRate=p.bankRate=0;
+    const level=exp(-dt*13);
+    p.bank*=level;p.pitch*=level;
+    return;
+  }
+  const cpu=m&&p.id!==0&&!(p.id===1&&m.local);
+  setStick(p,a,cpu,m?.ride==='assist'&&usesHelm(m,p),false,0);
+  const cs=cos(p.angle),sn=sin(p.angle);
+  const front=-sn*p.vx-cs*p.vz;
+  if(p.boost)steerJet(p,stats,dt,cs,sn,hypot(p.vx,p.vz));
+  airBank(p,stats,dt);
+  airPitch(p,stats,dt,clip(atan2(p.vy,max(12,abs(front)))*.62,.49));
 }
 
 function resolveRoll(m,p,dt,heel,protectedHull){
@@ -64,6 +136,12 @@ function resolveRoll(m,p,dt,heel,protectedHull){
   if(protectedHull){
     p.bank*=exp(-dt*13);p.bankRate=p.exposure=0;
     p.correction=p.counterTime=p.atLimit=p.disturbance=0;
+    return false;
+  }
+  // Keep the existing rescue window if a breaker or collision threw
+  // the rider off balance. A voluntary aerial bank has no such timer.
+  if(p.y>0&&!p.disturbance&&!p.atLimit&&!p.correction){
+    airBank(p,m.driveStats,dt);
     return false;
   }
   const was=p.correction;
@@ -113,6 +191,15 @@ function resolveRoll(m,p,dt,heel,protectedHull){
 export function rideHull(m,p,a,dt){
   const t=m.time,cs=cos(p.angle),sn=sin(p.angle);
   const x=p.x,z=p.z,front=-sn*p.vx-cs*p.vz,speed=hypot(p.vx,p.vz);
+  const stats=m.driveStats;
+  // Project collision deceleration in the current hull frame. A change of
+  // heading alone cannot create a pitch impulse. Smaller ball impulses
+  // already enter through ballRoll at the moment of contact.
+  if(p.impact>0&&p.lastVx!==undefined){
+    const delta=front+sn*p.lastVx+cs*p.lastVz;
+    if(abs(delta)>5)rockPitch(m,p,clip(.19*delta,4.2));
+  }
+  p.lastVx=p.vx;p.lastVz=p.vz;
   const ocean=m.map==='storm',lake=m.map==='lagoon';
   const w=m.wave;
   const height=(right,forward)=>swellY(x+cs*right-sn*forward,z-sn*right-cs*forward,t,w,m.map);
@@ -132,28 +219,37 @@ export function rideHull(m,p,a,dt){
   const grace=t<m.breakerGrace;
   const passing=w&&!lake&&!grace&&old!==undefined&&abs(d-old)<3&&
     ((old>0&&d<=0)||(old<0&&d>=0));
+  const packet=crossing(p,x,z,t,w,m.map);
   const protectedHull=p.shield>0||p.safe>0;
-  const onWater=p.y<.035&&p.vy<=0;
+  const onWater=p.y===0&&p.vy===0;
   readLean(m,p,a,dt,speed,onWater);
-  if(passing){
+  if(passing||packet&&w&&!lake&&!grace&&water>.32){
     // Beam seas hit harder than a bow-on approach. An early manual jump
     // clears the lip. Heading against the breaker yields the highest arc.
-    const beam=clip(-sn-.38*cs*cos(.119*x+.41*t)+.26*cs*sin(.22*x-.18*t),1);
-    if(onWater)rockHull(m,p,beam*(ocean?7.4:2.7)*(p.titan>0?.68:1));
+    const beam=passing?clip(-sn-.38*cs*cos(.119*x+.41*t)+.26*cs*sin(.22*x-.18*t),1):
+      cs*packet.nx-sn*packet.nz;
+    const strength=passing?1:packet.strength;
+    if(onWater){
+      rockHull(m,p,beam*strength*(ocean?7.4:2.7)*(p.titan>0?.68:1));
+      const head=passing?cs:sn*packet.nx+cs*packet.nz;
+      rockPitch(m,p,head*strength*(ocean?1.5:.65));
+    }
     if(!onWater&&speed>4&&water>.32&&t-p.jumpAt<=CREST_WINDOW+1e-8){
       perfectCrest(m,p);
     }else if(!onWater){
       p.surf=1.1;p.tank=min(100,p.tank+25);
       m.emit('surf',p.id,p);
     }else if(speed>4&&water>.32){
-      const cross=min(1,abs((d-old)/dt)/24);
-      const launch=(ocean?3.8:2.45)+.105*min(32,speed)+.12*max(0,climb)+cross;
+      const approach=passing?(d-old)/dt:p.vx*packet.nx+p.vz*packet.nz-packet.speed;
+      const cross=min(1,abs(approach)/24);
+      const launch=((ocean?3.8:2.45)+.105*min(32,speed)+.12*max(0,climb)+cross)*Math.sqrt(strength);
       p.crestAt=t;p.vy=min(10,launch);p.canFlip=true;p.jumpLock=.23;p.surf=.72;
       p.pitchRate+=.83;
       m.emit('surf',p.id,p);
     }
   }
   if(p.y>0||p.vy!==0){
+    if(p.boost&&!protectedHull)steerJet(p,stats,dt,cs,sn,speed);
     // y is the usable clearance above the local surface. Integrate the
     // airborne trajectory in world space so the falling wave cannot pull
     // a jumping craft down with it.
@@ -167,8 +263,12 @@ export function rideHull(m,p,a,dt){
       p.landing=min(1,hit/12);
       if(!grace)rockHull(m,p,clip(heel*hit*.25,2.8));
       p.pitchRate-=p.landing*1.35;
-      p.y=p.vy=0;p.canFlip=false;p.lift=0;
+      p.y=p.vy=0;p.canFlip=false;p.lift=0;p.jumpLock=.1;
       p.crestAt=p.jumpAt=-Infinity;
+      if(!protectedHull&&!p.atLimit&&attitude(p).risk>=1){
+        p.trickAt=-Infinity;
+        return true;
+      }
       if(Number.isFinite(p.trickAt)){
         p.trickAt=-Infinity;
         p.kickTime=.32;
@@ -177,11 +277,17 @@ export function rideHull(m,p,a,dt){
       m.emit('splash',p.id,p);
     }
   }
-  // Pitch follows the ramp on contact and velocity in flight.
-  const goal=p.y>.03?clip(atan2(p.vy,max(12,abs(front)))*.62,.49):
-    clip(slope*.76+.045*min(1,speed/19)-p.landing*.14,.55);
-  p.pitchRate=clip(p.pitchRate+dt*(105*(goal-p.pitch)-15*p.pitchRate),4);
-  p.pitch=clip(p.pitch+p.pitchRate*dt,.65);
+  const path=clip(atan2(p.vy,max(12,abs(front)))*.62,.49);
+  if(p.y>0&&!protectedHull){
+    airPitch(p,stats,dt,path);
+  }else{
+    // The full waterline resists fore/aft rotation much more strongly
+    // than the short span between the rails resists roll.
+    const trim=protectedHull?0:p.trim*(stats.waterTrim??.22);
+    const goal=p.y>0?path:clip(slope*.76+.045*min(1,speed/19)-p.landing*.14-trim,.55);
+    p.pitchRate=clip(p.pitchRate+dt*(105*(goal-p.pitch)-15*p.pitchRate),4);
+    p.pitch=clip(p.pitch+p.pitchRate*dt,.65);
+  }
   return resolveRoll(m,p,dt,grace||p.y>.03?0:heel,protectedHull);
 }
 

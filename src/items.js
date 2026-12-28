@@ -15,6 +15,7 @@ export const ITEMS={
   titan:{name:t("Titan","Titán","Titan","Titã","Titan","Титан","巨人","タイタン","거인","عملاق"),duration:6},
   ram:{name:t("Ram","Ariete","Bélier","Aríete","Rammbock","Таран","冲撞","体当たり","돌진","نطاح"),duration:6},
   pulse:{name:t("Pulse","Pulso","Impulsion","Pulso","Impuls","Импульс","脉冲","パルス","펄스","نبضة"),duration:5},
+  spring:{name:t("Super jump","Supersalto","Super saut","Supersalto","Supersprung","Суперпрыжок","超级跳跃","スーパージャンプ","슈퍼 점프","قفزة خارقة"),duration:8},
   magnet:{name:t("Magnet","Imán","Aimant","Ímã","Magnet","Магнит","磁铁","マグネット","자석","مغناطيس"),duration:6}
 };
 // All times are in simulation seconds, never wall-clock milliseconds. The
@@ -23,9 +24,14 @@ export const ROLL_STOPS=Object.freeze([0,8,16,25,34,44,55,67,81,98,120].map(t=>t
 export const ROLL_TIME=ROLL_STOPS[ROLL_STOPS.length-1],LAND_TIME=.53;
 export const FOOTBALL_DROPS=40,RISE_TIME=.75;
 const FIRST_DROP=20,FASTEST_DROP=8;
-const choices=[['turbo','titan','pulse','shield'],Object.keys(ITEMS),['turbo','shield'],[]];
+const choices=[['turbo','titan','pulse','shield'],Object.keys(ITEMS).filter(k=>k!=='spring'),['turbo','shield'],[]];
 const calmChoices=[['turbo','titan','pulse'],choices[1],['turbo'],[]];
-export const itemPool=(mode,map,waves,balance=false)=>(waves&&(map==='storm'||balance&&map==='coast')?choices:calmChoices)[mode];
+const withSpring=list=>list.map(pool=>pool.length?[...pool,'spring']:pool);
+const rough=withSpring(choices),calm=withSpring(calmChoices);
+export function itemPool(mode,map,waves,balance=false){
+  const sea=waves&&(map==='storm'||balance&&map==='coast');
+  return (balance?(sea?rough:calm):(sea?choices:calmChoices))[mode];
+}
 const {hypot,abs,min,max,sin,cos}=Math;
 const clip=(x,r)=>max(-r,min(r,x));
 const disabled=p=>p.out>0||p.tumble>0;
@@ -122,7 +128,7 @@ function breakCrate(m,d,owner){
 
 function stop(p){
   if(p.active==='turbo')p.overdrive=0;
-  p.active='';p.itemTime=p.shield=p.ram=p.titan=p.magnet=p.pulse=0;
+  p.active='';p.itemTime=p.shield=p.ram=p.titan=p.magnet=p.pulse=p.spring=0;
 }
 
 export function setupItems(m){

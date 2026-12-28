@@ -87,7 +87,9 @@ export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
       const runUp=(target-forward)*(1-exp(-stats.runUp*dt*grip));
       pull=max(launch,runUp);
     }else pull=(target-forward)*(1-exp(-gain*dt*grip));
-    const limit=cruise*dt*(p.boost?stats.boostAcceleration:stats.acceleration)*grip;
+    // Closing a reverse slide uses the brake before forward run-up.
+    const braking=wet&&helm&&forward<0;
+    const limit=cruise*dt*(p.boost||braking?stats.boostAcceleration:stats.acceleration)*grip;
     next+=max(-limit,min(limit,pull));
   }else next*=exp(-coast*dt);
   // A crest landing delivers a short, fuel-free pulse along the bow.
@@ -117,11 +119,17 @@ export function perfectCrest(m,p){
 export function jumpHull(m,p,a,dt){
   const pressed=a.jump&&!p.held;
   const late=pressed&&m.time-p.crestAt<=CREST_WINDOW+1e-8&&p.canFlip;
-  const start=pressed&&p.jumpLock<=0&&p.y<.03&&p.vy<=0;
+  const start=pressed&&p.jumpLock<=1e-8&&p.y===0&&p.vy===0;
   if(start||late){
-    p.canFlip=m.open||m.mode===1;
+    p.canFlip=true;
     p.jumpAt=m.time;
-    p.vy=max(8.15,p.vy);
+    const superJump=p.active==='spring'&&p.itemTime>0;
+    p.vy=max(m.driveStats.jumpSpeed,p.vy);
+    if(superJump){
+      p.vy+=m.driveStats.jumpBonus;
+      p.active='';p.spring=p.itemTime=0;
+      m.emit('spring',p.id,p);
+    }
     p.jumpLock=.69;p.kick=.78;p.lift=HOLD_TIME;
     if(late)perfectCrest(m,p);
     else m.emit('jump',p.id,p);
@@ -129,7 +137,9 @@ export function jumpHull(m,p,a,dt){
   // Release cuts the jet immediately, never the existing upward momentum.
   if(!a.jump||p.vy<=0)p.lift=0;
   if(p.lift>0){
-    p.vy+=min(dt,p.lift)*22;
+    // A wave can already have supplied most of the takeoff velocity.
+    const jet=Number.isFinite(p.trickAt)?27:m.driveStats.jumpJet;
+    p.vy+=min(dt,p.lift)*jet;
     p.lift=p.lift>dt+1e-8?p.lift-dt:0;
   }
   return start||late;

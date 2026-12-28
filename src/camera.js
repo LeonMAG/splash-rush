@@ -332,7 +332,7 @@ export function createReplay(){
   }
   function interpolate(a,b,k){
     const dst={...a};
-    for(const key of ['x','y','z','vx','vy','vz','turn','impact','bank','pitch','lean','landing','hot','spin','curve']){
+    for(const key of ['x','y','z','vx','vy','vz','turn','impact','bank','pitch','lean','trim','landing','hot','spin','curve']){
       if(key in a)dst[key]=mix(a[key],b[key],k);
     }
     if('angle' in a)dst.angle=a.angle+atan2(sin(b.angle-a.angle),cos(b.angle-a.angle))*k;

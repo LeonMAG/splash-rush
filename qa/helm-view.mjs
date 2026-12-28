@@ -59,7 +59,7 @@ try{
     assert.equal(await page.evaluate(()=>lab.match.ride),'assist');
     await page.evaluate(()=>{document.querySelector('#resume').click();lab.step(0);});
     assert.equal(await page.evaluate(()=>lab.match.time),time);
-    assert.equal(await page.locator('#leanTouch').isVisible(),false);
+    assert.equal(await page.locator('#leanTouch').isVisible(),touch);
     await page.keyboard.press('v');
     assert.equal(await page.evaluate(()=>lab.match.ride),'map');
     await page.keyboard.press('v');

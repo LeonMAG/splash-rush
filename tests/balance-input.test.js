@@ -251,3 +251,103 @@ test('Custom item and brake remain exclusive when upgrading a controller',t=>{
   assert.deepEqual([c.brake,c.item,c.boost],[0,true,false]);
   assert.equal(input.itemKey(0),'LT');
 });
+
+test('Right stick up applies positive trim without changing the bars, brake or throttle',()=>{
+  const p=pad(),{map}=preset(p);
+  p.axes[0]=-.7;p.axes[1]=.9;p.axes[2]=.595;
+  p.buttons[6].value=.2;p.buttons[7].value=.75;
+  for(const [y,trim] of [[-1,1],[-.595,.5],[-.19,0],[0,0],[.1,0],[.595,-.5],[1,-1]]){
+    p.axes[3]=y;
+    const c=decode(p,map);
+    assert.ok(Math.abs(c.trim-trim)<1e-8);
+    assert.ok(Math.abs(c.lean-.5)<1e-8);
+    assert.deepEqual([c.helmX,c.z,c.brake,c.throttle],[-.7,.9,.2,.75]);
+  }
+});
+test('Both right stick axes stay clear of signed triggers on raw profiles',()=>{
+  for(const [id,axes,l,r,x,y] of [
+    ['Xbox XInput',[0,0,-1,0,0,-1,0,0],2,5,3,4],
+    ['GameSir Nova Lite',[0,0,-1,0,0,.8],2,5,3,4],
+    ['GameSir Nova Lite',[0,0,0,-1,-1,-1],4,5,2,3],
+    ['DualSense',[0,0,0,-1,-1,0],3,4,2,5],
+    ['DualSense',[0,0,0,-1,.3,0],3,4,2,5],
+    ['DualShock 4',[0,0,0,.6,-1,0],3,4,2,5]
+  ]){
+    const p=pad(id,'',axes,11),{map}=preset(p);
+    for(const v of [-1,0,1]){
+      p.axes[x]=-v;p.axes[y]=-v;p.axes[l]=v;p.axes[r]=-v;
+      const c=decode(p,map);
+      assert.deepEqual([c.lean,c.trim,c.brake,c.throttle],[v===0?0:-v,v,(1+v)/2,(1-v)/2],id);
+    }
+  }
+});
+test('Ambiguous right sticks can learn trim directions and a nonzero neutral point',()=>{
+  const p=pad('USB Joystick','',[0,0,0,.2,0,0,0,0,0,3.28],12),{map}=preset(p);
+  p.axes[3]=-1;assert.equal(decode(p,map).trim,0);
+  map.leanForward=['-3/0.2'];map.leanBack=['+3/0.2'];
+  for(const [value,expected] of [[-1,1],[.2,0],[1,-1]]){
+    p.axes[3]=value;assert.equal(decode(p,map).trim,expected);
+  }
+  map.leanForward=['b10'];p.axes[3]=.2;p.buttons[10].pressed=true;
+  assert.equal(decode(p,map).trim,1);
+});
+test('Earlier right stick bindings retain priority when adding trim',t=>{
+  const p=pad(),saved=preset(p).map;
+  delete saved.leanForward;delete saved.leanBack;
+  saved.item=['-3/0'];
+  const {input}=inputs(t,[p],saved);
+  p.axes[3]=-1;input.poll();
+  const c=input.read(0,false);
+  assert.ok(c.item);assert.equal(c.trim,0);
+  p.axes[3]=1;input.poll();assert.equal(input.read(0,false).trim,-1);
+});
+test('Saved signed pedals keep the entire axis when upgrading to two-axis balance',t=>{
+  const p=pad(),saved=preset(p).map;
+  delete saved.leanForward;delete saved.leanBack;
+  saved.brake=['+3/-1'];
+  const {input}=inputs(t,[p],saved);
+  for(const v of [-1,0,1]){
+    p.axes[3]=v;input.poll();
+    const c=input.read(0,false);
+    assert.equal(c.trim,0);assert.equal(c.brake,(v+1)/2);
+  }
+});
+test('Solo IJKL and both local keyboard layouts aim independently of throttle and jump',t=>{
+  const {input,key}=inputs(t);
+  const solo=()=>input.read(0,false,false,true);
+  for(const [code,x,y] of [['KeyI',0,1],['KeyK',0,-1],['KeyJ',-1,0],['KeyL',1,0]]){
+    key(code);
+    const c=solo();
+    assert.deepEqual([c.lean,c.trim,c.helmX,c.throttle,c.brake],[x,y,0,0,0]);
+    key(code,false);
+  }
+  key('KeyW');key('KeyL');key('KeyI');key('Space');
+  const c=solo();
+  assert.ok(c.jump&&c.throttle===1&&c.helmX===0);
+  assert.ok(Math.abs(c.lean-Math.SQRT1_2)<1e-8&&c.trim===c.lean);
+  input.clear();
+  key('KeyT');key('KeyH');
+  assert.equal(input.read(0,true).trim,1);assert.equal(input.read(1,true).trim,-1);
+  assert.equal(input.read(0,false,true).trim,0);
+  key('KeyT',false);key('KeyH',false);key('KeyG');key('KeyU');
+  assert.equal(input.read(0,true).trim,-1);assert.equal(input.read(1,true).trim,1);
+  input.clear();
+  assert.equal(solo().trim,0);
+});
+test('The touch oval normalizes diagonals and keeps its pointer during a second jump',t=>{
+  const {input,$}=inputs(t);
+  const oval=$('leanTouch'),point=(pointerId,clientX,clientY)=>({pointerId,clientX,clientY,preventDefault(){}});
+  oval.getBoundingClientRect=()=>({left:10,top:15,width:140,height:80});
+  oval.onpointerdown(point(1,80,31));
+  $('leap').onpointerdown(point(2,0,0));
+  oval.onpointerdown(point(3,10,95));
+  let c=input.read(0,false);
+  assert.deepEqual([c.lean,c.trim,c.jump],[0,1,true]);
+  oval.onpointermove(point(1,150,95));
+  c=input.read(0,false);
+  assert.ok(c.lean>0&&c.trim<0&&Math.abs(Math.hypot(c.lean,c.trim)-1)<1e-8);
+  oval.onpointerup(point(1,150,95));
+  c=input.read(0,false);assert.deepEqual([c.lean,c.trim],[0,0]);
+  oval.onpointerdown(point(5,80,79));input.clear();
+  assert.equal(input.read(0,false).trim,0);
+});

@@ -8,7 +8,7 @@ Run `npm ci`, `npm test` and `npm run build` from the repository root. Installin
 
 ## Engine choices
 
-[Three.js and WebGL 2](https://threejs.org/docs/pages/WebGLRenderer.html) render the arena. [Jolt WebAssembly](https://github.com/jrouwe/JoltPhysics.js) handles towers and the football, including continuous collision detection against obstacles. The game calculates spin, jets, waves and simultaneous rider contacts. Volleyball uses a parabola with lateral forces shared by the landing marker and opponents. A traveling breaker gives players a predictable cue at lower computational cost than simulating a volume of fluid.
+[Three.js and WebGL 2](https://threejs.org/docs/pages/WebGLRenderer.html) render the arena. [Jolt WebAssembly](https://github.com/jrouwe/JoltPhysics.js) handles towers and the football, including continuous collision detection against obstacles. The game calculates spin, jets, waves and simultaneous rider contacts. Volleyball uses a parabola with lateral forces shared by the landing marker and opponents. The main game uses a traveling breaker. The SR-18 trial adds [waves that cross it](air-control.md#reading-crossed-waves). Physics and rendering sample the same surface.
 
 Simulation runs at 120 Hz independently of rendering. Rendering follows the display and can lower resolution under load. Replays use an 84-sample ring buffer of ball and rider positions. The game records no video. The framing test checks projected positions without testing occlusion.
 
@@ -18,7 +18,7 @@ Use [hardware measurements](https://github.com/LeonMAG/splash-rush/issues/11) an
 
 | Modules in [src](../src/) | Responsibilities |
 | --- | --- |
-| archipelago, horizon, seascape, swell | Open venues, scenery, jets, water, buoyancy and capsizing |
+| archipelago, horizon, seascape, swell, [cross-seas](../src/cross-seas.js) | Open venues, scenery, jets, water, buoyancy and capsizing |
 | ball-physics, open-ball, football, pitch | Jolt, goals, impacts, tricks, tactics and dimensions |
 | items, drop-view, voyage | Inventory, takedowns, destinations and indicators |
 | siege, siege-art, demolition | Forts, armor, charges, destruction, waves and scoring |
@@ -27,7 +27,7 @@ Use [hardware measurements](https://github.com/LeonMAG/splash-rush/issues/11) an
 | navigation, challenges, optimizer | Recast, obstacles, platforms and mesh optimization |
 | fx, sunset, sports-art | Impact effects, sunset lighting and sport illustrations |
 | [craft-stats](../src/craft-stats.js), drive | Per-course speed ranges, SR-18 parameters, acceleration, carving, [braking and reverse](ball-camera.md#switching-views-and-backing-up) and [crest jumps](crest-drive.md) |
-| balance, balance-ui, ejection | Turn load, side impacts, [recovery inputs](handling.md), warnings, falls and respawn |
+| balance, balance-ui, ejection, [aerial](../src/aerial.js) | Turn load, side impacts, [recovery inputs](handling.md), [double jumps and landing risk](air-control.md), warnings, falls and respawn |
 | [ball-camera](../src/ball-camera.js), [net-visibility](../src/net-visibility.js) | [Solo ball tracking](ball-camera.md), joint framing and net transparency |
 | camera, bay | Solo defensive framing and goal visibility in the [SR-18 trial](handling.md#seeing-the-home-goal) |
 | [ride-options](../src/ride-options.js), [heading](../src/heading.js) | Solo steering profiles, control hints and [rider-relative cues](helm.md) |

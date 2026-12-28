@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {preset,decode} from '../src/pads.js';
+import {preset as mappingFor,decode} from '../src/pads.js';
+
+// These profiles cover the original RT-to-boost controls, including when
+// the SR-18 importer reads an existing save. See balance-input for RT gas.
+const preset=p=>mappingFor(p,false);
 const pad=(id,n=17,mapping='')=>({id,mapping,buttons:Array.from({length:n},()=>({pressed:false,value:0})),axes:[0,0,0,0]});
 for(const [id,type,jump] of [['GameSir-Nova Lite','raw',0],['Wireless Controller','ps',1],['Pro Controller','ns',0],['Xbox 360','xbox',0],['USB Joystick','raw',0],['DualSense','standard',0]]){
   test('Profile '+id+' · '+type,()=>{
