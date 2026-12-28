@@ -1,4 +1,5 @@
 import {t} from './i18n.js';
+const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
 // The browser reports logical controls, not the USB or Bluetooth transport.
 const labels={
   left:t("Left", "Izquierda", "Gauche", "Esquerda", "Links", "Влево", "左", "左", "왼쪽", "يسار"),
@@ -11,6 +12,10 @@ const labels={
   pause:t("Pause", "Pausa", "Pause", "Pausa", "Pause", "Пауза", "暂停", "一時停止", "일시 정지", "إيقاف مؤقت"),
   back:t("Back", "Volver", "Retour", "Voltar", "Zurück", "Назад", "返回", "戻る", "뒤로", "عودة"),
   camera:t("Camera", "Cámara", "Caméra", "Câmera", "Kamera", "Камера", "视角", "カメラ", "카메라", "كاميرا")};
+if(balance){
+  labels.leanLeft=t("Lean left", "Inclinar a la izquierda", "Pencher à gauche", "Inclinar à esquerda", "Nach links neigen", "Наклон влево", "向左倾斜", "左に傾く", "왼쪽으로 기울이기", "الميل لليسار");
+  labels.leanRight=t("Lean right", "Inclinar a la derecha", "Pencher à droite", "Inclinar à direita", "Nach rechts neigen", "Наклон вправо", "向右倾斜", "右に傾く", "오른쪽으로 기울이기", "الميل لليمين");
+}
 const names={standard:t("Web standard", "Estándar web", "Standard web", "Padrão web", "Webstandard", "Веб-стандарт", "网页标准", "ウェブ標準", "웹 표준", "معيار الويب"),xbox:'Xbox / XInput',ps:'PlayStation',ns:'Switch',raw:t("Generic / DirectInput", "Genérico / DirectInput", "Générique / DirectInput", "Genérico / DirectInput", "Generisch / DirectInput", "Общий / DirectInput", "通用 / DirectInput", "汎用 / DirectInput", "일반 / DirectInput", "عام / DirectInput")};
 const words={
   dpad: t("D-pad", "Cruceta", "Croix", "Direcional", "Steuerkreuz", "Крестовина", "方向键", "十字キー", "방향 패드", "أزرار الاتجاه"),
@@ -75,6 +80,20 @@ const words={
 const key=p=>'splash.pad.1.'+JSON.stringify([p.id,p.mapping,p.axes.length,p.buttons.length]);
 const button=(p,i)=>Number(!!p.buttons[i]?.pressed||p.buttons[i]?.value>.45);
 const axis=(p,i)=>Number.isFinite(p.axes[i])?p.axes[i]:0;
+// Only the standard mapping promises a particular right stick. Some raw
+// PC profiles interleave two signed triggers with the four stick axes.
+// Leave ambiguous devices unbound so they can be learned in the panel.
+function rollAxis(p,type){
+  const n=p.axes.length;
+  if(n<4)return null;
+  if(type==='standard')return 2;
+  const trigger=i=>axis(p,i)<-.9;
+  if(n>=6&&trigger(2)&&trigger(5))return 3;
+  if(n>=6&&trigger(3)&&trigger(4))return 2;
+  if(type==='xbox'&&(n===6||n===8))return 3;
+  if(n===4||type==='ps'||type==='ns'||/gamesir|nova lite/i.test(p.id))return 2;
+  return null;
+}
 export function preset(p){
   const standard=p.mapping==='standard',id=p.id||'';
   const type=standard?'standard':/dualshock|dualsense|wireless controller|054c|playstation/i.test(id)?'ps':
@@ -94,6 +113,11 @@ export function preset(p){
   if(!standard&&p.buttons.length<=2){map.boost=['b1'];map.back=[];}
   // Some raw drivers report RT as a signed axis, held at -1 when released.
   if(!standard&&axis(p,5)<-.9&&(type==='xbox'||sony||p.axes.length===8))map.boost.push('+5/-1');
+  if(balance){
+    const i=rollAxis(p,type);
+    map.leanLeft=i===null?[]:['-'+i];
+    map.leanRight=i===null?[]:['+'+i];
+  }
   return {type,map};
 }
 function strength(p,s){
@@ -111,13 +135,24 @@ function strength(p,s){
 export function decode(p,map){
   const value=k=>Math.max(0,...map[k].map(s=>strength(p,s)));
   const x=value('right')-value('left'),z=value('down')-value('up');
-  return {x,z,jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
+  // Remap the dead zone continuously so a small correction never starts
+  // with a sudden 19% shove. Keep the existing steering curve intact.
+  const lean=balance?(value('leanRight')-value('leanLeft')):0;
+  return {x,z,lean:Math.sign(lean)*Math.max(0,(Math.abs(lean)-.19)/.81),jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
 }
 function profile(p){
   const base=preset(p);
   try{
     const saved=JSON.parse(localStorage.getItem(key(p)));
     for(const k of Object.keys(labels))if(Array.isArray(saved?.[k])&&saved[k].every(s=>typeof s==='string'))base.map[k]=saved[k];
+    if(balance&&saved){
+      // Earlier saved profiles may use the right stick for another action.
+      // Do not silently add roll to a previously customized control.
+      for(const k of ['leanLeft','leanRight'])if(!Array.isArray(saved[k])){
+        base.map[k]=base.map[k].filter(code=>!Object.entries(base.map).some(([action,codes])=>
+          action!==k&&codes.some(s=>s.split('/')[0]===code)));
+      }
+    }
     if(saved&&!saved.item&&Object.entries(saved).some(([k,v])=>k!=='item'&&v?.includes?.('b4')))base.map.item=[];
   }catch{}
   return {...base,id:key(p),index:p.index};

@@ -33,5 +33,14 @@ try{
  await p.locator('input').fill('0');await p.setViewportSize({width:390,height:844});await snap('mobile');
  await p.click('#play');await p.waitForFunction(()=>parseFloat(document.querySelector('output').value)>.1);
  await p.click('#play');
+ await p.click('#spill');
+ await snap('release');
+ assert.equal(await p.textContent('#clip'),'Ejection');
+ await p.locator('input').fill('10.5');await snap('splash');
+ assert.equal(await p.textContent('#clip'),'Splash');
+ await p.locator('input').fill('11.1');await snap('swim');
+ assert.equal(await p.textContent('#clip'),'Recovery');
+ await p.locator('input').fill('2');
+ assert.equal(await p.getAttribute('#spill','aria-pressed'),'false');
  console.log({near,mid,far,errors});assert.deepEqual(errors,[]);
 }finally{await browser.close();}

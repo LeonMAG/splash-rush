@@ -18,6 +18,10 @@ Release jump, aim and press again in the air to flip. Boost recharges when relea
 
 Reduced motion keeps the flip impulse while removing the visible rotation, introductions, wipes, replays and camera shake. A stationary icon and progress bar replace the roulette.
 
+## Optional SR-18 balance trial
+
+[Try the new handling](https://splashrush.vercel.app/sr18/) on an open map. Steer as usual, then use the right stick to lean against the wave. Keyboard players use **Z / X** and **J / K**. Touch players have a slider above Jump. The [trial guide](balance.md) explains the 62° limit, side impacts and seven-second stabilizer. The rules below describe the main game.
+
 ## Read the water
 
 All six sports share three open venues. Practice on the calm lake. On the coast, crests deflect low balls and a well-timed jump earns up to 25 boost. In the storm, breakers can capsize a rider for 1.12 seconds. Jump them, boost straight through or use protection. The first 1.15 seconds of a kickoff are safe. Special waves can be disabled in Settings. Classic stadiums include Premier's neon bay.

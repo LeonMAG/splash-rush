@@ -272,14 +272,14 @@ const words={
 };
 export function fieldGuide(mode,map,waves){
   if(mode===3)return words.demolition;
-  const list=itemPool(mode>3?1:mode,map,waves);
+  const list=itemPool(mode>3?1:mode,map,waves,typeof __BALANCE__!=='undefined'&&__BALANCE__);
   return words.crates+(list.includes('magnet')?words.magnet:'')+'</p><div class="objectList">'+list.map(k=>'<div>'+icon(k)+'<span><b>'+ITEMS[k].name+'</b> · '+ITEMS[k].duration.toLocaleString(lang)+' s<br>'+desc[k]+'</span></div>').join('')+'</div>';
 }
 // Two slots either side of the cursor keep the belt full at both ends.
 // The belt follows the game clock, including pauses and dropped frames.
 function reel(m,p,reduce){
   if(reduce)return '<div class="reel still">'+icon('mystery')+'</div>';
-  const list=p.rollPool||itemPool(m.mode,m.map,m.waves);
+  const list=p.rollPool||itemPool(m.mode,m.map,m.waves,m.balance);
   const items=list.length===1?[...list,'mystery']:list;
   const winner=items.indexOf(p.item),n=ROLL_STOPS.length-1;
   let strip='';

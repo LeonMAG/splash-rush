@@ -1,3 +1,4 @@
+import {balanceGuide,balanceHint,leanKeys,balanceRules,warning,makeGauge} from './balance-ui.js';
 import {lang,languages,t} from './i18n.js';
 import {translateMenu,languageLabel,modes} from './menu-i18n.js';
 import {copy} from './match-copy.js';
@@ -16,8 +17,11 @@ import {Match,DT,clamp} from './sim.js';
 import {createSound} from './sound.js';
 import {createInputs} from './input.js';
 
+const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
 const $=id=>document.getElementById(id);
 translateMenu();
+if(balance)balanceRules(rules,maps);
+const gauges=balance?[makeGauge($('turbo1')),makeGauge($('turbo2'))]:[];
 const player=t('P','J','J','J','S','И','玩家','P','P','لاعب ');
 const lineup=[5,3,4,0,1,2],timed=()=>mode===2||mode===3;
 const openSea=()=>prefs.map!=='classic';
@@ -125,10 +129,12 @@ function guide(){
   modalOpen('help',copy.controls,`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
   <div class="cells"><span></span><b>${player}1 · ${copy.blue}</b><b>${player}2 · ${copy.coral}</b>
   <span>${copy.steer}</span><span><kbd>WASD</kbd></span><span><kbd>← ↑ ↓ →</kbd></span>
+  ${balance&&openSea()?leanKeys:''}
   <span>Turbo</span><span><kbd>${copy.leftShift}</kbd></span><span><kbd>${copy.rightShift}</kbd></span>
   <span>${copy.jump}</span><span><kbd>${copy.space}</kbd></span><span><kbd>${copy.enter}</kbd></span></div>
   <p>${copy.soloGuide}</p>
   ${openSea()&&[1,4,5].includes(mode)?`<p><strong>${copy.shotHeight}</strong> · ${copy.angleGuide}</p>`:''}
+  ${balance&&openSea()?balanceGuide:''}
   ${openSea()?fieldGuide(mode,prefs.map,prefs.waves):''}
   ${timed()&&openSea()?`<p>${copy.duelGuide}</p>`:''}
   <p>${copy.mapGuide}</p>
@@ -229,8 +235,9 @@ function emit(name,id=0,pos){
     if(name==='loot'&&who&&!m.local&&!pos.rollQueued&&pos.item)noticeFor(ITEMS[pos.item].name+' · ✓',.72);
     if(name==='catch'&&who)noticeFor(copy.aimAndUseAgain,1.38);
     if(name==='knockout'&&(pos.struckBy===0||m.local&&pos.struckBy===1))noticeFor(copy.knockout,.87);
-    if(name==='block'&&who)noticeFor(copy.shield,.63);
-    if(name==='surf'&&who)noticeFor(pos.surf<1?copy.waveCleared:copy.surf25Turbo,.74);
+    if(m.balance&&who&&(name==='capsize'||name==='knockout'))expiry=0;
+    if(name==='block'&&who)noticeFor(m.balance?ITEMS.shield.name:copy.shield,.63);
+    if(name==='surf'&&who&&(!m.balance||pos.surf>=1))noticeFor(pos.surf<1?copy.waveCleared:copy.surf25Turbo,.74);
     if(name==='armor')noticeFor((id?copy.armor+' −'+pos.damage:copy.fortDown)+'  +'+pos.points,.87);
     if(name==='dry')noticeFor(copy.emptyFindABattery,1.3);
     if(name==='ramSlow')noticeFor(copy.ramWithTurbo,1);
@@ -239,7 +246,7 @@ function emit(name,id=0,pos){
   if(name==='clash')noticeFor(copy.clash,.75);
   if(name==='overtime')noticeFor(copy.nextGoalWins,3.5);
   if(name==='go')goUntil=m.time+.48;
-  if(name==='wave')noticeFor(m.open?(m.map==='storm'?copy.breakerJumpOrBoostThrough:copy.waveJumpToRecharge):copy.risingTide,1.35);
+  if(name==='wave')noticeFor(m.balance?warning:m.open?(m.map==='storm'?copy.breakerJumpOrBoostThrough:copy.waveJumpToRecharge):copy.risingTide,1.35);
   if(name==='smash'&&(!m.premier||m.local||id===0))noticeFor(mode===0?(m.b.hot>1?copy.superSpike:copy.spike):copy.shot,.65);
   if(name==='stage')noticeFor(copy.wave+' '+id+' · '+pos.goal+(m.open?' ' + copy.forts+' · ':' ' + copy.blocks+' · ')+pos.limit.toLocaleString(lang)+' s',1.45);
   if(name==='pickup'&&mode===2){
@@ -261,7 +268,7 @@ function start(pass=false){
       m?.dispose();m=null;
       await Promise.all([resortReady,mode===3?prepareDemolition():mode===4?prepareReef(openSea()):null,openSea()&&[1,4,5].includes(mode)?prepareBall():null]);
       view??=createView($('world'));
-      m=new Match({map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
+      m=new Match({balance,map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
       warmBallWorld(m);
       lastLap=1;m.sunset=sunset();notice='';goUntil=expiry=0;
       setFrame(true);view.resize();view.draw(m,0,prefs.wide,prefs.reduce);hud();
@@ -275,6 +282,7 @@ function start(pass=false){
 }
 function turbo(el,p){
   el.classList.toggle('aerial',(m.mode===1||m.open)&&p.canFlip&&p.y>.035&&m.phase==='live');
+  if(m.balance)gauges[p.id](p);
   const n=Math.round(p.tank);el.querySelector('b').textContent=n;el.querySelector('i').style.transform='scaleX('+n/100+')';
   el.style.borderColor=p.boost?'#efff00':'';el.classList.toggle('charged',p.overdrive>0);
 }
@@ -317,8 +325,8 @@ function hud(){
   show('callout',!!title);
   if(title!==pop.textContent){pop.textContent=title;pop.classList.remove('bump');void pop.offsetWidth;pop.classList.add('bump');}
   show('message',m.time<expiry&&!title&&m.phase==='live');say('message',notice);
-  const tip=m.open?(m.local&&m.mode===1?copy.attackDirections:tips[mode]):mode===3&&isTouch?copy.boostIntoTowerBases:m.local&&m.mode===1?copy.attackDirections:modes[mode].hint;
-  show('hint',m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]));say('hint',tip);
+  const tip=m.balance?balanceHint(isTouch&&!m.local,m.local):m.open?(m.local&&m.mode===1?copy.attackDirections:tips[mode]):mode===3&&isTouch?copy.boostIntoTowerBases:m.local&&m.mode===1?copy.attackDirections:modes[mode].hint;
+  show('hint',!(m.balance&&m.ps[0].out>0)&&m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]));say('hint',tip);
   const o=mode===3?m.demolition.target:mode===2?m.circuitState.target:mode===0&&m.showLanding()?m.landing():m.b;
   let arrow=false;
   if(o&&m.phase==='live'&&!m.local&&!prefs.wide){

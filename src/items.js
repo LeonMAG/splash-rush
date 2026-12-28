@@ -1,3 +1,5 @@
+import {broadside,resetBalance,OUT_TIME} from './balance.js';
+import {fallImpact} from './ejection.js';
 import {t} from './i18n.js';
 import {OPEN} from './pitch.js';
 import {openGates} from './circuit.js';
@@ -6,7 +8,8 @@ import {OPEN_REEFS} from './navigation.js';
 // The visual layer only reads these values; rendering cannot reroll an item.
 export const ITEMS={
   turbo:{name:t("Super boost","Superturbo","Superturbo","Superturbo","Superturbo","Супертурбо","超级加速","超ブースト","슈퍼 부스트","توربو فائق"),duration:4.5},
-  shield:{name:t("Shield","Escudo","Bouclier","Escudo","Schild","Щит","护盾","シールド","방패","درع"),duration:7},
+  shield:{name:typeof __BALANCE__!=='undefined'&&__BALANCE__?
+    t("Stabilizer","Estabilizador","Stabilisateur","Estabilizador","Stabilisator","Стабилизатор","稳定器","スタビライザー","안정 장치","مثبّت"):t("Shield","Escudo","Bouclier","Escudo","Schild","Щит","护盾","シールド","방패","درع"),duration:7},
   titan:{name:t("Titan","Titán","Titan","Titã","Titan","Титан","巨人","タイタン","거인","عملاق"),duration:6},
   ram:{name:t("Ram","Ariete","Bélier","Aríete","Rammbock","Таран","冲撞","体当たり","돌진","نطاح"),duration:6},
   pulse:{name:t("Pulse","Pulso","Impulsion","Pulso","Impuls","Импульс","脉冲","パルス","펄스","نبضة"),duration:5},
@@ -19,7 +22,7 @@ export const ROLL_TIME=ROLL_STOPS[ROLL_STOPS.length-1],LAND_TIME=.53;
 export const FOOTBALL_DROPS=40;
 const choices=[['turbo','titan','pulse','shield'],Object.keys(ITEMS),['turbo','shield'],[]];
 const calmChoices=[['turbo','titan','pulse'],choices[1],['turbo'],[]];
-export const itemPool=(mode,map,waves)=>(waves&&map==='storm'?choices:calmChoices)[mode];
+export const itemPool=(mode,map,waves,balance=false)=>(waves&&(map==='storm'||balance&&map==='coast')?choices:calmChoices)[mode];
 const {hypot,abs,min,max,sin,cos}=Math;
 const clip=(x,r)=>max(-r,min(r,x));
 const disabled=p=>p.out>0||p.tumble>0;
@@ -72,13 +75,14 @@ function stop(p){
 export function setupItems(m){
   m.drops=[];m.pads=[];
   m.b.owner=-1;
-  if(m.mode===3)return;
+  if(m.mode===3&&!m.balance)return;
   for(const p of m.ps){
     stop(p);
     Object.assign(p,{item:'',out:0,safe:0,itemHeld:false,heldFor:0,carry:0,
       rollTime:0,rollIndex:0,rollQueued:false,rollFlash:0,
       aimX:0,aimZ:p.id%2?1:-1,struckBy:-1});
   }
+  if(m.mode===3)return;
   const total=m.mode===0?6:m.mode===2?18:FOOTBALL_DROPS;
   for(let i=0;i<total;i++){
     const d={};place(m,d,i);m.drops.push(d);
@@ -86,7 +90,7 @@ export function setupItems(m){
 }
 function choose(m,p,queue){
   // Don't roll a shield in a sport without a capsize or demolition hazard.
-  const pool=itemPool(m.mode,m.map,m.waves);
+  const pool=itemPool(m.mode,m.map,m.waves,m.balance);
   let item=pool[Math.floor(m.random()*pool.length)];
   if(pool.length>1&&p.lastItem===item)item=pool[(pool.indexOf(item)+1+Math.floor(m.random()*(pool.length-1)))%pool.length];
   // Resolve once. The reel is cosmetic and consumes no random numbers.
@@ -116,9 +120,48 @@ function activate(m,p){
   m.emit('use',p.id,p);
 }
 
+// Out-of-play time, splash and re-entry are all driven by the match clock.
+export function capsize(m,p,side,force,by=null){
+  if(p.out>0||p.shield>0||p.safe>0)return;
+  p.struckBy=by?.id??-1;
+  p.out=OUT_TIME;p.fallSide=side<0?-1:1;
+  p.fallForce=min(1,max(.1,force));p.fallHeight=p.y;
+  const impact=fallImpact(p.fallSide,p.fallForce,p.fallHeight);
+  p.sprayAt=OUT_TIME-impact.time;
+  p.sprayX=p.x+cos(p.angle)*impact.x+sin(p.angle)*impact.z;
+  p.sprayZ=p.z-sin(p.angle)*impact.x+cos(p.angle)*impact.z;
+  if(m.b.owner===p.id)release(m,p,true);
+  p.vx=p.vz=p.vy=0;p.boost=p.canFlip=false;p.flip=p.kick=0;
+  stop(p);p.item='';p.rollTime=p.rollFlash=0;p.rollQueued=false;
+  m.emit(by?'knockout':'capsize',p.id,p);
+}
+
+function rollContact(m,p,q,nx,nz,closing){
+  if(closing<3.5||p.safe>0||q.safe>0)return false;
+  const push=broadside(q,p,nx,nz,closing);
+  const reaction=broadside(p,q,-nx,-nz,closing);
+  function transfer(victim,by,amount){
+    if(abs(amount)<.05)return;
+    if(victim.shield>0){
+      if(!victim.bankHit)m.emit('block',victim.id,victim);
+      victim.bankHit=.3;
+    }else if(abs(amount)>9) capsize(m,victim,amount,1,by);
+    else{
+      victim.bankHit=.18;
+      victim.bankRate=clip(victim.bankRate+amount,9);
+    }
+  }
+  transfer(q,p,push);transfer(p,q,reaction);
+  return !!(p.out||q.out);
+}
+
 // Blows only count along a hull's approach direction. A passing rider who
 // happens to graze another craft at speed cannot knock it out from behind.
 export function ramContact(m,p,q,nx,nz,closing){
+  if(m.balance){
+    if(p.id%2===q.id%2||disabled(p)||disabled(q))return false;
+    return rollContact(m,p,q,nx,nz,closing);
+  }
   if(p.id%2===q.id%2||closing<8.5||disabled(p)||disabled(q))return false;
   function attack(a,x,z){
     const along=a.vx*x+a.vz*z;
@@ -150,9 +193,10 @@ export function ramContact(m,p,q,nx,nz,closing){
 function respawn(m,p){
   const s=p.id%2?-1:1;
   let gap=-Infinity,x=0;
-  const z=s*OPEN.z*.7;
-  for(const scale of [0,-.36,.36,-.67,.67]){
-    const start=scale*OPEN.x;
+  const z=s*(m.balance?m.halfZ*.84:OPEN.z*.7);
+  const choices=m.balance?[-.82,.82]:[0,-.36,.36,-.67,.67];
+  for(const scale of choices){
+    const start=scale*(m.balance?m.halfX:OPEN.x);
     if(m.reef&&OPEN_REEFS.some(r=>hypot(r.x-start,r.z-z)<r.r+1.6))continue;
     let d=hypot(start-m.b.x,z-m.b.z);
     for(const q of m.ps)if(p!==q&&!q.out)d=min(d,hypot(start-q.x,z-q.z));
@@ -161,13 +205,19 @@ function respawn(m,p){
   Object.assign(p,{x,z,y:0,vx:0,vy:0,vz:0,angle:s>0?0:Math.PI,
     tank:max(65,p.tank),turn:0,impact:0,boost:false,empty:false,hitLock:0,
     kick:0,jumpLock:0,flip:0,tumble:0,safe:1.55});
+  if(m.balance){
+    resetBalance(p);
+    p.angle=Math.atan2(x,z);
+    p.aimX=-sin(p.angle);p.aimZ=-cos(p.angle);
+    p.held=true;p.struckBy=-1;
+  }
   m.emit('respawn',p.id,p);
 }
 
 function release(m,p,dropped=false){
   const b=m.b;
   b.owner=-1;p.carry=0;
-  const speed=dropped?3:p.boost?75:63;
+  const speed=dropped?3:m.balance?(p.boost?54:45):p.boost?75:63;
   b.vx=speed*p.aimX;b.vz=speed*p.aimZ;b.vy=dropped?3:8.3;
   b.hot=dropped?.13:1.1;b.last=p.id%2;b.curve=0;
   p.hitLock=.29;
@@ -201,8 +251,8 @@ function cpuUse(m,p){
 }
 
 export function stepItems(m,dt,inputs=[]){
-  if(m.mode===3)return;
-  const ps=m.mode===2?[m.ps[0]]:m.ps;
+  if(m.mode===3&&!m.balance)return;
+  const ps=m.mode>=2?[m.ps[0]]:m.ps;
   for(const p of ps){
     const control=human(m,p)?inputs[p.id]:null;
     const press=human(m,p)?!!control?.item:cpuUse(m,p);
@@ -212,6 +262,10 @@ export function stepItems(m,dt,inputs=[]){
     p.safe=max(0,p.safe-dt);
     if(p.out>0){
       p.out=max(0,p.out-dt);
+      if(m.balance&&p.sprayAt>0&&p.out<=p.sprayAt){
+        p.sprayAt=0;
+        m.emit('splash',p.id,{x:p.sprayX,y:0,z:p.sprayZ});
+      }
       if(!p.out)respawn(m,p);
       continue;
     }

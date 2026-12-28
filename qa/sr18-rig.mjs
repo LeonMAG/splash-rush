@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {Matrix4,Quaternion,Vector3} from 'three';
 import {sr18Bundle} from '../tools/sr18-bundle.mjs';
+import {fallImpact} from '../src/ejection.js';
 
 const world=(node,v=new Vector3())=>v.setFromMatrixPosition(node.matrixWorld);
 const side=['L','R'];
@@ -94,15 +95,30 @@ for(const high of [false,true]){
         const turn=Math.sin(4*t+i),dt=1/hz;
         const air=Math.max(0,Math.sin(t*3));
         root.userData.detail(true,30+29*Math.sin(t*2+i));
-        root.userData.animate(t,(i%2)?1:0,turn,i===1,air,(t*3)%1<.15?1:0,i===2?air:0,dt,i===3);
+        root.userData.animate(t,(i%2)?1:0,turn,i===1,air,(t*3)%1<.15?1:0,i===2?air:0,dt,i===3,Math.sin(t*7-i));
         checks[i](worst);
       }
     }
     console.log(hz+' Hz, worst anchor error in metres',worst);
     assert.ok(worst.hand<.01&&worst.foot<.01);
   }
+  // Test independent weight shift and steering, even at opposing limits.
   for(const [i,root] of roots.entries()){
     const data=root.userData;
+    root.rotation.set(0,0,0);root.position.set(0,0,0);root.scale.setScalar(1);
+    const pos=name=>root.getObjectByName(name).getWorldPosition(new Vector3());
+    const worst={hand:0,foot:0};
+    for(const turn of [-1,0,1]){
+      const lean=stick=>{
+        data.animate(1,1,turn,true,0,0,0,-1,false,stick);
+        checks[i](worst);
+        return {head:pos('Head'),bar:pos('GripL')};
+      };
+      const left=lean(-1),right=lean(1);
+      assert.ok(right.head.x-left.head.x>.15);
+      assert.ok(left.bar.distanceTo(right.bar)<1e-6);
+    }
+    assert.ok(worst.hand<.001&&worst.foot<.001);
     const tip=root.getObjectByName('IndexTipL'),closed=tip.quaternion.clone();
     assert.equal(data.fall(1.15),true);
     assert.ok(tip.quaternion.angleTo(closed)>.5);
@@ -111,6 +127,46 @@ for(const high of [false,true]){
     assert.ok(world(root.getObjectByName('Pelvis')).distanceTo(world(root.getObjectByName('Seat')))>1);
     assert.equal(data.fall(.2),false);
     assert.equal(data.fall(0),false);
+    // Mirror both ejection sides and solve phase boundaries at three render rates.
+    // Probe the boots passing the handlebars as well as a submerged swimmer.
+    const bones=[];
+    root.traverse(n=>{if(n.isBone)bones.push(n);});
+    const snapshot=()=>bones.flatMap(n=>[...n.position.toArray(),...n.quaternion.toArray()]);
+    for(const side of [-1,1]){
+      const boot=side>0?'ToeL':'ToeR';
+      for(const force of [0,.5,1]){
+        const height=i===1?2.5:0;
+        const hit=fallImpact(side,force,height);
+        let reference;
+        for(const hz of [30,60,120]){
+          data.animate(0,1,side,true,0,0,0,-1);
+          const initial=pos('Pelvis');
+          const pose=t=>{
+            data.fall(2.15-t,side,force,height);
+            root.updateMatrixWorld(true);
+          };
+          pose(0);
+          assert.ok(initial.add(new Vector3(0,height,0)).distanceTo(pos('Pelvis'))<1e-5);
+          const samples=[];
+          for(let frame=0;frame<=hz*1.6;frame++){
+            pose(frame/hz);
+            const toe=pos(boot);
+            if(Math.abs(toe.x)<.64&&Math.abs(toe.z+.32)<.12)assert.ok(toe.y>1.44);
+            if(frame%(hz/30)===0)samples.push(...snapshot());
+          }
+          if(reference)assert.deepEqual(samples,reference);
+          reference=samples;
+          pose(hit.time);
+          assert.ok(pos('Pelvis').distanceTo(new Vector3(hit.x,0,hit.z))<1e-5);
+          const impact=snapshot();
+          pose(hit.time+.58);
+          assert.ok(pos('Head').y>.1&&pos('Pelvis').y<0);
+          pose(hit.time);
+          assert.deepEqual(snapshot(),impact);
+          data.fall(0);
+        }
+      }
+    }
     const recovery={hand:0,foot:0};
     checks[i](recovery);assert.ok(recovery.hand<.01&&recovery.foot<.01);
   }

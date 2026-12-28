@@ -315,7 +315,8 @@ export function createCircuit(scene) {
     if (s.time > 0) {
       const g = route[s.index];
       const dx=p.x-s.x,dz=p.z-s.z;
-      const fraction = entry(g,s.x,s.z,dx,dz,s.scale);
+      // Do not award gates along the teleport back to a safe corner.
+      const fraction = p.out>0||p.safe>=1.55?Infinity:entry(g,s.x,s.z,dx,dz,s.scale);
       if(s.open&&fraction<=1){
         const cross=(s.x+fraction*dx-g.x)*g.cos-(s.z+fraction*dz-g.z)*g.sin;
         perfect=Math.abs(cross)<.82*s.scale;

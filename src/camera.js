@@ -1,3 +1,4 @@
+import {fallTrack,OUT_TIME} from './ejection.js';
 import {ballAltitude,swellY} from './swell.js';
 import {clamp,mix} from './sim.js';
 const {sin,cos,hypot,PI,atan2,abs,min,max}=Math;
@@ -6,7 +7,7 @@ const rad=PI/180, ease=x=>x*x*(3-2*x);
 // Analytic critically damped tracking. Each axis keeps its momentum when the
 // subject changes direction. Neither steering nor the replay affects physics.
 export function createRig(camera){
-  const axes={};
+  const axes={},spill={};
   let cut=true,dt=0,previous='',out=false;
   function spring(key,goal,hz){
     const a=axes[key]??={x:goal,v:0};
@@ -92,6 +93,19 @@ export function createRig(camera){
       }
       const bank=spring('bank',reduce?0:.022*clamp(p.vx/18,-1,1)*speed,9);
       const n=reduce?0:shake;
+      // Once controls are locked, follow the falling rider across the
+      // water. Shared, reduced-motion and goal cameras keep their framing.
+      if(m.balance&&p.out>0&&!reduce){
+        fallTrack(p,spill);
+        const k=ease(clamp((OUT_TIME-p.out)/.42,0,1));
+        const water=altitudeAt(spill),height=water+max(0,spill.y);
+        const distance=7.8+narrow*5;
+        eye.x=mix(eye.x,mix(p.x,spill.x,.76),k);
+        eye.y=mix(eye.y,max(4.5,height*.75+4.4,water+4.5),k);
+        eye.z=mix(eye.z,spill.z+distance,k);
+        angle=mix(angle,atan2(eye.y-height-.35,distance),k);
+        fov=mix(min(99,fov),53+13*narrow,k);
+      }
       camera.fov=min(99,fov);
       camera.rotation.set(-angle+n*.032*sin(m.time*93),0,bank+n*.039*cos(m.time*84),'YXZ');
     }
@@ -118,7 +132,7 @@ export function createReplay(){
   }
   function interpolate(a,b,k){
     const dst={...a};
-    for(const key of ['x','y','z','vx','vy','vz','turn','impact','hot','spin','curve']){
+    for(const key of ['x','y','z','vx','vy','vz','turn','impact','bank','pitch','lean','landing','hot','spin','curve']){
       if(key in a)dst[key]=mix(a[key],b[key],k);
     }
     if('angle' in a)dst.angle=a.angle+atan2(sin(b.angle-a.angle),cos(b.angle-a.angle))*k;

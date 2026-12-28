@@ -1,5 +1,7 @@
+import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
-import {setupItems,stepItems} from './items.js';
+import {rideHull,resetBalance} from './balance.js';
+import {setupItems,stepItems,capsize} from './items.js';
 import {rideWave,crestDistance} from './swell.js';
 import {steerReef,OPEN_REEFS} from './navigation.js';
 import {setupPremier,boundSki,boostFlip,footballStep,planPremier,planDuel} from './football.js';
@@ -40,8 +42,8 @@ function volleyFlight(b,dt,match){
   b.x+=b.vx*dt;b.z+=b.vz*dt;
 }
 export class Match {
-  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,seed=45253}={}){
-    this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
+  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,balance=false,seed=45253}={}){
+    this.balance=!!(open&&balance);this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
     this.halfX=open?(mode===0?16:mode===1?OPEN.x:32):premier?24:14;
     this.halfZ=open?(mode===0?24:mode===1?OPEN.z:52):premier?38:22;
     this.reefs=open&&reef?OPEN_REEFS:null;
@@ -65,6 +67,7 @@ export class Match {
       if(this.mode===1&&!this.premier){this.ps[0].z=46;this.ps[1].z=-46;}
       if(this.mode>=2)this.ps[0].z=36;
       setupItems(this);
+      if(this.balance)for(const p of this.ps)resetBalance(p);
     }
     if(this.mode===2){
       this.circuit.reset(this);
@@ -79,7 +82,7 @@ export class Match {
     this.phase='live';const b=this.b;
     // The away starter sits at z=-52, on the very first breaker. Give
     // both sides a moment to move before a passing wave can roll a hull.
-    if(this.open&&this.mode===1)this.breakerGrace=this.time+1.15;
+    if(this.open&&(this.mode===1||this.balance))this.breakerGrace=this.time+1.15;
     if(this.mode===0){
       const dur=2.05;
       b.vx=(this.round?(this.random()-.5)*12:0)/dur;
@@ -95,6 +98,12 @@ export class Match {
   }
   landing(){
     const b=this.b,t=waterTime(b);
+    if(this.balance&&this.mode===0&&(b.sideBank||b.endBank||Math.abs(b.x)>13||
+        Math.abs(b.x+b.vx*t)>13||Math.abs(b.z)>21||Math.abs(b.z+b.vz*t)>21)){
+      const path={...b};
+      for(let left=t;left>1e-9;left-=DT)volleyBanks(path,Math.min(left,DT));
+      return {x:path.x,z:path.z,t};
+    }
     if(this.open&&this.mode===0&&(Math.abs(b.x)>volleyJet||Math.abs(b.x+b.vx*t)>volleyJet)){
       const path={x:b.x,z:b.z,vx:b.vx,vz:b.vz,fanReturn:b.fanReturn};
       for(let left=t;left>1e-9;left-=DT)volleyFlight(path,Math.min(left,DT));
@@ -147,7 +156,7 @@ export class Match {
   drive(p,a,dt){
     if(this.open){
       if(p.out>0)return;
-      rideWave(this,p,dt);
+      if(!this.balance)rideWave(this,p,dt);
       if(p.tumble>0){
         p.x+=p.vx*dt;p.z+=p.vz*dt;
         p.vx*=Math.exp(-2.2*dt);p.vz*=Math.exp(-2.2*dt);
@@ -183,6 +192,11 @@ export class Match {
       p.angle+=diff*(1-Math.exp(-12*dt));p.turn=mix(p.turn,clamp(-diff*1.3,-1,1),dt*8.6);
     }else p.turn*=1-6*dt;
     p.x+=p.vx*dt;p.z+=p.vz*dt;
+    if(this.balance){
+      this.bound(p);
+      if(rideHull(this,p,a,dt))capsize(this,p,p.bank,Math.abs(p.bankRate)/7+.3);
+      return;
+    }
     if(p.vy||p.y>0){
       p.vy-=22*dt;p.y+=p.vy*dt;
       if(p.y<=0){p.y=p.vy=0;p.canFlip=false;this.emit('splash',id,p);}
@@ -216,6 +230,7 @@ export class Match {
     }
     if(this.open){
       x*=1.139;z*=1.08;b.fanReturn=0;
+      if(this.balance)b.sideBank=b.endBank=0;
       // Only a smash aimed right at the sideline can bank off a turbine.
       if(smash&&x*(x-b.x)>0)x+=(x-b.x)*.34*clamp((Math.abs(x)-12.4)/.8,0,1);
     }
@@ -224,6 +239,8 @@ export class Match {
     const perfect=(p.boost||p.flip>0||p.pulse>0)&&p.kick>0&&p.y>.45;
     let duration=(perfect?1.30:smash?1.47:2.03)+.009*(dist-23);
     if(this.local||this.level>0)duration*=1-Math.min(.17,.019*(this.rally-1)+.009*this.round);
+    // Give receivers a little more time without changing the target.
+    if(this.balance)duration*=1.065;
     // Raise the lob on close shots so that the ball can clear the tape.
     if(fraction>.035&&fraction<.97)
       duration=Math.max(duration,Math.min(2.35,Math.sqrt(Math.max(0,(NET+R+.26-low)*2/(G*fraction*(1-fraction))))));
@@ -240,7 +257,8 @@ export class Match {
   volley(dt,inputs){
     const b=this.b,old=b.z;
     const y=b.y+(b.vy*dt-.5*G*dt*dt);
-    if(this.open)volleyFlight(b,y<=R?Math.min(dt,waterTime(b)):dt,this);
+    if(this.balance)volleyBanks(b,y<=R?Math.min(dt,waterTime(b)):dt,this);
+    else if(this.open)volleyFlight(b,y<=R?Math.min(dt,waterTime(b)):dt,this);
     else{b.x+=b.vx*dt;b.z+=b.vz*dt;}
     b.y=y;b.vy-=G*dt;
     if(old*b.z<=0&&b.vz&&b.y<NET+R-.05){
