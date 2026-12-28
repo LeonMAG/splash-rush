@@ -33,19 +33,35 @@ const mobile=t('Slide to lean against the wave','Desliza para contrarrestar la o
 export function balanceHint(touch,local){
   return touch?mobile:hint+' · Z / X'+(local?' · J / K':'');
 }
-const manual=t(
-  'Keep the marker near the center with the right stick. Lean against the roll before 62° or you fall and return in a back corner. The stabilizer prevents falls for 7 seconds.',
-  'Centra el indicador con el stick derecho. Compensa la inclinación antes de los 62° o caerás y reaparecerás en una esquina de tu campo. El estabilizador evita caídas durante 7 segundos.',
-  'Recentre le repère avec le stick droit avant 62°. Si tu chavires, tu reviens dans un coin de ton camp. Le stabilisateur te protège 7 secondes.',
-  'Centralize o marcador com o analógico direito antes de atingir 62°. Se cair, você volta no canto do seu campo. O estabilizador protege por 7 segundos.',
-  'Halte die Anzeige mit dem rechten Stick mittig. Ab 62° kenterst du und kehrst an einer eigenen Ecke zurück. Der Stabilisator schützt 7 Sekunden.',
-  'Правым стиком держи отметку в центре. При 62° ты падаешь и возвращаешься в углу своего поля. Стабилизатор защищает 7 секунд.',
-  '用右摇杆保持指针居中。倾角达到62°就会落水并在己方底角重生。稳定器可保护你7秒。',
-  '右スティックで針を中央に。62°で転覆し、自陣の隅に戻ります。スタビライザーは7秒間転覆を防ぎます。',
-  '오른쪽 스틱으로 표시를 중앙에 유지하세요. 62°가 되면 전복되어 자기 진영 모서리에서 부활합니다. 안정 장치는 7초간 보호합니다.',
-  'وسّط المؤشر بالعصا اليمنى. عند ميل 62° تسقط وتعود في زاوية ملعبك. يمنع المثبّت السقوط لمدة 7 ثوانٍ.'
+const carve=t('Carve','Trazada','Virage','Curva','Kurve','Вираж','压弯','旋回','선회','انعطاف');
+const exposed=t('Exposed','En riesgo','Exposé','Em risco','Offen','Риск','易翻','不安定','불안정','خطر');
+const recover=t('Lean','Inclínate','Penche','Incline','Lehnen','Наклон','倾斜','傾けて','기울이기','مِل');
+const saved=t('Recovered!','¡Salvada!','Rétabli !','Salvou!','Abgefangen!','Спасено!','稳住了！','復帰！','회복 성공!','استعدت التوازن!');
+const carving=t(
+  'Lean into a fast turn to keep speed. Amber means a side hit or wave can tip you. Follow the arrow with the right stick to recover.',
+  'Inclínate hacia dentro de la curva para conservar velocidad. En ámbar eres vulnerable a golpes y olas laterales. Mueve el stick derecho hacia la flecha para recuperarte.',
+  'Penche-toi dans le virage pour garder ta vitesse. En orange, les chocs et vagues de côté peuvent te renverser. Suis la flèche avec le stick droit.',
+  'Incline para dentro da curva para manter a velocidade. Em laranja, pancadas e ondas laterais podem virar o jet. Siga a seta com o analógico direito.',
+  'Lehne dich in die Kurve, um das Tempo zu halten. Bei Orange können Seitenstöße und Wellen dich kippen. Bewege den rechten Stick in Pfeilrichtung.',
+  'Наклоняйся внутрь поворота, чтобы не терять скорость. Оранжевый цвет предупреждает о риске боковых ударов и волн. Двигай правый стик по стрелке.',
+  '向弯道内侧倾斜以保持速度。橙色表示侧面撞击和海浪可能让你翻船。按箭头方向推动右摇杆来恢复平衡。',
+  'カーブの内側に傾くと速度を保てます。オレンジ色の時は横波や衝突で転覆しやすくなります。矢印の方向に右スティックを倒して立て直しましょう。',
+  '커브 안쪽으로 기울여 속도를 유지하세요. 주황색일 때는 옆에서 오는 파도나 충돌에 취약합니다. 화살표 방향으로 오른쪽 스틱을 밀어 균형을 잡으세요.',
+  'مِل نحو داخل المنعطف للحفاظ على سرعتك. يشير البرتقالي إلى خطر الصدمات والأمواج الجانبية. حرّك العصا اليمنى باتجاه السهم لاستعادة التوازن.'
 );
-export const balanceGuide='<p><strong>'+label+'</strong> · '+hint+'<br>'+manual+' '+timing+'</p>';
+const manual=t(
+  'At 62° you have one last chance to recover. Fall and you return in a back corner. The stabilizer prevents falls for 7 seconds.',
+  'A 62° aún puedes salvarte si reaccionas enseguida. Si caes, reapareces en una esquina de tu campo. El estabilizador evita caídas durante 7 segundos.',
+  'À 62°, il te reste une dernière chance de te rétablir. Si tu chavires, tu reviens dans un coin de ton camp. Le stabilisateur te protège 7 secondes.',
+  'A 62°, você ainda tem uma última chance de se equilibrar. Se cair, volta em um canto do seu campo. O estabilizador protege por 7 segundos.',
+  'Bei 62° hast du eine letzte Chance, dich zu fangen. Nach einem Sturz kehrst du an einer eigenen Ecke zurück. Der Stabilisator schützt dich 7 Sekunden.',
+  'При 62° есть последний шанс выровняться. После падения ты возвращаешься в угол своего поля. Стабилизатор защищает 7 секунд.',
+  '倾斜到62°时还有最后一次稳住的机会。落水后会在己方底角重生。稳定器可保护你7秒。',
+  '62°が立て直す最後のチャンス。転覆すると自陣の隅に戻ります。スタビライザーは7秒間転覆を防ぎます。',
+  '62°에서 균형을 잡을 마지막 기회가 있어요. 넘어지면 자기 진영 모서리에서 부활합니다. 안정 장치는 7초간 보호합니다.',
+  'عند 62° لديك فرصة أخيرة لاستعادة التوازن. إذا سقطت فستعود إلى زاوية ملعبك. يمنع المثبّت السقوط لمدة 7 ثوانٍ.'
+);
+export const balanceGuide='<p><strong>'+label+'</strong> · '+hint+'<br>'+carving+'<br>'+manual+' '+timing+'</p>';
 export const leanKeys='<span>'+label+'</span><span><kbd>Z / X</kbd></span><span><kbd>J / K</kbd></span>';
 
 export function balanceRules(rules,maps){
@@ -64,9 +80,14 @@ export function balanceRules(rules,maps){
   maps.storm[2]=hint;
 }
 
-// The rail reads left-to-right even in RTL locales. At a steep angle,
-// the arrow points toward the corrective input, the diamond shows roll.
+// The arrow always means the physical direction of the right stick. Anchor
+// it below the craft so the player can still see the incoming ball.
 export function makeGauge(el){
+  const readout=document.createElement('span');
+  readout.className='skiSpeed';
+  readout.innerHTML='<strong>0</strong><small>km/h</small>';
+  el.firstElementChild.insertBefore(readout,el.querySelector('b'));
+  const number=readout.firstChild;
   const bar=document.createElement('div');
   bar.className='balanceGauge';
   bar.setAttribute('role','meter');
@@ -75,20 +96,46 @@ export function makeGauge(el){
   bar.innerHTML='<span>'+label+'</span><div><em></em></div><output></output>';
   el.append(bar);
   const output=bar.lastChild;
-  let previous;
-  return p=>{
-    const v=Math.max(-1,Math.min(1,p.bank/LIMIT)),degrees=Math.round(v*62);
+  const badge=document.createElement('div');
+  badge.className='leanBadge';badge.hidden=true;badge.dir='ltr';
+  // Reuse the preloaded launch mark. Looking up an uncommon arrow in a
+  // fallback system font stalled the first recovery by several frames.
+  badge.innerHTML='<strong></strong><svg viewBox="0 0 36 24" aria-hidden="true"><use href="#i-run"/></svg>';
+  el.after(badge);
+  let previous,speed=-1,lastCue;
+  return (p,m,view)=>{
+    const kmh=Math.round(3.6*Math.hypot(p.vx,p.vz));
+    if(kmh!==speed){
+      speed=kmh;number.textContent=kmh;
+      readout.classList.toggle('fast',kmh>m.driveStats.cruise*3.6);
+    }
     const safe=p.shield>0||p.safe>0;
-    const danger=v+.17*p.bankRate/LIMIT;
-    const cue=!safe&&!p.out&&Math.abs(danger)>.53?Math.sign(danger):0;
-    const key=degrees+200*Number(safe)+400*Math.ceil(p.out||0)+2000*cue;
+    const active=m.balance&&!p.out&&m.phase==='live'&&!view.replay&&!safe;
+    const cue=active?p.correction:0;
+    const save=active&&!cue&&p.saved>0;
+    badge.hidden=!cue&&!save;
+    if(!badge.hidden){
+      const xy=view.riderScreen(p.id);
+      badge.style.left=Math.max(16,Math.min(84,xy.x/innerWidth*100))+'%';
+      badge.style.top=Math.max(16,Math.min(91,xy.y/innerHeight*100+(m.local?3:6)))+'%';
+      if(lastCue!==cue){
+        lastCue=cue;
+        badge.classList.toggle('saved',!!save);
+        badge.classList.toggle('left',cue<0);
+        badge.firstChild.textContent=(m.local?'P'+(p.id+1)+' · ':'')+(save?saved:recover);
+      }
+    }
+    const degrees=Math.round(Math.max(-1,Math.min(1,p.bank/LIMIT))*62);
+    const state=p.out?'out':safe?'safe':cue?'danger':save?'saved':
+      p.carve>.36?'cut':p.exposure>.46?'open':'';
+    const key=degrees+state+cue+Math.ceil(p.out||0);
     if(key===previous)return;
     previous=key;
     bar.setAttribute('aria-valuenow',degrees);
-    bar.style.setProperty('--pos',50+v*47+'%');
-    const risk=!!cue;
-    bar.classList.toggle('danger',risk&&!safe);
-    bar.classList.toggle('safe',safe);
-    output.textContent=p.out?Math.ceil(p.out)+'s':safe?'✓':(risk?(cue>0?'←':'→'):'')+Math.abs(degrees)+'°';
+    bar.style.setProperty('--pos',50+degrees*47/62+'%');
+    bar.className='balanceGauge '+state;
+    bar.firstChild.textContent=state==='open'?exposed:state==='cut'?carve:cue?recover:label;
+    output.classList.toggle('left',cue<0);
+    output.textContent=p.out?Math.ceil(p.out)+'s':safe||save?'':Math.abs(degrees)+'°';
   };
 }

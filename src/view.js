@@ -61,11 +61,13 @@ function sprayFX(scene){
       if(p.id&&m.mode>=2||p.out>0||p.tumble>0)continue;
       const s=hypot(p.vx,p.vz),amt=clamp(s/13,0,1.35);
       if(amt<.06||p.y>.15||m.phase!=='live')continue;
-      const n=Math.floor(amt*dt*228+random());
+      // Throw the plume to the outside of the loaded rail as the hull bites.
+      const cut=m.balance?p.carve:0;
+      const n=Math.floor(amt*dt*(228+cut*95)+random());
       for(let j=0;j<n;j++){
-        const side=random()>.5?1:-1,r=side*(.28+random()*.52),f=random()*1.7-.56,cs=cos(p.angle),sn=sin(p.angle);
+        const side=random()>.5+.34*cut*Math.sign(p.turnLoad||0)?1:-1,r=side*(.28+random()*.52),f=random()*1.7-.56,cs=cos(p.angle),sn=sin(p.angle);
         const x=p.x+sn*f+cs*r,z=p.z+cs*f-sn*r;
-        put(x,sea(m,x,z)+.04,z,sn*4+cs*5*r,amt*random()*4.65,cs*4-sn*5*r,.05+random()*.115,random()<.2?0x91f6ff:0xffffff,.26+random()*.39,0);
+        put(x,sea(m,x,z)+.04,z,sn*4+cs*(5+4*cut)*r,amt*random()*(4.65+2*cut),cs*4-sn*(5+4*cut)*r,.05+random()*.115,random()<.2?0x91f6ff:0xffffff,.26+random()*.39,0);
       }
     }
     let count=0;
@@ -172,10 +174,18 @@ export function createView(canvas){
   function project(x,y,z){
     v.set(x,y,z).project(camera);return {x:(.5+v.x*.5)*innerWidth,y:(.5-v.y*.5)*innerHeight,depth:v.z};
   }
+  function riderScreen(id){
+    const p=jets[id].position;
+    return project(p.x,p.y,p.z);
+  }
   function focusZ(m){return m.mode===2?(m.circuitState.target?.z??0):m.b.z;}
   function draw(m,dt,wide,reduce=false){
     const reset=m!==prev||camType!==wide;
-    if(reset){fx.reset();particles.clear();shake=0;camType=wide;}prev=m;
+    if(reset){
+      fx.reset();particles.clear();shake=0;camType=wide;
+      camera.userData.touch=document.body.classList.contains('touch');
+    }
+    prev=m;
     const wasShot=!!shot;
     shot=film.sample(m,reduce);
     const change=reset||wasShot!==!!shot||(m.phase==='count'&&prevRound!==m.round);
@@ -358,5 +368,5 @@ export function createView(canvas){
     renderer.render(stage,camera);
 
   }
-  return {draw,event,project,circuit,resize,renderer,record:film.record,get replay(){return shot;}};
+  return {draw,event,project,riderScreen,circuit,resize,renderer,record:film.record,get replay(){return shot;}};
 }

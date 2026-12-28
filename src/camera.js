@@ -1,13 +1,71 @@
 import {fallTrack,OUT_TIME} from './ejection.js';
 import {ballAltitude,swellY} from './swell.js';
 import {clamp,mix} from './sim.js';
+import {OPEN} from './pitch.js';
 const {sin,cos,hypot,PI,atan2,abs,min,max}=Math;
 const rad=PI/180, ease=x=>x*x*(3-2*x);
+
+const ramp=(x,low,high)=>ease(clamp((x-low)/(high-low),0,1));
+
+// Solo open football keeps the attack direction fixed. Lead an incoming
+// shot by half a second, or open up for a nearby opponent carrying the
+// ball past us. A wide ball moving down the line alone is not a goal threat.
+function homePressure(m,p,b,frame){
+  let nearest=17,attacker=null;
+  for(const q of m.ps){
+    if(!(q.id%2)||q.out>0)continue;
+    const d=hypot(q.x-b.x,q.z-b.z);
+    if(d<nearest){attacker=q;nearest=d;}
+  }
+  frame.attack=attacker;
+  const depth=OPEN.z-b.z;
+  const lead=clamp(depth/max(10,b.vz),0,.72);
+  const lane=min(abs(b.x),abs(b.x+b.vx*lead));
+  const approach=1-ramp(depth-max(0,b.vz)*.5,35,71);
+  const danger=1-ramp(lane,OPEN.mouth+8,OPEN.mouth+38);
+  const pressure=(1-ramp(nearest,7,17))*ramp(b.vz,-9,-1);
+  const behind=ramp(b.z-p.z,-7,3);
+  const runIn=attacker?ramp(attacker.vz,5,21)*ramp(b.z-attacker.z,0,3):0;
+  const close=1-ramp(depth,6,23);
+  return approach*danger*max(ramp(b.vz,0,8),pressure*max(behind,runIn),close);
+}
+
+// In camera space, anchor the goal line in the lower part of the frame.
+// Solve a minimum dolly at a fixed field of view, including both posts,
+// the ball, the rider and the attacker. The nearest post has the least
+// clearance across the screen, especially on a portrait phone.
+function goalFrame(frame,p,b,aspect,fov,altitudeAt,touch){
+  const narrow=clamp(1.38-aspect,0,1);
+  const pitch=.79+.11*narrow;
+  const c=cos(pitch),s=sin(pitch);
+  const tangent=Math.tan(fov*rad*.5);
+  const width=tangent*aspect*(touch&&aspect>1?.66:.81),top=tangent*.72;
+  // Thumb controls occupy the lower third on a portrait phone.
+  const line=tangent*(.69-.18*narrow-(touch?.18+.16*narrow:0));
+  let lower=OPEN.mouth+.65+width*(OPEN.bar+1)*s,upper=-lower;
+  let range=0;
+  function fit(x,y,z,r){
+    const dz=OPEN.z-z,h=y+1;
+    const depth=dz*c-h*s,up=dz*s+h*c;
+    lower=max(lower,x+r-width*depth);
+    upper=min(upper,x-r+width*depth);
+    range=max(range,(up+r-top*depth)/(top+line));
+  }
+  fit(p.x,p.y+(p.titan>0?4.4:3),p.z,2);
+  fit(b.x,b.y,b.z,1.65);
+  const q=frame.attack;
+  if(q)fit(q.x,q.y+altitudeAt(q)+(q.titan>0?4.4:3),q.z,2);
+  range=max(range,(lower-upper)/(2*width));
+  frame.x=(lower+upper)*.5;
+  frame.z=OPEN.z+range*(c-line*s);
+  frame.y=-1+range*(s+line*c);
+  frame.pitch=pitch;
+}
 
 // Analytic critically damped tracking. Each axis keeps its momentum when the
 // subject changes direction. Neither steering nor the replay affects physics.
 export function createRig(camera){
-  const axes={},spill={};
+  const axes={},spill={},defense={};
   let cut=true,dt=0,previous='',out=false;
   function spring(key,goal,hz){
     const a=axes[key]??={x:goal,v:0};
@@ -32,6 +90,7 @@ export function createRig(camera){
       b={x:p.x+dx*k,z:p.z+dz*k,y:1.75,vx:0,vz:0};
     }else if(m.open)b={...m.b,y:ballAltitude(m.b.y,altitudeAt(m.b))};
     const large=m.open&&m.mode!==0;
+    camera.userData.homeGoal=0;
     if(replay){
       const f=clamp(1-m.timer/2,0,1),dir=m.winner?1:-1;
       const side=replay.side;
@@ -71,9 +130,23 @@ export function createRig(camera){
       const extra=max(0,dist-7)*(.29+.24*narrow)+narrow*6;
       const y=(reduce?10:solo?9.5:m.premier||large?7.05:8.25)+back*.43+pull*3.1+extra+altitude-run*.46+p.y*.41+max(0,altitudeAt(rider))*.35;
       const z=p.z+(solo?12.4:10.7)+back*.9+extra*.84+narrow*2+run*.45+max(0,p.vz)*.12;
-      eye.set(spring('x',x,12),spring('y',y,9),max(spring('z',z,13),p.z+8.8,b.z+5.25));
-      const pitch=spring('pitch',(solo?.434:m.premier||large?.335:.393)+.45*pull+.16*narrow+min(.21,extra*.028)+min(.13,back*.025),9);
-      let fov=spring('fov',61+15*narrow+run*2.35+boost*4.25,10);
+      const followPitch=(solo?.434:m.premier||large?.335:.393)+.45*pull+.16*narrow+min(.21,extra*.028)+min(.13,back*.025);
+      const lens=61+15*narrow+run*2.35+boost*4.25;
+      let cover=0;
+      if(m.balance&&m.mode===1&&!m.local){
+        const threat=!p.out&&(m.phase==='live'||m.phase==='point')?homePressure(m,p,b,defense):0;
+        // React quickly to a pass but relax slowly after a clearance.
+        cover=clamp(spring('cover',threat,threat>(axes.cover?.x??0)?13:5),0,1);
+        if(cover<.001)cover=0;
+        camera.userData.homeGoal=cover;
+        if(cover)goalFrame(defense,p,b,aspect,lens,altitudeAt,camera.userData.touch);
+      }
+      const aimX=cover?mix(x,defense.x,cover):x;
+      const aimY=cover?mix(y,defense.y,cover):y;
+      const aimZ=cover?mix(z,defense.z,cover):z;
+      eye.set(spring('x',aimX,12),spring('y',aimY,9),max(spring('z',aimZ,13),p.z+8.8,b.z+5.25));
+      const pitch=spring('pitch',cover?mix(followPitch,defense.pitch,cover):followPitch,9);
+      let fov=spring('fov',lens,10);
       // Fit both bounding volumes after the spring step, including high lobs.
       const upper=min(atan2(eye.y-b.y-1.42,eye.z-b.z)-.113,
         atan2(eye.y-p.y-(p.titan>0?4.4:2.95),eye.z-p.z+1.85)-.085);

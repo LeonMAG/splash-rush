@@ -1,0 +1,34 @@
+// Speeds are metres per second. Course sizes set the scale for every
+// model. Each craft can trade top speed against launch or stability without
+// changing the arena, the controls or the size of the turbo tank.
+export const SR18=Object.freeze({
+  id:'SR-18',
+  stability:1,
+  boostRestart:24,        // reserve needed after emptying the tank
+  acceleration:1.26,      // cruising speeds per second from rest
+  boostAcceleration:2.45,
+  speedRatio:1.5,         // full throttle relative to cruise
+  steering:8,             // heading response per second
+  carve:.60,              // share of yaw transferred into momentum at full lean
+  brakeDrag:6.4,          // water drag per second at full brake
+  coastDrag:1.05
+});
+
+function course(cruise,boostSpeed,overdriveSpeed,runUp,drain,recharge){
+  return Object.freeze({cruise,boostSpeed,overdriveSpeed,runUp,drain,recharge});
+}
+// Smaller pools have shorter straights. A larger run-up rate brings the
+// upper part of the throttle curve within reach on the smaller courts.
+//                         cruise  boost  item  run-up/s drain/s refill/s
+export const courses=Object.freeze({
+  pitch:          course(21.50,  38.5,    47,     .92,    28,   19),
+  circuit:        course(15.65,  26.8,    31,    1.15,    34,   16),
+  court:          course(12.45,  21.8,  25.5,    1.65,    34,   16)
+});
+
+// Resolve once per match. A restart can reuse the same immutable tune.
+export function driveStats(m,craft=SR18){
+  const course=m.open&&m.mode===1?courses.pitch:
+    m.premier||m.open&&m.mode!==0?courses.circuit:courses.court;
+  return Object.freeze({...course,...craft,topSpeed:course.cruise*craft.speedRatio});
+}

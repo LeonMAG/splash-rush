@@ -1,6 +1,6 @@
 # Driving the SR-18 over a crest
 
-[Play the trial](https://splashrush.vercel.app/sr18/) · [Controls](how-to-play.md#sr-18-trial-controls) · [Previous trial](https://splashrush.vercel.app/sr18-v2/) · [Notebook](README.md)
+[Play the crest build](https://splashrush.vercel.app/sr18-v3/) · [Latest handling study](handling.md) · [Controls](how-to-play.md#sr-18-trial-controls) · [Previous trial](https://splashrush.vercel.app/sr18-v2/) · [Notebook](README.md)
 
 Choose Football on Coral Coast with waves enabled. Point the left stick up the pitch, build speed with RT and tap A as the bow reaches the white lip. The rider takes one hand off the bars. A flash and a rising whistle confirm the timing. A gold wake and a second sound mark the boost when the hull lands. Try the same approach on Storm Cape and lean into the swell with the right stick.
 

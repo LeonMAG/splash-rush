@@ -84,12 +84,14 @@ test('Releasing and tapping jump again commits one airborne dodge',()=>{
 // zero crossing with the real wave sampler instead of a render timestamp.
 function crossing(map,offset,spill=false){
   const {step,p,m,events}=setup({waves:true,map});
-  p.z=12-crestDistance(0,0,m.time);p.vz=-21.5;p.tank=0;
+  // Hold a steady cruise to isolate the reward from ordinary run-up.
+  const {cruise}=m.driveStats;
+  p.z=12-crestDistance(0,0,m.time);p.vz=-cruise;p.tank=0;
   let cross=0;
-  while(crestDistance(0,p.z-(cross+1)*21.5*DT,m.time+(cross+1)*DT)>0)cross++;
+  while(crestDistance(0,p.z-(cross+1)*cruise*DT,m.time+(cross+1)*DT)>0)cross++;
   let landed=0,kick=0;
   for(let i=0;i<340;i++){
-    const speed=step({...gas,jump:i>=cross+offset&&i<cross+offset+30});
+    const speed=step({throttle:.75,jump:i>=cross+offset&&i<cross+offset+30});
     if(spill&&events.includes('perfect')){
       capsize(m,p,1,.6);
       for(let j=0;j<310;j++)stepItems(m,DT);
