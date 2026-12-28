@@ -4,11 +4,17 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Following a pass over your shoulder
+
+[Play with ball cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball) · [Try chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase) · [Camera design and playtest](ball-camera.md)
+
+Both views use the same handlebars. A press of **Y** or **C** switches between them mid-rally. The ball camera can turn all the way around the rider and see through the nearest section of a net.
+
 ## Steering from the saddle
 
 [Manual lean](https://splashrush.vercel.app/sr18/?ride=manual) · [Automatic lean](https://splashrush.vercel.app/sr18/?ride=assist) · [Map steering](https://splashrush.vercel.app/sr18/?ride=map)
 
-The latest SR-18 uses the bow as the reference for steering, dodges, aiming and the camera. [The steering study](helm.md) separates controller sampling, steering response and drift after a change of direction.
+The SR-18 uses the bow as the reference for steering, dodges and aiming. [The steering study](helm.md) separates controller sampling, steering response and drift after a change of direction.
 
 ## Keeping speed through a turn
 

@@ -2,6 +2,7 @@ import {fallTrack,OUT_TIME} from './ejection.js';
 import {ballAltitude,swellY} from './swell.js';
 import {clamp,mix} from './sim.js';
 import {OPEN} from './pitch.js';
+import {followBall} from './ball-camera.js';
 import {usesHelm} from './drive.js';
 const {sin,cos,hypot,PI,atan2,abs,min,max}=Math;
 const rad=PI/180, ease=x=>x*x*(3-2*x);
@@ -128,7 +129,7 @@ function chase(camera,m,rider,spring,cut,dt,reduce,shake,spill){
 // Analytic critically damped tracking. Each axis keeps its momentum when the
 // subject changes direction. Neither steering nor the replay affects physics.
 export function createRig(camera){
-  const axes={},spill={},defense={};
+  const axes={},spill={},defense={},orbit={};
   let cut=true,dt=0,previous='',out=false;
   function spring(key,goal,hz){
     const a=axes[key]??={x:goal,v:0};
@@ -140,13 +141,16 @@ export function createRig(camera){
   return (m,elapsed,wide,reduce,reset,shake,replay)=>{
     dt=elapsed;
     const helm=usesHelm(m,m.ps[0]);
-    const type=replay?'replay':wide?'wide':helm?'helm':'follow';
+    const locked=helm&&m.ballCam&&m.mode<2&&!m.ps[0].out;
+    const type=replay?'replay':wide?'wide':locked?'ball':helm?'helm':'follow';
     cut=reset||type!==previous||(out&&!m.ps[0].out);previous=type;out=m.ps[0].out>0;
     const {aspect}=camera,eye=camera.position,solo=m.mode>=2;
     camera.userData.homeGoal=0;
-    camera.userData.helm=type==='helm';
+    camera.userData.ballCam=type==='ball';
+    camera.userData.helm=type==='helm'||camera.userData.ballCam;
     if(camera.userData.helm){
-      chase(camera,m,m.ps[0],spring,cut,dt,reduce,shake,spill);
+      if(camera.userData.ballCam)followBall(camera,m,orbit,spring,cut,dt,reduce,shake);
+      else chase(camera,m,m.ps[0],spring,cut,dt,reduce,shake,spill);
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       return;
     }

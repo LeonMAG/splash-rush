@@ -1,6 +1,8 @@
 # Steering from the saddle
 
-[Manual lean](https://splashrush.vercel.app/sr18/?ride=manual) · [Automatic lean](https://splashrush.vercel.app/sr18/?ride=assist) · [Map steering](https://splashrush.vercel.app/sr18/?ride=map) · [Previous release](https://splashrush.vercel.app/sr18-v4/) · [Controls](how-to-play.md#sr-18-trial-controls)
+[Manual lean](https://splashrush.vercel.app/sr18-v5/?ride=manual) · [Automatic lean](https://splashrush.vercel.app/sr18-v5/?ride=assist) · [Map steering](https://splashrush.vercel.app/sr18-v5/?ride=map) · [Previous release](https://splashrush.vercel.app/sr18-v4/) · [Controls](how-to-play.md#sr-18-trial-controls)
+
+This page covers the original steering trial. The [current trial](ball-camera.md) adds a view that tracks the ball while keeping the same steering.
 
 A rider returning to defend had to push the left stick toward screen right and lean left to turn to the rider's left. The first stick specified a compass heading. The second specified a weight shift relative to the rider. The conflict was easiest to feel after a half turn.
 

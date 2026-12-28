@@ -221,7 +221,7 @@ export function createView(canvas){
     shake*=Math.exp(-dt*9.9);
     if(helm||m.open||m.mode===1)rig(m,dt,wide||m.local,reduce,change,shake,shot);
     else{
-      camera.userData.helm=false;
+      camera.userData.helm=false;camera.userData.ballCam=false;
       const f=reset?1:1-Math.exp(-dt*5.2);
       let cx,cy,cz,angle,fov;
       const narrow=clamp(1.35-camera.aspect,0,.92);
@@ -281,7 +281,7 @@ export function createView(canvas){
     else if(big){
       bayDraw(m,dt,camera,reduce);bayWater(t,w,m);
     }else{
-      court(m.mode,camera);resort(t);water(t,w,m);
+      court(m.mode,camera,m);resort(t);water(t,w,m);
       sunset(m.sunset,t);
     }
     const surface=(x,z)=>sea(m,x,z);
@@ -372,5 +372,5 @@ export function createView(canvas){
     renderer.render(stage,camera);
 
   }
-  return {draw,event,project,riderScreen,get heading(){return camera.userData.helm?camera.userData.helmYaw:0;},circuit,resize,renderer,record:film.record,get replay(){return shot;}};
+  return {draw,event,project,riderScreen,get ballCam(){return camera.userData.ballCam;},get heading(){return camera.userData.helm?camera.userData.helmYaw:0;},circuit,resize,renderer,record:film.record,get replay(){return shot;}};
 }

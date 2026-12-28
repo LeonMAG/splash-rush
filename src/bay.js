@@ -1,5 +1,6 @@
 import {t} from './i18n.js';
 import {ballAltitude,swellY} from './swell.js';
+import {netVisibility} from './net-visibility.js';
 import * as T from 'three';
 
 const {PI, sin, cos, abs, min, max, hypot, floor} = Math;
@@ -500,7 +501,7 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
   }
   const main=basic({transparent:side>0||!!field,depthWrite:side<0&&!field});
   const sightlines=field?goalSightlines(main):null;
-  frame.bake(scene,main,'Goal');
+  const posts=frame.bake(scene,main,'Goal');
   const amplitude={value:0},hit=new T.Vector2();
   const mat=basic({map:netMap,color:edge,transparent:true,depthWrite:false,opacity:.71});
   mat.onBeforeCompile=shader=>{
@@ -512,7 +513,8 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
       transformed.z+=sign(position.z)*b*force*(.6+.64*sin(clock*19.-r*2.7))*exp(-r*.15);
     `);
   };
-  net.bake(scene,mat,'Goal net');
+  const fabric=net.bake(scene,mat,'Goal net');
+  const visibility=netVisibility([posts,fabric]);
   return (m,camera,reduce)=>{
     const goal=m.phase==='point'&&m.winner===(side<0?0:1);
     const impact=goal&&m.b?T.MathUtils.smoothstep(abs(m.b.z),line-1.15,line+.52):0;
@@ -527,6 +529,7 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
     const fade=side<0?1:1-(1-overhead)*T.MathUtils.smoothstep(camera.position.z,line-2,line+5);
     main.opacity=T.MathUtils.lerp(.115+.885*fade,.57,view)*(1-.88*crossing);
     mat.opacity=T.MathUtils.lerp((.71+.21*impact)*fade,.068,view)*(1-.95*crossing);
+    visibility(m,camera);
   };
 }
 
@@ -539,7 +542,8 @@ export function createBay(scene){
   marina(scene,rand);
   const rear=stands(scene,rand,flare,tick,goal);
   lights(scene,flare);
-  const display=scoreboard(scene,flare);
+  const panel=new T.Group();scene.add(panel);
+  const display=scoreboard(panel,flare);
   const twin=new T.Group();twin.rotation.y=PI;rear.back.add(twin);
   const backDisplay=scoreboard(twin,()=>{},1);
   const netMap=paint(256,256,(c,w,h)=>{
@@ -561,7 +565,10 @@ export function createBay(scene){
     const behind=camera.position.z>30&&camera.position.y<22;
     rear.back.visible=!behind;
     rear.wall.material.opacity=1-.77*T.MathUtils.smoothstep(camera.position.z,36,46);
-    display(m);if(rear.back.visible)backDisplay(m);
+    // The away scoreboard includes an opaque curtain behind the net.
+    panel.visible=!camera.userData.ballCam||camera.position.z> -38;
+    if(panel.visible)display(m);
+    if(rear.back.visible)backDisplay(m);
     for(const net of nets)net(m,camera,reduce);
   };
 }

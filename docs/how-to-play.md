@@ -22,17 +22,19 @@ Reduced motion keeps the flip impulse while removing the visible rotation, intro
 
 ## SR-18 trial controls
 
-[Play the trial](https://splashrush.vercel.app/sr18/) · [Previous release](https://splashrush.vercel.app/sr18-v4/)
+[Play the trial](https://splashrush.vercel.app/sr18/) · [Previous release](https://splashrush.vercel.app/sr18-v5/)
 
 Pause a solo match and select **Solo steering** to cycle between three options. The same choice is available in Settings. Press **V** during play to switch without pausing. The game remembers an explicit choice. These links let you try one option without changing that preference.
 
 | Solo steering | How it works |
 | --- | --- |
-| [Handlebars](https://splashrush.vercel.app/sr18/?ride=manual) | Default. The camera follows your bow. Hold left to turn left, including when heading home. Center the stick to keep your heading. |
+| [Handlebars](https://splashrush.vercel.app/sr18/?ride=manual) | Default. Hold left to turn left, including when heading home. Center the stick to keep your heading. |
 | [Auto lean](https://splashrush.vercel.app/sr18/?ride=assist) | Same handlebars and camera. The pilot leans and reacts to a wobble for you. Hard hits can still throw you. |
 | [Map steering](https://splashrush.vercel.app/sr18/?ride=map) | Point at a direction on the map. The original follow camera widens to show a breakaway. This is also the shared-screen layout. |
 
-The controls below are for solo handlebars. Press **C** for a wide view. Steering stays relative to the bow in that view. In map mode and on a shared screen, WASD and the arrow keys drive directly in the indicated direction.
+**Ball cam** tracks the ball in solo Football, Premier, Reef and Volley with either handlebar option. Press **Y** on a standard gamepad, press **C** or tap the camera button to switch between [ball cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball) and [chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase). The ball icon lights up when tracking is on. For a panoramic view, cycle **Settings → Solo camera** to **Wide**.
+
+The controls below are for solo handlebars. Steering stays relative to the bow in every view. In map mode and on a shared screen, WASD and the arrow keys drive directly in the indicated direction.
 
 | Action | Standard gamepad | Blue · P1 | Coral · P2 |
 | --- | --- | --- | --- |
@@ -42,6 +44,7 @@ The controls below are for solo handlebars. Press **C** for a wide view. Steerin
 | Jump or flip | A | Space | Enter |
 | Boost | LB | Left Shift or E | Right Shift |
 | Use item or throw | X | Q | Period |
+| Switch camera | Y | C | — |
 | Lean in open water | Right stick horizontal | Z / X | J / K |
 
 Ease off the throttle to coast. Squeeze the brake for a tight stop. A tap gives a short hop. Hold for a quarter second for the highest arc. Boost during flight to extend your reach or release jump and tap again to dodge. On touchscreens, drag up to accelerate, left or right to steer and down to brake. The weight slider is available in open water with manual lean. A second jump uses the stick relative to your bow. With a magnet, face your target before releasing the ball.
@@ -52,7 +55,7 @@ Start a right turn with the left stick and move the right stick right. The cyan 
 
 **Recover after a hit.** An amber gauge means a wave or hard side impact could tip you. Steering alone is safe. If an arrow appears under the rider, move the right stick toward the arrow until you see the recovery message. In solo play the warning also sounds on that side. A square, high-speed turbo ram can still knock you off immediately. The stabilizer protects you.
 
-**Read a counterattack.** An offscreen marker shows where to turn and the distance in meters. The minimap shows your heading. With map steering, the follow camera brings both posts into view as a threat develops behind you. [See the steering examples](helm.md).
+**Read a counterattack.** Ball cam can look back while you ride toward the other goal. In chase cam an offscreen marker shows where to turn and the distance in meters. The minimap shows your heading. With map steering, the follow camera brings both posts into view as a threat develops behind you. [See the steering examples](helm.md).
 
 On **Coral Coast** or **Storm Cape**, press jump just as you cross the white lip. The rider raises a hand and the boost comes on landing. A straight, fast boost into the ball delivers the hardest shot. A glancing hit keeps more of the ball within reach. See [handling notes](crest-drive.md) and [balancing on waves](balance.md).
 

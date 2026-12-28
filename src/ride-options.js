@@ -62,3 +62,12 @@ export function readRide(){
   }catch{}
   return 'manual';
 }
+
+export const ballView=t('Ball cam','Cámara de balón','Caméra ballon','Câmera da bola','Ballkamera','Камера мяча','球视角','ボールカメラ','공 카메라','كاميرا الكرة');
+export const chaseView=t('Chase cam','Cámara de moto','Caméra de poursuite','Câmera de perseguição','Verfolgerkamera','Камера пилота','追尾视角','追従カメラ','추적 카메라','كاميرا المطاردة');
+
+export function readBallCam(){
+  const requested=new URLSearchParams(location.search).get('camera');
+  if(requested==='ball'||requested==='chase')return requested==='ball';
+  try{return localStorage.getItem('splashrush.camera')!=='chase';}catch{return true;}
+}
