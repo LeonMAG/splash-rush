@@ -1,6 +1,6 @@
 // Fixed-step hull dynamics. Positive bank puts the rider's right rail down.
 // The right stick applies torque in the craft's frame, independently of yaw.
-import {CREST_WINDOW,perfectCrest,usesHelm} from './drive.js';
+import {CREST_WINDOW,perfectCrest,resetReverse,usesHelm} from './drive.js';
 import {crestDistance,swellY} from './swell.js';
 
 const {sin,cos,abs,min,max,hypot,exp,atan2,sign}=Math;
@@ -8,6 +8,7 @@ const clip=(v,r)=>max(-r,min(r,v));
 export const LIMIT=62*Math.PI/180;
 export {OUT_TIME} from './ejection.js';
 export function resetBalance(p){
+  resetReverse(p);
   Object.assign(p,{bank:0,bankRate:0,pitch:0,pitchRate:0,landing:0,lean:0,
     jumpAt:-Infinity,crestAt:-Infinity,trickAt:-Infinity,lift:0,kickTime:0,
     fallSide:1,fallForce:0,fallHeight:0,bankHit:0,crest:undefined,surf:0,

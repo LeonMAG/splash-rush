@@ -126,11 +126,50 @@ function chase(camera,m,rider,spring,cut,dt,reduce,shake,spill){
   camera.rotation.set(-pitch+bump,yaw,0,'YXZ');
 }
 
+// A switch moves on a boom around the rider. Interpolating the two world
+// positions would send the lens straight through the helmet on a half turn.
+// Keep the displayed pose separate from the destination rig so the latter
+// can continue steering and tracking a moving target during the handoff.
+const wrap=a=>atan2(sin(a),cos(a));
+function readBoom(pose,camera,p,level){
+  const yaw=camera.userData.helmYaw,c=cos(yaw),s=sin(yaw);
+  const x=camera.position.x-p.x,z=camera.position.z-p.z;
+  pose.along=x*s+z*c;
+  pose.side=x*c-z*s;
+  pose.height=camera.position.y-level;
+  pose.yaw=yaw;
+  pose.pitch=camera.rotation.x;
+  pose.fov=camera.fov;
+}
+
+function rotateBoom(camera,p,level,move,goal,dt){
+  readBoom(goal,camera,p,level);
+  if(move.time===0){
+    move.arc=wrap(goal.yaw-move.yaw);
+    move.duration=.16+.15*abs(move.arc)/PI;
+  }else{
+    // Follow the same arc when the target crosses the +/- pi seam.
+    move.arc+=wrap(goal.yaw-move.target);
+  }
+  move.target=goal.yaw;
+  move.time+=dt;
+  if(move.time>=move.duration)return false;
+  const k=ease(move.time/move.duration);
+  const yaw=move.yaw+move.arc*k,s=sin(yaw),c=cos(yaw);
+  const along=mix(move.along,goal.along,k),side=mix(move.side,goal.side,k);
+  camera.position.set(p.x+s*along+c*side,level+mix(move.height,goal.height,k),p.z+c*along-s*side);
+  camera.rotation.set(mix(move.pitch,goal.pitch,k),yaw,0,'YXZ');
+  camera.fov=mix(move.fov,goal.fov,k);
+  camera.userData.helmYaw=yaw;
+  return true;
+}
+
 // Analytic critically damped tracking. Each axis keeps its momentum when the
 // subject changes direction. Neither steering nor the replay affects physics.
 export function createRig(camera){
   const axes={},spill={},defense={},orbit={};
-  let cut=true,dt=0,previous='',out=false;
+  const displayed={},move={},goal={};
+  let cut=true,dt=0,previous='',out=false,turning=false;
   function spring(key,goal,hz){
     const a=axes[key]??={x:goal,v:0};
     if(cut){a.x=goal;a.v=0;return goal;}
@@ -143,14 +182,28 @@ export function createRig(camera){
     const helm=usesHelm(m,m.ps[0]);
     const locked=helm&&m.ballCam&&m.mode<2&&!m.ps[0].out;
     const type=replay?'replay':wide?'wide':locked?'ball':helm?'helm':'follow';
+    const switching=type==='ball'&&previous==='helm'||type==='helm'&&previous==='ball';
+    if(reset||reduce||out||m.ps[0].out>0||(type!==previous&&!switching))turning=false;
+    else if(switching){
+      // Another press takes over from the visible frame, even mid-turn.
+      Object.assign(move,displayed);
+      move.time=0;turning=true;
+    }
     cut=reset||type!==previous||(out&&!m.ps[0].out);previous=type;out=m.ps[0].out>0;
     const {aspect}=camera,eye=camera.position,solo=m.mode>=2;
     camera.userData.homeGoal=0;
     camera.userData.ballCam=type==='ball';
     camera.userData.helm=type==='helm'||camera.userData.ballCam;
     if(camera.userData.helm){
+      const rider=m.ps[0];
+      if(turning&&!cut)camera.userData.helmYaw=move.target;
       if(camera.userData.ballCam)followBall(camera,m,orbit,spring,cut,dt,reduce,shake);
-      else chase(camera,m,m.ps[0],spring,cut,dt,reduce,shake,spill);
+      else chase(camera,m,rider,spring,cut,dt,reduce,shake,spill);
+      if(m.mode<2){
+        const level=rider.y+(m.open?swellY(rider.x,rider.z,m.time,m.wave,m.map):0);
+        if(turning)turning=rotateBoom(camera,rider,level,move,goal,dt);
+        readBoom(displayed,camera,rider,level);
+      }
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       return;
     }

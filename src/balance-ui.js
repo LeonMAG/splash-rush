@@ -85,9 +85,11 @@ export function balanceRules(rules,maps){
 export function makeGauge(el){
   const readout=document.createElement('span');
   readout.className='skiSpeed';
-  readout.innerHTML='<strong>0</strong><small>km/h</small>';
+  readout.innerHTML='<span hidden>R</span><strong>0</strong><small>km/h</small>';
+  const gear=readout.firstChild;
+  gear.setAttribute('aria-label',t('Reverse','Marcha atrás','Marche arrière','Ré','Rückwärtsgang','Задний ход','倒车','後退','후진','الرجوع للخلف'));
   el.firstElementChild.insertBefore(readout,el.querySelector('b'));
-  const number=readout.firstChild;
+  const number=gear.nextElementSibling;
   const bar=document.createElement('div');
   bar.className='balanceGauge';
   bar.setAttribute('role','meter');
@@ -105,6 +107,8 @@ export function makeGauge(el){
   let previous,speed=-1,lastCue;
   return (p,m,view)=>{
     const kmh=Math.round(3.6*Math.hypot(p.vx,p.vz));
+    const reverse=p.reversing&&m.ride!=='map'&&m.phase==='live'&&!view.replay&&!p.out;
+    if(gear.hidden===!!reverse)gear.hidden=!reverse;
     if(kmh!==speed){
       speed=kmh;number.textContent=kmh;
       readout.classList.toggle('fast',kmh>m.driveStats.cruise*3.6);

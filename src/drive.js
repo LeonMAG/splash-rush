@@ -20,6 +20,25 @@ export function turnHelm(p,x,dt,stats){
   return yaw;
 }
 
+export function resetReverse(p){
+  p.reverseHold=0;p.reversing=false;
+}
+
+// Count only deliberate brake pressure while nearly stationary. Check the
+// entire slide, since a boat skidding sideways can have zero forward speed.
+function reverseGear(p,dt,stats,forward,side){
+  const pace=hypot(forward,side);
+  // A following wave can carry an engaged hull faster than its motor.
+  // A rebound into forward motion puts the brake back in charge.
+  if(p.y!==0||p.vy!==0||p.impact>0||p.flip>0||p.kickTime>0||
+    (p.reversing?forward:pace)>.25){
+    resetReverse(p);
+  }else if(!p.reversing){
+    p.reverseHold=min(stats.reverseDelay,(p.reverseHold??0)+dt);
+    p.reversing=p.reverseHold>=stats.reverseDelay&&pace<.12;
+  }
+}
+
 export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
   const {cruise}=stats;
   const wet=p.y<.03&&p.vy<=0;
@@ -40,12 +59,19 @@ export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
   }
   const u=-sin(p.angle),v=-cos(p.angle);
   const forward=p.vx*u+p.vz*v,side=p.vx*v-p.vz*u;
+  // A held boost request still blocks reverse when the tank is empty
+  // or hard braking has suppressed the boost itself.
+  if(helm&&brake>=.08&&!thrust&&!a.boost)reverseGear(p,dt,stats,forward,side);
+  else if(p.reverseHold)resetReverse(p);
   // With the throttle closed the hull glides. Squeezing the other trigger
   // brakes both components of the slide, even while the bars are turned.
   const coast=wet?stats.coastDrag:.105;
   const brakeDrag=brake*(wet?stats.brakeDrag:.22);
   let next=forward;
-  if(thrust>0){
+  if(p.reversing){
+    const target=-stats.topSpeed*stats.reverseRatio*brake;
+    next+=(target-forward)*(1-exp(-stats.reverseRate*dt));
+  }else if(thrust>0){
     const base=speed*thrust*(p.boost&&!wet?1.12:1)*(1-brake);
     // Keep fine low-speed control through half throttle. Above halfway
     // another band progressively opens, reaching cruise at 75% on SR-18.
@@ -70,11 +96,11 @@ export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
     next+=cruise*.83*push*(1-brake);
     p.kickTime=max(0,p.kickTime-dt);
   }
-  next*=exp(-brakeDrag*dt);
+  if(!p.reversing)next*=exp(-brakeDrag*dt);
   const waterDrag=helm?(thrust?6.6:4.7):(thrust?4.8:1.65);
   const slip=side*exp(-dt*(brakeDrag+grip*(wet?waterDrag:p.boost?1.95:.18)));
   p.vx=u*next+v*slip;p.vz=v*next-u*slip;
-  if(!thrust&&!p.kickTime&&hypot(next,slip)<.12)p.vx=p.vz=0;
+  if(!thrust&&!p.reversing&&!p.kickTime&&hypot(next,slip)<.12)p.vx=p.vz=0;
 }
 
 export function perfectCrest(m,p){

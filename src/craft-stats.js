@@ -8,6 +8,9 @@ export const SR18=Object.freeze({
   acceleration:1.26,      // cruising speeds per second from rest
   boostAcceleration:2.45,
   speedRatio:1.5,         // full throttle relative to cruise
+  reverseRatio:.25,       // full reverse relative to unboosted top speed
+  reverseDelay:.16,       // seconds holding the brake near rest
+  reverseRate:3.2,        // approach to requested reverse speed per second
   steering:8,             // map steering response per second
   helmRate:5.35,          // full lock, radians per second at rest
   helmTaper:.22,          // fraction of yaw rate lost at top speed

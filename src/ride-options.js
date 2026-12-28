@@ -34,6 +34,16 @@ const map=t('Point the stick where you want to go on the map.','Apunta el stick 
 const turn=t('Turn','Girar','Tourner','Virar','Lenken','Поворот','转向','旋回','회전','توجيه');
 const gas=t('Throttle','Acelerar','Accélérer','Acelerar','Gas','Газ','加速','加速','가속','تسارع');
 const stop=t('Brake','Frenar','Freiner','Frear','Bremsen','Тормоз','制动','ブレーキ','제동','فرامل');
+const reverseHelp=t(
+  'Keep braking after stopping to reverse.',
+  'Mantén el freno al parar para dar marcha atrás.',
+  'Garde le frein enfoncé à l’arrêt pour reculer.',
+  'Mantenha o freio pressionado ao parar para dar ré.',
+  'Halte nach dem Anhalten die Bremse zum Rückwärtsfahren.',
+  'После остановки удерживай тормоз для заднего хода.',
+  '停车后继续按住刹车即可倒车。','停止後もブレーキを押し続けると後退します。',
+  '멈춘 뒤에도 브레이크를 누르고 있으면 후진합니다.','استمر في الضغط على الفرامل بعد التوقف للرجوع إلى الخلف.'
+);
 const lean=t('Lean','Inclinar','Pencher','Inclinar','Neigen','Наклон','倾斜','傾き','기울기','ميل');
 const touchDrive=t('Drag up to accelerate, down to brake.','Desliza arriba para acelerar y abajo para frenar.',
   'Glisse en haut pour accélérer et en bas pour freiner.','Para cima acelera, para baixo freia.',
@@ -43,7 +53,7 @@ export function rideHelp(mode,open,touch,pad=''){
   if(mode==='map')return map;
   const device=pad|| (touch?touchDrive:gas+' W · '+stop+' S · '+turn+' A/D');
   const weight=mode==='manual'&&open&&!touch?' · '+lean+(pad?' R':' Z/X'):'';
-  return helm+(mode==='assist'&&open?' '+auto:'')+' '+device+weight;
+  return helm+(mode==='assist'&&open?' '+auto:'')+' '+reverseHelp+' '+device+weight;
 }
 export function rideHint(mode,open,touch,pad){
   if(touch)return touchDrive;

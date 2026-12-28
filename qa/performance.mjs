@@ -3,6 +3,7 @@
 // node qa/performance.mjs --adaptive       opt into the experimental resolution profile
 // node qa/performance.mjs                  20 minutes per map, four fresh pages
 // MODE=football MAP=coast SECONDS=30 OUT=qa/football.json node qa/performance.mjs --wake
+// Add --maneuvers to --balance to alternate cameras and brake into reverse.
 // Use --sr18 or --sr18-high for the matching trial builds (optionally with --wake).
 import {chromium} from 'playwright';
 import {writeFileSync} from 'node:fs';
@@ -16,6 +17,8 @@ const football=MODE==='football';
 const adaptive=process.argv.includes('--adaptive');
 const trial=process.argv.includes('--rider');
 const wake=process.argv.includes('--wake'),balance=process.argv.includes('--balance');
+const maneuvers=process.argv.includes('--maneuvers');
+assert.ok(!maneuvers||balance,'The maneuver run requires --balance');
 const variants=['--rider','--sr18','--sr18-high'].filter(flag=>process.argv.includes(flag));
 assert.ok(variants.length<=1,'Select one rider build');
 const rider=({'--rider':'SR17','--sr18':'SR18','--sr18-high':'SR18-High'})[variants[0]]||'';
@@ -54,7 +57,7 @@ try {
       });
       await page.click('#play');
       await page.waitForFunction(()=>window.lab?.state==='playing');
-      const result=await page.evaluate(({seconds,map,football,balance})=>{
+      const result=await page.evaluate(({seconds,map,football,balance,maneuvers})=>{
         const {match,view}=window.lab;
         const playReadyMs=Math.round(performance.now()-window.clicked);
         if(match.premier===football||match.mode!==1||match.reef||match.balance!==(balance&&map!=='classic')||match.ps.length!==(football?2:4)||
@@ -80,6 +83,7 @@ try {
           return emit.call(this,name,id,p);
         };
         let physics=0,start=0,last=0,live=0,steps=0,nextMemory=0;
+        let driving=0,switches=0,reverseTicks=0;
         // Steer P1 at the moving ball, pulsing jump, items and boost.
         match.step=function(dt,input,other){
           const x=this.b.x-this.ps[0].x,z=this.b.z-this.ps[0].z,d=Math.hypot(x,z)||1;
@@ -91,8 +95,17 @@ try {
             control.z=-1;
             control.lean=p.correction||control.x*.65;
           }
+          if(maneuvers&&this.phase==='live'){
+            driving+=dt;
+            if(driving>=(switches+1)*2.5){
+              document.getElementById('cam').click();
+              switches++;
+            }
+            if(driving%8>6.2)Object.assign(control,{throttle:0,brake:1,boost:false,jump:false});
+          }
           const before=performance.now();
           step.call(this,dt,control,other);
+          if(maneuvers&&this.ps[0].reversing)reverseTicks++;
           physics+=performance.now()-before;
           if(last){steps++;ticks++;}
         };
@@ -165,7 +178,7 @@ try {
             if(elapsed<seconds*1000)return;
             view.draw=draw;match.step=step;match.emit=emit;clearTimeout(timeout);
             for(const q of queue)gl.deleteQuery(q);
-            resolve({map,playReadyMs,gpuName,timerQuery:!!ext,elapsedMs:Math.round(elapsed),
+            resolve({map,playReadyMs,gpuName,...(maneuvers?{switches,reverseTicks}:{}),timerQuery:!!ext,elapsedMs:Math.round(elapsed),
               riders:match.ps.length,liveFrames:live,steps,resolutions,memory,events:counts,worstFrames:worst,ticksPerFrame,firstStep,
               rafMs:stats(raf),rafOver25ms:raf.filter(x=>x>25).length,
               fps:Number((1000*frame.length/elapsed).toFixed(1)),over33ms:frame.filter(x=>x>33.34).length,
@@ -173,7 +186,7 @@ try {
               gpuMs:stats(samples),drawCalls:stats(calls),triangles:stats(triangles)});
           };
         });
-      },{seconds,map,football,balance});
+      },{seconds,map,football,balance,maneuvers});
       assert.deepEqual(errors,[]);
       assert.ok(result.liveFrames>0);
       report.results.push({loadMs,...result});
