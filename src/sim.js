@@ -1,5 +1,5 @@
 import {driveStats} from './craft-stats.js';
-import {propel,jumpHull,turnHelm,usesHelm} from './drive.js';
+import {propel,jumpHull,resetReverse,turnHelm,usesHelm} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
 import {rideHull,resetBalance} from './balance.js';
@@ -14,7 +14,7 @@ export const mix=(a,b,k)=>a+(b-a)*k;
 export const idle={x:0,z:0,boost:false,jump:false};
 const length=Math.hypot;
 function pilot(id) {
-  return {id,x:0,y:0,z:id%2?-14:14,vx:0,vy:0,vz:0,angle:id%2?Math.PI:0,
+  return {id,x:0,y:0,z:id%2?-14:14,vx:0,vy:0,vz:0,angle:id%2?Math.PI:0,reversing:false,reverseHold:0,
     turn:0,flip:0,flipSide:1,impact:0,canFlip:false,boost:false,tank:100,jumpLock:0,held:false,kick:0,hitLock:0,empty:false,overdrive:0};
 }
 function ball() {return {x:0,y:5,z:0,vx:0,vy:0,vz:0,last:-1,spin:0,hot:0,curve:0,wallLock:0};}
@@ -159,6 +159,7 @@ export class Match {
   }
   drive(p,a,dt){
     if(this.open){
+      if(p.out>0||p.tumble>0)resetReverse(p);
       if(p.out>0)return;
       if(!this.balance)rideWave(this,p,dt);
       if(p.tumble>0){
@@ -214,6 +215,7 @@ export class Match {
     if(this.balance){
       this.bound(p);
       if(rideHull(this,p,a,dt))capsize(this,p,p.bank,Math.abs(p.bankRate)/7+.3);
+      if(p.reverseHold&&(p.y>0||p.out>0||p.impact>0))resetReverse(p);
       return;
     }
     if(p.vy||p.y>0){
@@ -278,6 +280,7 @@ export class Match {
     if(!p.id)this.aimCPU();
   }
   point(id){
+    resetReverse(this.ps[0]);
     this.score[id]++;this.winner=id;this.round++;this.serve=1-id;
     this.phase='point';this.timer=this.premier||this.open&&this.mode===1?2.6:1.84;this.emit('point',id,this.b);
   }
@@ -300,8 +303,14 @@ export class Match {
       b.y=R;this.point(b.z<0?0:1);
     }
   }
-  soccer(dt){footballStep(this,dt);}
+  soccer(dt){
+    footballStep(this,dt);
+    // Impacts resolve after propulsion. Drop the HUD state on this tick.
+    const p=this.ps[0];
+    if(p.reverseHold&&(p.impact>0||p.out>0))resetReverse(p);
+  }
   finishPremier(){
+    resetReverse(this.ps[0]);
     this.winner=this.score[0]>this.score[1]?0:1;
     this.phase='over';this.emit(this.winner&&!this.local?'lose':'win',this.winner);
   }
@@ -345,14 +354,14 @@ export class Match {
     if(this.mode===3){
       const d=this.demolition;
       d.step(dt,this.ps[0]);this.score[0]=d.score;
-      if(d.time<=0){this.phase='over';this.winner=0;this.emit('win',0);}
+      if(d.time<=0){resetReverse(this.ps[0]);this.phase='over';this.winner=0;this.emit('win',0);}
       return;
     }
     if(this.mode===2){
       const c=this.circuitState=this.circuit.update(dt,this.ps[0]);
       this.score[0]=c.score;
       if(c.pickup){this.ps[0].tank=clamp(this.ps[0].tank+24,0,100);this.emit('pickup',0,this.ps[0]);}
-      if(c.done){this.phase='over';this.winner=0;this.emit('win',0);}
+      if(c.done){resetReverse(this.ps[0]);this.phase='over';this.winner=0;this.emit('win',0);}
       return;
     }
     const a2=this.local?other:bots?bots[1]:this.cpu(dt);this.drive(this.ps[1],a2,dt);

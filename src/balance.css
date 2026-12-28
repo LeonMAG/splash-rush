@@ -19,6 +19,7 @@
 .turbo>div:first-child>span:first-of-type{font-size:.87em}
 .skiSpeed{display:flex;padding-right:.54em;border-right:1px solid #7998cb90;align-items:baseline;gap:.22em;margin-left:auto;direction:ltr;color:#fff;font-size:.81em}
 .skiSpeed small{font:800 .59em/1 system-ui,sans-serif;text-transform:none;color:#a6e4ff}
+.skiSpeed span{color:#061644;background:#ffca58;line-height:1;border-radius:.22em;padding:.09em .2em;margin-right:.05em}
 .skiSpeed strong{font:inherit}
 .skiSpeed.fast strong,.balanceGauge.cut{color:#71faff}
 .balanceGauge.cut em{background:#71faff;box-shadow:0 0 .7em #00aeff}

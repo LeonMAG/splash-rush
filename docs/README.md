@@ -8,6 +8,8 @@ This notebook records how a design choice affects play, what we measured and whi
 
 [Play with ball cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball) · [Try chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase) · [Camera design and playtest](ball-camera.md)
 
+[Switching views and backing up](ball-camera.md#switching-views-and-backing-up) covers the camera arc, interrupted turns and reverse thrust. The [first ball cam trial](https://splashrush.vercel.app/sr18-v6/) is available for comparison.
+
 Both views use the same handlebars. A press of **Y** or **C** switches between them mid-rally. The ball camera can turn all the way around the rider and see through the nearest section of a net.
 
 ## Steering from the saddle
