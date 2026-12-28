@@ -3,7 +3,7 @@
 // node qa/performance.mjs --adaptive       opt into the experimental resolution profile
 // node qa/performance.mjs                  20 minutes per map, four fresh pages
 // MODE=football MAP=coast SECONDS=30 OUT=qa/football.json node qa/performance.mjs --wake
-// Add --maneuvers to --balance to alternate cameras and brake into reverse.
+// Add --maneuvers to --balance for both jumps, camera changes and reverse.
 // Use --sr18 or --sr18-high for the matching trial builds (optionally with --wake).
 import {chromium} from 'playwright';
 import {writeFileSync} from 'node:fs';
@@ -83,7 +83,7 @@ try {
           return emit.call(this,name,id,p);
         };
         let physics=0,start=0,last=0,live=0,steps=0,nextMemory=0;
-        let driving=0,switches=0,reverseTicks=0;
+        let driving=0,switches=0,reverseTicks=0,flips=0,thrusts=0;
         // Steer P1 at the moving ball, pulsing jump, items and boost.
         match.step=function(dt,input,other){
           const x=this.b.x-this.ps[0].x,z=this.b.z-this.ps[0].z,d=Math.hypot(x,z)||1;
@@ -101,11 +101,24 @@ try {
               document.getElementById('cam').click();
               switches++;
             }
-            if(driving%8>6.2)Object.assign(control,{throttle:0,brake:1,boost:false,jump:false});
+            const cycle=driving%8;
+            this.jumpStyle=cycle<3?'flip':'normal';
+            const phase=cycle%3;
+            control.jump=cycle<6&&(phase<.26||phase>.34&&phase<.42);
+            if(cycle<6&&phase<.44){
+              control.trim=phase>.3?.65:-.35;
+              control.lean=cycle<3?.56:-.55;
+              control.boost=true;
+            }else if(this.ps[0].y>0)control.lean=0;
+            if(cycle>6.2)Object.assign(control,{throttle:0,brake:1,boost:false,jump:false});
           }
           const before=performance.now();
           step.call(this,dt,control,other);
           if(maneuvers&&this.ps[0].reversing)reverseTicks++;
+          if(maneuvers&&this.ps[0].flip===.46&&this.phase==='live'){
+            if(this.ps[0].dodgeStyle==='flip')flips++;
+            else thrusts++;
+          }
           physics+=performance.now()-before;
           if(last){steps++;ticks++;}
         };
@@ -178,7 +191,7 @@ try {
             if(elapsed<seconds*1000)return;
             view.draw=draw;match.step=step;match.emit=emit;clearTimeout(timeout);
             for(const q of queue)gl.deleteQuery(q);
-            resolve({map,playReadyMs,gpuName,...(maneuvers?{switches,reverseTicks}:{}),timerQuery:!!ext,elapsedMs:Math.round(elapsed),
+            resolve({map,playReadyMs,gpuName,...(maneuvers?{switches,reverseTicks,flips,thrusts}:{}),timerQuery:!!ext,elapsedMs:Math.round(elapsed),
               riders:match.ps.length,liveFrames:live,steps,resolutions,memory,events:counts,worstFrames:worst,ticksPerFrame,firstStep,
               rafMs:stats(raf),rafOver25ms:raf.filter(x=>x>25).length,
               fps:Number((1000*frame.length/elapsed).toFixed(1)),over33ms:frame.filter(x=>x>33.34).length,

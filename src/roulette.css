@@ -1,4 +1,5 @@
 /* All transforms are sampled from the same clock as item use. */
+.kit [data-kind=spring]{--gem:#ff87cf}
 .kit [data-kind=turbo]{--gem:#fff64d}
 .kit [data-kind=shield]{--gem:#70dcff}
 .kit [data-kind=titan]{--gem:#ffab57}

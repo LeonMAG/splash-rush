@@ -1,3 +1,5 @@
+import {jumpName,jumpTitle,jumpHelp,readJump} from './jump-options.js';
+import {setSeaSeed} from './cross-seas.js';
 import {targetCue} from './heading.js';
 import {rideName,rideTitle,rideHelp,rideHint,readRide,rideModes,ballView,chaseView,readBallCam} from './ride-options.js';
 import {usesHelm} from './drive.js';
@@ -25,6 +27,7 @@ const $=id=>document.getElementById(id);
 translateMenu();
 if(balance)balanceRules(rules,maps);
 const gauges=balance?[makeGauge($('turbo1')),makeGauge($('turbo2'))]:[];
+let jumpStyle=balance?readJump():'flip';
 let ride=balance?readRide():'map',helmWide=false,ballCam=balance&&readBallCam();
 const player=t('P','J','J','J','S','И','玩家','P','P','لاعب ');
 const lineup=[5,3,4,0,1,2],timed=()=>mode===2||mode===3;
@@ -178,14 +181,14 @@ function guide(){
   <div class="cells"><span></span><b>${player}1 · ${copy.blue}</b><b>${player}2 · ${copy.coral}</b>
   <span>${copy.steer}</span><span><kbd>WASD</kbd></span><span><kbd>← ↑ ↓ →</kbd></span>
   ${balance?brakeKeys:''}
-  ${balance&&openSea()&&soloRide()!=='assist'?leanKeys:''}
+  ${balance?leanKeys:''}
   <span>Turbo</span><span><kbd>${copy.leftShift}</kbd></span><span><kbd>${copy.rightShift}</kbd></span>
   <span>${copy.jump}</span><span><kbd>${copy.space}</kbd></span><span><kbd>${copy.enter}</kbd></span></div>
   ${canSelectRide()?`<p><b>${rideName[ride]}</b> · <kbd>V</kbd> ${rideTitle}<br>${rideHelp(ride,openSea(),isTouch,inputs.driveHint())}</p>`:''}
   ${ballSport()?`<p><kbd>C</kbd> / <kbd>Y</kbd> · ${ballView} ↔ ${chaseView}</p>`:''}
   <p>${balance?padGuide:copy.soloGuide}</p>
   ${openSea()&&[1,4,5].includes(mode)?`<p><strong>${copy.shotHeight}</strong> · ${copy.angleGuide}</p>`:''}
-  ${balance&&openSea()&&soloRide()!=='assist'?balanceGuide:''}
+  ${balance?(openSea()?balanceGuide:'')+jumpHelp:''}
   ${openSea()?fieldGuide(mode,prefs.map,prefs.waves):''}
   ${timed()&&openSea()?`<p>${copy.duelGuide}</p>`:''}
   <p>${copy.mapGuide}</p>
@@ -212,6 +215,7 @@ function settings(focus=0){
   returnTo=state==='paused'?'pause':'home';
   const options=[['level',copy.cpuDifficulty,[copy.easy,copy.normal,copy.hard][prefs.level]],['light',copy.arenaLighting,[copy.byMode,copy.noon,copy.sunset][prefs.light]],['waves',copy.specialWaves],['music',copy.music],['mute',copy.sound,prefs.mute?copy.off:copy.on],['wide',copy.soloCamera,cameraName()],['reduce',copy.reduceMotion]];
   if(mode===5||openSea())options.splice(1,1);
+  if(balance)options.push(['jump',jumpTitle,jumpName[jumpStyle]]);
   if(canSelectRide())options.unshift(['ride',rideTitle,rideName[ride]]);
   if(state==='paused'&&duel())options.splice(options.findIndex(o=>o[0]==='waves'),1);
   // The locale is initialized with the game modules. Never reload an active match.
@@ -220,6 +224,11 @@ function settings(focus=0){
   if(language)bind('opt-lang',languageMenu);
   options.forEach(([key],i)=>bind('opt-'+key,()=>{
     if(key==='ride')cycleRide();
+    else if(key==='jump'){
+      jumpStyle=jumpStyle==='flip'?'normal':'flip';
+      try{localStorage.setItem('splashrush.jump',jumpStyle);}catch{}
+      if(m)m.jumpStyle=jumpStyle;
+    }
     else if(key==='wide')changeCamera(true);
     else prefs[key]=(key==='level'||key==='light')?(prefs[key]+1)%3:!prefs[key];
     if(m){m.waves=prefs.waves;m.level=prefs.level;m.sunset=sunset();}
@@ -278,6 +287,10 @@ function finish(){
 function noticeFor(text,duration=1){notice=text;expiry=m.time+duration;}
 function emit(name,id=0,pos){
   const human=id===0||m?.local&&id===1;
+  if(name==='spring'){
+    if(human){noticeFor(ITEMS.spring.name,.74);sound.event('perfect',id);}
+    return;
+  }
   if(name==='unsteady'||name==='righted'){
     // A personal cue points to the required stick direction. In shared
     // play keep separate channels for P1 and P2, with the arrows on screen.
@@ -347,7 +360,8 @@ function start(pass=false){
       m?.dispose();m=null;
       await Promise.all([resortReady,mode===3?prepareDemolition():mode===4?prepareReef(openSea()):null,openSea()&&[1,4,5].includes(mode)?prepareBall():null]);
       view??=createView($('world'));
-      m=new Match({balance,ride:soloRide(),map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
+      if(balance)setSeaSeed(duelSeed);
+      m=new Match({balance,jumpStyle,ride:soloRide(),map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
       warmBallWorld(m);
       lastLap=1;m.sunset=sunset();notice='';goUntil=expiry=0;
       setFrame(true);view.resize();view.draw(m,0,wide(),prefs.reduce);hud();
@@ -360,7 +374,7 @@ function start(pass=false){
   }));
 }
 function turbo(el,p){
-  el.classList.toggle('aerial',(m.mode===1||m.open)&&p.canFlip&&p.y>.035&&m.phase==='live');
+  el.classList.toggle('aerial',(m.inertia||m.mode===1||m.open)&&p.canFlip&&p.y>.035&&m.phase==='live');
   if(m.inertia)gauges[p.id](p,m,view);
   const n=Math.round(p.tank);el.querySelector('b').textContent=n;el.querySelector('i').style.transform='scaleX('+n/100+')';
   el.style.borderColor=p.boost?'#efff00':'';el.classList.toggle('charged',p.overdrive>0||p.kickTime>0);

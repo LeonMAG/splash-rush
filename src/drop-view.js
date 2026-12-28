@@ -4,7 +4,7 @@ import {FOOTBALL_DROPS,RISE_TIME} from './items.js';
 import {mesh,texture} from './arena.js';
 
 const {sin,cos,PI}=Math;
-const colors={turbo:0xe9ff22,shield:0x42ebff,titan:0xfb7d23,ram:0xff2e55,pulse:0xbc5aff,magnet:0x22ffd8};
+const colors={spring:0xff56ce,turbo:0xe9ff22,shield:0x42ebff,titan:0xfb7d23,ram:0xff2e55,pulse:0xbc5aff,magnet:0x22ffd8};
 function treasure(){
   return texture(256,256,(c,w,h)=>{
     const g=c.createLinearGradient(36,0,168,250);

@@ -23,7 +23,8 @@ The game starts in English. Settings also offers Spanish, French, Portuguese, Ge
 
 ## Recent milestones
 
-- **[SR-18 camera turns and reverse](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball)** let you watch a pass behind you and back up to intercept. Switch views with **Y** or **C**. Hold the brake through a stop to reverse. [Try the maneuver](docs/ball-camera.md#switching-views-and-backing-up).
+- **[SR-18 air control](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip)** lets you aim a second jump with the right stick or **IJKL**. Try a backward scoop in Volley, steer a boosted jump across a wave and level the hull before landing. [Compare both jump styles](docs/air-control.md).
+- **[SR-18 camera turns and reverse](https://splashrush.vercel.app/sr18-v7/?ride=manual&camera=ball)** let you watch a pass behind you and back up to intercept. Switch views with **Y** or **C**. Hold the brake through a stop to reverse. [Try the maneuver](docs/ball-camera.md#switching-views-and-backing-up).
 - **[SR-18 ball camera](https://splashrush.vercel.app/sr18-v6/?ride=manual&camera=ball)** follows passes over your shoulder in Football, Premier, Reef and Volley. Press **Y** on a standard gamepad or **C** on the keyboard to switch back to the rider. [Try both views](docs/ball-camera.md).
 - **[SR-18 steering trial](https://splashrush.vercel.app/sr18-v5/)** puts the camera behind your craft. Use the left stick for the handlebars and the right stick for body weight, or choose automatic lean. [Compare the three control schemes](docs/helm.md).
 - **[SR-18 handling study](https://splashrush.vercel.app/sr18-v4/)** raises unboosted top speed by 50%. Lean into corners to keep momentum and follow the arrow after a heavy hit. In solo football the camera widens to reveal your goal during a counterattack. [See the handling tests](docs/handling.md).

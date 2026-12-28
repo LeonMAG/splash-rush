@@ -2,6 +2,7 @@ import {OPEN} from './pitch.js';
 import * as T from 'three';
 import {createWater,waterContact} from './water.js';
 import {swellGLSL,swellY} from './swell.js';
+import {mixedSeas,bindFronts} from './cross-seas.js';
 
 const {sin}=Math;
 export const mapIndex=map=>map==='storm'?2:map==='coast'?1:0;
@@ -48,9 +49,13 @@ void main(){
   float y=(dot(ampl,sin(phases))+.018*sin(phi5))*smallFactor;
   vec4 d=ampl*cos(phases);
   slope=(vec2(dot(d,kx),dot(d,kz))+.018*k5*cos(phi5))*smallFactor;
-  float height=swellY(p,t,wave,venue);
+  float height=primarySwell(p,t,wave,venue);
   vec2 shift=vec2(.13,0.);
-  vec2 gradient=(vec2(swellY(p+shift,t,wave,venue),swellY(p+shift.yx,t,wave,venue))-height)/.13;
+  vec2 gradient=(vec2(primarySwell(p+shift,t,wave,venue),primarySwell(p+shift.yx,t,wave,venue))-height)/.13;
+  ${mixedSeas?`
+  vec3 crossing=crossSurface(p,t,wave,venue);
+  height+=crossing.x;
+  gradient+=crossing.yz;`:''}
   float decay=1.-smoothstep(56.,110.,max(abs(p.x),abs(p.y))/scale);
   y+=height*decay;
   slope+=gradient*decay;
@@ -65,7 +70,7 @@ void main(){
     vec2 local=vec2(dot(delta,along)/lengthScale+.87,dot(delta,vec2(-along.y,along.x))/1.18);
     shade=max(shade,wet[i].x*(1.-smoothstep(.15,1.14,dot(local,local))));
   }
-  crest=max(.0,height*.44+max(0.,-gradient.y)*.65)*decay+.65*contact.x;
+  crest=max(.0,height*.44+max(${mixedSeas?'.72*length(gradient)':'0.'},-gradient.y)*.65)*decay+.65*contact.x;
   surface=vec3(p.x,y,p.y);
   gl_Position=projectionMatrix*viewMatrix*vec4(surface,1.);
 }`;
@@ -205,11 +210,13 @@ void main(){
 }`;
 
 export function makeSea(scene,uniforms){
+  const fronts=mixedSeas?bindFronts(uniforms):null;
   const cfg={uniforms,grid:grid(),vertex,fragment};
   const draw=createWater(scene,false,cfg);
   const spray=uniforms.venue.value>0?breakerMist(scene,uniforms):null;
   return (m,reduce)=>{
     uniforms.mode.value=m.mode;
+    fronts?.(m.time);
     if(spray)spray.visible=!reduce&&m.wave>0;
     draw(m.time,m.wave,m);
   };
@@ -218,7 +225,7 @@ export function makeSea(scene,uniforms){
 // Released from the moving lip at their own birth time, the droplets retain
 // forward momentum and fall back under gravity as the swell passes them.
 function breakerMist(scene,uniforms){
-  const count=1890,attributes=new Float32Array(count*3);
+  const primary=1890,count=primary+(mixedSeas?420:0),attributes=new Float32Array(count*3);
   for(let i=0;i<count;i++){
     attributes[i*3]=(i*.61803398875%1-.5)*156;
     attributes[i*3+1]=i*.7548776662%1;
@@ -239,14 +246,31 @@ function breakerMist(scene,uniforms){
         // A 208 m field can contain both the breaking wave and its successor.
         bool big=mode>.5&&mode<1.5;
         if(big&&abs(z)>49.&&mod(float(gl_VertexID),2.)>.5)z-=172.*sign(z);
+        vec2 drift=vec2(.55*sin(115.*seed),2.1+3.*seed);
+        float energy=1.;
+        ${mixedSeas?`
+        // The extra spray stays in the same draw call. Emit along the
+        // curved lip and carry each droplet in the local normal direction.
+        if(gl_VertexID>=${primary}){
+          int i=gl_VertexID%2;
+          vec4 a=crossAxis[i],k=crossShape[i];
+          vec2 side=vec2(-a.y,a.x);
+          float l=x*.011,q=l/k.x;
+          float along=a.z+crossClock[i+1]*(birth-crossClock.x)-k.y*q*q;
+          vec2 origin=a.xy*along+side*(a.w+q);
+          x=origin.x;z=origin.y;
+          drift=normalize(a.xy+side*(2.*k.y*q))*drift.y+side*drift.x;
+          energy=smoothstep(.26,.65,k.w*exp(-l*l));
+        }`:''}
         float y=swellY(vec2(x,z),birth,1.,venue);
         float scale=venue>1.5?1.:.54;
-        vec3 p=vec3(x+.55*age*sin(115.*seed),y+scale*age*(1.-age)*(1.12+power*4.4),z+age*(2.1+3.*seed));
+        vec3 p=vec3(x+drift.x*age,y+scale*age*(1.-age)*(1.12+power*4.4),z+drift.y*age);
         vec4 v=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(scale*(87.+79.*power)/max(2.,-v.z),1.,21.);
         float fade=1.-smoothstep(big?105.:54.,big?123.:70.,abs(z));
-        strength=sin(age*3.141592)*(.29+.45*seed)*fade*(1.-smoothstep(big?65.:32.,big?75.:43.,abs(x)));
+        ${mixedSeas?'energy*=smoothstep(.15,scale*1.6,y);':''}
+        strength=energy*sin(age*3.141592)*(.29+.45*seed)*fade*(1.-smoothstep(big?65.:32.,big?75.:43.,abs(x)));
       }`,
     fragmentShader:/* glsl */`
       varying float strength;

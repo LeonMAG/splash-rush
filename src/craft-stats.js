@@ -8,9 +8,21 @@ export const SR18=Object.freeze({
   acceleration:1.26,      // cruising speeds per second from rest
   boostAcceleration:2.45,
   speedRatio:1.5,         // full throttle relative to cruise
-  reverseRatio:.25,       // full reverse relative to unboosted top speed
+  waterTrim:.22,          // maximum pitch demand against the water, radians
+  airRoll:4.8,            // roll / pitch rates at full stick, radians per second
+  airPitch:4.1,
+  airRighting:4.6,        // leveling rate with the right stick centered
+  airLift:8,              // vertical and lateral boost authority, m/s²
+  airStrafe:16,
+  jumpSpeed:3,            // initial vertical speed, m/s
+  jumpJet:56,             // sustained thrust while held, m/s²
+  jumpBonus:3.4,          // one-shot spring pickup, m/s
+  flipSpeed:11.2,         // full-stick roll, m/s
+  maxAirSpeed:17,         // upward speed after a second press, m/s
+  doubleLift:8.6,         // second jump impulse, m/s
+  reverseRatio:.50,       // full reverse relative to unboosted top speed
   reverseDelay:.16,       // seconds holding the brake near rest
-  reverseRate:3.2,        // approach to requested reverse speed per second
+  reverseRate:4.5,        // approach to requested reverse speed per second
   steering:8,             // map steering response per second
   helmRate:5.35,          // full lock, radians per second at rest
   helmTaper:.22,          // fraction of yaw rate lost at top speed

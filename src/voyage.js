@@ -2,6 +2,7 @@ import {lang,t} from './i18n.js';
 import {OPEN} from './pitch.js';
 import {ITEMS,itemPool,ROLL_STOPS,ROLL_TIME,LAND_TIME} from './items.js';
 import {crestDistance} from './swell.js';
+import {mixedSeas,frontsAt} from './cross-seas.js';
 const $=id=>document.getElementById(id);
 export const maps={
   coast:[t("Coral Coast", "Costa Coral", "Côte de corail", "Costa Coral", "Korallenküste", "Коралловый берег", "珊瑚海岸", "サンゴ海岸", "산호 해안", "ساحل المرجان"),t("Moderate waves", "Oleaje medio", "Houle modérée", "Ondas médias", "Mittlere Wellen", "Средние волны", "中浪", "中程度の波", "보통 파도", "أمواج معتدلة"),t(
@@ -205,6 +206,7 @@ const desc={
   turbo:t("Unlimited boost", "Turbo ilimitado", "Turbo illimité", "Turbo infinito", "Unendlich Turbo", "Бесконечное турбо", "无限加速", "無限ブースト", "무한 부스트", "توربو بلا حدود"),
   shield:t("Blocks hits and waves", "Protege de golpes y olas", "Bloque coups et vagues", "Bloqueia golpes e ondas", "Schutz vor Treffern und Wellen", "Защита от ударов и волн", "抵挡撞击和海浪", "衝撃と波を防ぐ", "충격과 파도 방어", "يصد الضربات والأمواج"),
   titan:t("More size and reach", "Más tamaño y alcance", "Taille et portée accrues", "Mais tamanho e alcance", "Größer und weiter", "Больше размер и охват", "增大体型和范围", "サイズと範囲拡大", "크기와 범위 증가", "حجم ومدى أكبر"),
+  spring:t("Boost your next jump within 8s","Potencia tu próximo salto en 8 s","Améliore le prochain saut sous 8 s","Potencializa o próximo salto em 8 s","Verstärkt den nächsten Sprung in 8 s","Усиливает следующий прыжок в течение 8 с","8秒内强化下一跳","8秒以内の次のジャンプを強化","8초 안에 다음 점프 강화","يعزز قفزتك التالية خلال ٨ ثوانٍ"),
   ram:t("Knock out at lower speeds", "Derriba a menor velocidad", "Élimine à basse vitesse", "Derruba em menor velocidade", "K. o. bei weniger Tempo", "Сбивай на малой скорости", "低速即可击倒", "低速で撃破", "저속에서도 제압", "إسقاط بسرعة أقل"),
   pulse:t("Wider hit radius", "Amplía el golpeo", "Zone de frappe élargie", "Maior área de impacto", "Größerer Trefferradius", "Шире зона удара", "扩大击球范围", "ヒット範囲拡大", "타격 범위 증가", "يزيد نطاق الضربة"),
   magnet:t("Catch the ball on contact", "Atrapa el balón al tocarlo", "Attrape au contact", "Segura a bola ao tocar", "Fängt bei Kontakt", "Лови мяч касанием", "接触时吸住球", "触れてボールを保持", "닿으면 공을 잡음", "يلتقط الكرة عند لمسها")};
@@ -212,6 +214,7 @@ const shape={
   turbo:'M15 2 4 14h7l-2 8 11-13h-7z',
   shield:'M12 2 3 6v5q1 7 9 11 8-4 9-11V6Z M8 11l3 3 5-6',
   titan:'M4 10V4h6M4 4l6 6m4 0 6-6m0 6V4h-6m0 10 6 6m0-6v6h-6m-4-6-6 6m0-6v6h6',
+  spring:'M4 20h16M4 15l8-6 8 6M4 9l8-6 8 6',
   ram:'M3 5l8 7-8 7M12 5l8 7-8 7',
   pulse:'M9 8q-5 4 0 8m6-8q5 4 0 8M6 4q-9 8 0 16M18 4q9 8 0 16M12 12h.2',
   mystery:'M6 8a6 6 0 1 1 9 5q-3 1-3 4m0 4h.1',
@@ -365,6 +368,40 @@ export function equipment(m,touch,itemKey,second,reduce=false){
     slot.classList.toggle('dry',!d.charges);
   }
 }
+// Only the energetic part of a front can destabilise the hull. Draw that
+// arc and a small arrow showing which way it is travelling.
+function radarWaves(c,m,scale){
+  c.save();
+  c.strokeStyle=c.fillStyle;c.lineCap='round';
+  const z=-crestDistance(0,0,m.time);
+  c.lineWidth=5;
+  for(const lane of [z-172,z,z+172]){
+    if(Math.abs(lane)>m.halfZ+8)continue;
+    c.beginPath();
+    for(let i=0;i<=24;i++){
+      const x=m.halfX*(i/12-1);
+      c.lineTo(x*scale,(lane-crestDistance(x,z,m.time))*scale);
+    }
+    c.stroke();
+  }
+  c.lineWidth=3.5;
+  for(const f of frontsAt(m.time)){
+    if(f.amplitude<.3)continue;
+    const span=f.width*Math.sqrt(Math.log(f.amplitude/.3));
+    c.save();
+    c.translate((f.nx*f.offset-f.nz*f.lateral)*scale,(f.nz*f.offset+f.nx*f.lateral)*scale);
+    c.rotate(Math.atan2(f.nz,f.nx));
+    c.beginPath();
+    const bend=f.bend*span*span*scale;
+    c.moveTo(-bend,-span*scale);
+    c.quadraticCurveTo(bend,0,-bend,span*scale);
+    c.stroke();
+    c.beginPath();c.moveTo(8,0);c.lineTo(1,-4);c.lineTo(1,4);c.fill();
+    c.restore();
+  }
+  c.restore();
+}
+
 // Radar uses metres so every symbol lines up with its actual point of contact.
 export function openRadar(c,m){
   c.save();
@@ -384,10 +421,12 @@ export function openRadar(c,m){
     }
   }
   if(m.wave&&m.map!=='lagoon'){
-    const z=-crestDistance(0,0,m.time);
     c.fillStyle=m.map==='storm'?'#ffdab6bb':'#6dffff88';
-    // The full-size pitch can show two travelling crests at once.
-    for(const lane of [z-172,z,z+172])if(Math.abs(lane)<=m.halfZ+4)c.fillRect(-x,lane*scale-3,2*x,6);
+    if(mixedSeas)radarWaves(c,m,scale);
+    else{
+      const z=-crestDistance(0,0,m.time);
+      for(const lane of [z-172,z,z+172])if(Math.abs(lane)<=m.halfZ+4)c.fillRect(-x,lane*scale-3,2*x,6);
+    }
   }
   for(const d of m.drops)if(!d.wait)dot(d,m.mode===1?2.08:2.7,'#ffc1ff');
   if(m.mode===3){

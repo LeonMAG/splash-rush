@@ -4,11 +4,17 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Aiming a second jump
+
+[Try Directional flip](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) · [Air control and playtest](air-control.md)
+
+Keep the handlebars steady and use the right stick or **IJKL** to reach a high pass. The two jump styles ask you to aim at different moments. One reads the stick on the second press. The other reads the angle the hull has already reached. Crossed waves can change that angle on the way up and the time available to level out.
+
 ## Following a pass over your shoulder
 
 [Play with ball cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball) · [Try chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase) · [Camera design and playtest](ball-camera.md)
 
-[Switching views and backing up](ball-camera.md#switching-views-and-backing-up) covers the camera arc, interrupted turns and reverse thrust. The [first ball cam trial](https://splashrush.vercel.app/sr18-v6/) is available for comparison.
+[Switching views and backing up](ball-camera.md#switching-views-and-backing-up) covers the camera arc, interrupted turns and reverse thrust. The [original reverse trial](https://splashrush.vercel.app/sr18-v7/) used half the current reverse speed. The [first ball cam trial](https://splashrush.vercel.app/sr18-v6/) is available for comparison.
 
 Both views use the same handlebars. A press of **Y** or **C** switches between them mid-rally. The ball camera can turn all the way around the rider and see through the nearest section of a net.
 
@@ -16,7 +22,7 @@ Both views use the same handlebars. A press of **Y** or **C** switches between t
 
 [Manual lean](https://splashrush.vercel.app/sr18/?ride=manual) · [Automatic lean](https://splashrush.vercel.app/sr18/?ride=assist) · [Map steering](https://splashrush.vercel.app/sr18/?ride=map)
 
-The SR-18 uses the bow as the reference for steering, dodges and aiming. [The steering study](helm.md) separates controller sampling, steering response and drift after a change of direction.
+The SR-18 uses the bow as the reference for steering and aiming, even when the camera turns to follow a pass. [The steering study](helm.md) separates controller sampling, steering response and drift after a change of direction.
 
 ## Keeping speed through a turn
 

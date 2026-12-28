@@ -102,15 +102,16 @@ test('Closed throttle cannot gain energy by weaving or holding full lock',()=>{
   assert.ok(speed(p)<.2);
 });
 
-test('A second jump dodges along the original local axes, independent of helm filtering',()=>{
+test('A second jump follows right-stick weight on local axes, independent of the helm',()=>{
   for(const angle of [0,Math.PI/2,Math.PI,-.72])for(const [x,z] of [[1,0],[-1,0],[0,1],[0,-1],[0,0]]){
     const {p,run,events}=setup();
     p.angle=angle;
     run({jump:true},12);run({});
-    run({x,z,helmX:0,jump:true});
+    run({x:-x,z:-z,lean:x,trim:-z,helmX:0,jump:true});
     const side=p.vx*Math.cos(angle)-p.vz*Math.sin(angle);
     const aft=p.vx*Math.sin(angle)+p.vz*Math.cos(angle);
-    assert.ok(side*x+aft*(x||z?z:-1)>8);
+    if(x||z)assert.ok(side*x+aft*z>8);
+    else assert.ok(speed(p)<.1&&p.vy>10);
     assert.equal(p.angle,angle);
     assert.deepEqual(events,['jump','dodge']);
   }

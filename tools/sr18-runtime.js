@@ -246,9 +246,9 @@ function poseDriver(root,phase){
       tip.quaternion.setFromAxisAngle(axis,amount).multiply(rest);
     }
   }
-  let previous=-Infinity,lean=0,shift=0,throttle=0,drive=0,flight=0,recoil=0;
+  let previous=-Infinity,lean=0,fore=0,shift=0,throttle=0,drive=0,flight=0,recoil=0;
   let height=0,landing=0,roll=0,falling=false;
-  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false,balance=0,trick=0,helm=false){
+  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false,balance=0,trick=0,helm=false,trim=0){
     // Use elapsed seconds, not frames. Discard history after a replay cut.
     const reset=t<previous||t-previous>.22||dt<0;
     previous=t;
@@ -260,6 +260,7 @@ function poseDriver(root,phase){
     height=air;
     landing*=exp(-h*8);
     lean+=(clamp(turn,-1,1)-lean)*fast;
+    fore+=(clamp(trim,-1,1)-fore)*soft;
     shift+=(clamp(balance,-1,1)-shift)*soft;
     drive+=(clamp(speed)-drive)*soft;
     throttle+=(Number(!!boost)-throttle)*soft;
@@ -272,7 +273,7 @@ function poseDriver(root,phase){
     const cheer=reduce?0:trick;
     const shock=motion*(.58*recoil+.72*landing+.29*roll);
     const breath=motion*(.008*sin(t*3.1+phase)+.006*drive*sin(t*14.3+phase));
-    const crouch=.143*drive+.12*throttle+.16*shock+.051*abs(load)-.044*flight-.095*cheer;
+    const crouch=.143*drive+.12*throttle+.16*shock+.051*abs(load)-.044*flight-.095*cheer+.095*fore*motion;
     // Load the footrests at speed. The seat stops down travel smoothly, so
     // severe hits compress the torso instead of sinking through the saddle.
     const travel=.017*drive+.075*flight-.062*shock+breath;
@@ -280,7 +281,7 @@ function poseDriver(root,phase){
     // rest and shift the load to the outer boot in a turn or hard landing.
     const brace=.015*(1-flight)*clamp(abs(load)+shock);
     const rise=.030+.32*(travel+sqrt(travel*travel+.0001))+brace;
-    moveHips(.055*load,rise,-.035*drive-.032*flight);
+    moveHips(.055*load,rise,-.035*drive-.032*flight-.044*fore*motion);
     pelvis.rotate(-.27*crouch,-.04*load,-.106*load);
     spine.rotate(-.78*crouch,-.08*load,-.19*load);
     chest.rotate(-crouch,-.118*load-.125*cheer,-.275*load+.08*cheer);

@@ -92,18 +92,18 @@ test('A second jump redirects momentum and only a boosted run-up earns a fast sh
     const {m,b,events}=game(t);
     const p=m.ps[0];
     Object.assign(p,{z:2.55,vz:-speed,y:.55,vy:1,canFlip:true});
-    m.drive(p,{x,z,boost,jump:true},DT);
+    m.drive(p,{x:0,z:0,lean:x,trim:-z,boost,jump:true},DT);
     assert.ok(!p.canFlip&&events.includes('dodge'));
     const {vx,vz}=p;
     m.soccer(DT);
     assert.equal(m.rally,1);
     return {vx,vz,pace:Math.hypot(b.vx,b.vy,b.vz)};
   }
-  const parked=dodge(0),forward=dodge(21.5),side=dodge(21.5,1),back=dodge(21.5,0,1);
+  const parked=dodge(0),forward=dodge(21.5,0,-1),side=dodge(21.5,1),back=dodge(21.5,0,1);
   assert.ok(-parked.vz<9&&parked.pace<12);
-  assert.ok(-forward.vz>29&&-forward.vz<31&&forward.pace<=34.0001);
+  assert.ok(-forward.vz>32&&-forward.vz<33&&forward.pace<=34.0001);
   assert.ok(side.vx>8&&-side.vz>21);
-  assert.ok(-back.vz>12&&-back.vz<14);
+  assert.ok(-back.vz>10&&-back.vz<11);
   const released=dodge(38.5,0,-1),boosted=dodge(38.5,0,-1,true);
   assert.ok(-released.vz>38&&released.pace<=34.0001);
   assert.ok(-boosted.vz>42&&-boosted.vz<44&&boosted.pace>48&&boosted.pace<=49.0001);

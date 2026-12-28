@@ -28,7 +28,7 @@ test('Only continuous pressure for 160 ms near rest selects reverse',()=>{
   assert.equal(p.reversing,false);
   run(1);
   assert.equal(p.reversing,true);
-  assert.ok(p.vz>0&&p.vz<.25);
+  assert.ok(p.vz>.5&&p.vz<.65);
   assert.equal(p.tank,100);
 });
 
@@ -55,11 +55,11 @@ test('Full braking stops a top-speed run before backing up, including a sideways
   }
 });
 
-test('Every SR-18 solo sport backs up along the stern at a quarter of its own top speed',()=>{
+test('Every SR-18 solo sport backs up along the stern at half of its own top speed',()=>{
   for(const map of ['classic','coast'])for(const ride of ['manual','assist']){
     for(const sport of [{mode:0},{mode:1},{mode:1,premier:true},{mode:1,reef:true},{mode:2},{mode:3}]){
       const {p,m,run}=setup(ride,{map,...sport});
-      const target=m.driveStats.topSpeed*.25;
+      const target=m.driveStats.topSpeed*.50;
       p.angle=.7;
       for(const pressure of [1,.5,.1]){
         // Keep the test lane clear of end walls and reef geometry.
@@ -81,7 +81,7 @@ test('The bars still turn the bow, releasing coasts and throttle takes over smoo
     const {p,run}=setup();
     run(110);
     const moving=p.vz;
-    assert.ok(moving>7&&moving<8.1);
+    assert.ok(moving>15&&moving<16.2);
     run(1,{...brake,x});
     assert.ok(p.reversing&&x*p.angle<0&&x*p.vx<0);
     const angle=p.angle;
@@ -150,7 +150,7 @@ test('A following swell can carry the hull without making reverse cycle on and o
     assert.ok(p.reversing);
     peak=Math.max(peak,p.vz);
   }
-  assert.ok(peak>m.driveStats.topSpeed*.25);
+  assert.ok(peak>m.driveStats.topSpeed*.50);
   p.vz=-2;
   run(1);
   assert.ok(!p.reversing&&!p.reverseHold);

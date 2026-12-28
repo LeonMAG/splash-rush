@@ -1,6 +1,6 @@
 import {t} from './i18n.js';
 import {brakeLabel,defaultDriveLabels} from './pads.js';
-import {LIMIT} from './balance.js';
+import {attitude} from './balance.js';
 
 export const brakeKeys='<span>'+brakeLabel+'</span><span><kbd>B</kbd></span><span><kbd>N</kbd></span>';
 export const crestWin=t('Perfect crest!','¡Cresta perfecta!','Crête parfaite !','Crista perfeita!','Perfekter Absprung!','Точно на гребне!','完美踏浪！','波に乗った！','완벽한 파도 점프!','قفزة مثالية!');
@@ -50,19 +50,19 @@ const carving=t(
   'مِل نحو داخل المنعطف للحفاظ على سرعتك. يشير البرتقالي إلى خطر الصدمات والأمواج الجانبية. حرّك العصا اليمنى باتجاه السهم لاستعادة التوازن.'
 );
 const manual=t(
-  'At 62° you have one last chance to recover. Fall and you return in a back corner. The stabilizer prevents falls for 7 seconds.',
-  'A 62° aún puedes salvarte si reaccionas enseguida. Si caes, reapareces en una esquina de tu campo. El estabilizador evita caídas durante 7 segundos.',
-  'À 62°, il te reste une dernière chance de te rétablir. Si tu chavires, tu reviens dans un coin de ton camp. Le stabilisateur te protège 7 secondes.',
-  'A 62°, você ainda tem uma última chance de se equilibrar. Se cair, volta em um canto do seu campo. O estabilizador protege por 7 segundos.',
-  'Bei 62° hast du eine letzte Chance, dich zu fangen. Nach einem Sturz kehrst du an einer eigenen Ecke zurück. Der Stabilisator schützt dich 7 Sekunden.',
-  'При 62° есть последний шанс выровняться. После падения ты возвращаешься в угол своего поля. Стабилизатор защищает 7 секунд.',
-  '倾斜到62°时还有最后一次稳住的机会。落水后会在己方底角重生。稳定器可保护你7秒。',
-  '62°が立て直す最後のチャンス。転覆すると自陣の隅に戻ります。スタビライザーは7秒間転覆を防ぎます。',
-  '62°에서 균형을 잡을 마지막 기회가 있어요. 넘어지면 자기 진영 모서리에서 부활합니다. 안정 장치는 7초간 보호합니다.',
-  'عند 62° لديك فرصة أخيرة لاستعادة التوازن. إذا سقطت فستعود إلى زاوية ملعبك. يمنع المثبّت السقوط لمدة 7 ثوانٍ.'
+  'Keep the dot near the center. Landing on the rim can throw you off. Release the stick early to level out.',
+  'Mantén el punto cerca del centro. Si aterrizas en el borde, puedes caer al agua. Suelta el stick con tiempo para nivelarte.',
+  'Garde le point au centre. Atterrir sur le bord peut te faire tomber. Relâche le stick assez tôt pour te stabiliser.',
+  'Mantenha o ponto no centro. Pousar na borda pode derrubar você. Solte o analógico com antecedência para se nivelar.',
+  'Halte den Punkt mittig. Landest du am Rand, kannst du stürzen. Lass den Stick rechtzeitig los.',
+  'Держи точку ближе к центру. При посадке на краю можно упасть. Заранее отпусти стик, чтобы выровняться.',
+  '让圆点靠近中心。落水时若在边缘可能翻船，提前松开摇杆以恢复平衡。',
+  '点を中央に保とう。端で着水すると転覆の危険。早めにスティックを離して水平に戻そう。',
+  '점을 중앙에 두세요. 가장자리에서 착수하면 전복될 수 있어요. 미리 스틱을 놓아 수평을 맞추세요.',
+  'أبق النقطة قرب الوسط. قد تسقط إذا هبطت عند الحافة. اترك العصا مبكرًا لاستعادة توازنك.'
 );
 export const balanceGuide='<p><strong>'+label+'</strong> · '+hint+'<br>'+carving+'<br>'+manual+' '+timing+'</p>';
-export const leanKeys='<span>'+label+'</span><span><kbd>Z / X</kbd></span><span><kbd>J / K</kbd></span>';
+export const leanKeys='<span>'+label+'</span><span><kbd>Z/X · T/G</kbd></span><span><kbd>J/K · U/H</kbd></span>';
 
 export function balanceRules(rules,maps){
   const ram=t('Boost squarely into a rival’s side to knock them off.',
@@ -94,7 +94,7 @@ export function makeGauge(el){
   bar.className='balanceGauge';
   bar.setAttribute('role','meter');
   bar.setAttribute('aria-label',label);
-  bar.setAttribute('aria-valuemin','-62');bar.setAttribute('aria-valuemax','62');
+  bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');
   bar.innerHTML='<span>'+label+'</span><div><em></em></div><output></output>';
   el.append(bar);
   const output=bar.lastChild;
@@ -104,7 +104,7 @@ export function makeGauge(el){
   // fallback system font stalled the first recovery by several frames.
   badge.innerHTML='<strong></strong><svg viewBox="0 0 36 24" aria-hidden="true"><use href="#i-run"/></svg>';
   el.after(badge);
-  let previous,speed=-1,lastCue;
+  let lastLeft,lastTop,lastRisk,lastState,lastTime,lastAir,lastArrow,speed=-1,lastCue;
   return (p,m,view)=>{
     const kmh=Math.round(3.6*Math.hypot(p.vx,p.vz));
     const reverse=p.reversing&&m.ride!=='map'&&m.phase==='live'&&!view.replay&&!p.out;
@@ -115,7 +115,7 @@ export function makeGauge(el){
     }
     const safe=p.shield>0||p.safe>0;
     const active=m.balance&&!p.out&&m.phase==='live'&&!view.replay&&!safe;
-    const cue=active&&m.ride!=='assist'?p.correction:0;
+    const cue=active&&!p.y&&m.ride!=='assist'?p.correction:0;
     const save=active&&!cue&&p.saved>0;
     badge.hidden=!cue&&!save;
     if(!badge.hidden){
@@ -129,17 +129,23 @@ export function makeGauge(el){
         badge.firstChild.textContent=(m.local?'P'+(p.id+1)+' · ':'')+(save?saved:recover);
       }
     }
-    const degrees=Math.round(Math.max(-1,Math.min(1,p.bank/LIMIT))*62);
-    const state=p.out?'out':safe?'safe':cue?'danger':save?'saved':
-      p.carve>.36?'cut':p.exposure>.46?'open':'';
-    const key=degrees+state+cue+Math.ceil(p.out||0);
-    if(key===previous)return;
-    previous=key;
-    bar.setAttribute('aria-valuenow',degrees);
-    bar.style.setProperty('--pos',50+degrees*47/62+'%');
-    bar.className='balanceGauge '+state;
+    const {x,y,risk}=attitude(p);
+    const scale=46/Math.max(1,risk);
+    const left=50+Math.round(x*scale),top=50+Math.round(y*scale);
+    const percent=Math.round(Math.min(1,risk)*100);
+    const state=p.out?'out':safe?'safe':cue||percent>=84?'danger':save?'saved':
+      p.carve>.36?'cut':p.exposure>.46||percent>=66?'open':'';
+    const time=Math.ceil(p.out||0),air=!!p.y;
+    if(lastLeft===left&&lastTop===top&&lastRisk===percent&&lastState===state&&
+       lastTime===time&&lastAir===air&&lastArrow===cue)return;
+    lastLeft=left;lastTop=top;lastRisk=percent;lastState=state;
+    lastTime=time;lastAir=air;lastArrow=cue;
+    bar.setAttribute('aria-valuenow',percent);
+    bar.style.setProperty('--pos',left+'%');
+    bar.style.setProperty('--trim',top+'%');
+    bar.className='balanceGauge '+state+(cue?' cue':'')+(p.y?' airborne':'');
     bar.firstChild.textContent=state==='open'?exposed:state==='cut'?carve:cue?recover:label;
     output.classList.toggle('left',cue<0);
-    output.textContent=p.out?Math.ceil(p.out)+'s':safe||save?'':Math.abs(degrees)+'°';
+    output.textContent=p.out?time+'s':safe||state==='saved'?'':percent+'%';
   };
 }

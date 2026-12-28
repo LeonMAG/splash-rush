@@ -3,25 +3,29 @@ import {clamp} from './sim.js';
 import {t} from './i18n.js';
 const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
 
-// A separate horizontal control keeps steering, tilt and boost independent.
-// Only the finger that began the gesture can move or release the slider.
-function tiltSlider(container,touch){
-  const el=document.createElement('input');
-  el.type='range';el.id='leanTouch';el.dir='ltr';el.min=-100;el.max=100;el.value=0;
-  el.setAttribute('aria-label',t("Lean left or right","Inclinar a izquierda o derecha","Pencher à gauche ou à droite","Inclinar para a esquerda ou direita","Nach links oder rechts neigen","Наклон влево или вправо","向左或向右倾斜","左右に傾く","좌우로 기울이기","الميل يسارًا أو يمينًا"));
+// Keep the right thumb independent of steering, boost and jump. Normalize
+// against each radius of the oval before limiting travel to the unit disc.
+function balanceStick(container,touch){
+  const el=document.createElement('div');
+  el.id='leanTouch';el.dir='ltr';el.setAttribute('role','group');
+  el.setAttribute('aria-label',t('Lean in any direction','Inclinar en cualquier dirección',
+    'Pencher dans toutes les directions','Inclinar em qualquer direção','In jede Richtung neigen',
+    'Наклон в любую сторону','向任意方向倾斜','好きな方向に傾く','모든 방향으로 기울이기','الميل في أي اتجاه'));
+  el.innerHTML='<i aria-hidden="true"></i>';
+  const knob=el.firstElementChild;
   container.append(el);
   let pointer=null;
-  function set(value){
-    el.value=Math.round(100*clamp(value,-1,1));
-    touch.lean=Number(el.value)/100;
-  }
   function move(e){
     if(pointer!==e.pointerId)return;
     const r=el.getBoundingClientRect();
-    set((e.clientX-r.left-r.width/2)/Math.max(1,r.width*.34));
+    const rx=Math.max(1,r.width*.34),ry=Math.max(1,r.height*.3);
+    const x=(e.clientX-r.left-r.width/2)/rx,y=(e.clientY-r.top-r.height/2)/ry;
+    const scale=Math.max(1,Math.hypot(x,y));
+    touch.lean=x/scale;touch.trim=-y/scale;
+    knob.style.transform='translate('+touch.lean*rx+'px,'+(-touch.trim*ry)+'px)';
   }
   function reset(){
-    pointer=null;set(0);
+    pointer=null;touch.lean=touch.trim=0;knob.style.transform='none';
   }
   el.onpointerdown=e=>{
     e.preventDefault();
@@ -32,19 +36,18 @@ function tiltSlider(container,touch){
   el.onpointerup=el.onlostpointercapture=el.onpointercancel=e=>{
     if(pointer===e.pointerId)reset();
   };
-  el.oninput=()=>{touch.lean=Number(el.value)/100;};
   return reset;
 }
 
 export function createInputs($,onKey,unlock){
   const down=new Set(),pressed=new Set();
-  const touch={x:0,z:0,lean:0,brake:false,jump:false,boost:false,item:false};
-  const resetTilt=balance?tiltSlider($('touch'),touch):null;
+  const touch={x:0,z:0,lean:0,trim:0,brake:false,jump:false,boost:false,item:false};
+  const resetTilt=balance?balanceStick($('touch'),touch):null;
   const stick=$('stick'),knob=stick.firstElementChild;
   const keys=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','Enter','NumpadEnter','KeyE','KeyQ','Period','Slash','KeyP','KeyC','KeyR','KeyM','KeyF','Escape'];
   const buttons=[['leap','jump'],['boost','boost'],['itemTouch','item']];
   if(balance){
-    keys.push('KeyV','KeyZ','KeyX','KeyJ','KeyK','KeyB','KeyN');
+    keys.push('KeyV','KeyZ','KeyX','KeyT','KeyG','KeyI','KeyJ','KeyK','KeyL','KeyU','KeyH','KeyB','KeyN');
     const brake=document.createElement('button');
     brake.id='brakeTouch';brake.type='button';brake.textContent=brakeLabel;
     $('touch').append(brake);buttons.push([brake.id,'brake']);
@@ -85,18 +88,29 @@ export function createInputs($,onKey,unlock){
     const bars=x,forward=-z;
     if(p){x+=p.x;z+=p.z;}
     const item=id?hit('Period'):hit('KeyQ')||touch.item||(shared&&hit('Period'));
-    let lean=p?.lean||0;
+    const cmd={lean:0,item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
     if(balance){
-      if(!id)lean+=flag('KeyX')-flag('KeyZ')+touch.lean;
-      if(id||shared)lean+=flag('KeyK')-flag('KeyJ');
-    }
-    const cmd={lean:clamp(lean,-1,1),item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
-    if(balance){
+      let lean=p?.lean||0,trim=p?.trim||0;
+      if(!id){
+        lean+=flag('KeyX')-flag('KeyZ')+touch.lean;
+        trim+=flag('KeyT')-flag('KeyG')+touch.trim;
+      }
+      // J/K belong to player two in shared play. A solo rider can use
+      // IJKL as a single right-hand cross while steering with WASD.
+      if(id||shared){
+        lean+=flag('KeyK')-flag('KeyJ');
+        trim+=flag('KeyU')-flag('KeyH');
+      }else if(!local){
+        lean+=flag('KeyL')-flag('KeyJ');
+        trim+=flag('KeyI')-flag('KeyK');
+      }
+      const scale=Math.max(1,Math.hypot(lean,trim));
+      cmd.lean=lean/scale;cmd.trim=trim/scale;
       if(!manualDrive||p?.throttle)cmd.throttle=p?.throttle;
       const brake=id?a.has('KeyN'):a.has('KeyB')||touch.brake||(shared&&a.has('KeyN'));
       cmd.brake=brake?1:p?.brake||0;
       if(helm){
-        // Keep the original stick vector for a directional aerial dodge.
+        // Keep the left stick independent of the two balance axes.
         // On keyboards and touch, up is the throttle and down brakes.
         const fallback=p&&p.throttle===undefined?-p.z:0;
         cmd.helmX=clamp(bars+(p?.helmX??p?.x??0),-1,1);

@@ -2,7 +2,8 @@ import {driveStats} from './craft-stats.js';
 import {propel,jumpHull,resetReverse,turnHelm,usesHelm} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
-import {rideHull,resetBalance} from './balance.js';
+import {secondJump} from './aerial.js';
+import {classicAir,rideHull,resetBalance} from './balance.js';
 import {setupItems,stepItems,capsize} from './items.js';
 import {rideWave,crestDistance} from './swell.js';
 import {steerReef,OPEN_REEFS} from './navigation.js';
@@ -44,8 +45,9 @@ function volleyFlight(b,dt,match){
   b.x+=b.vx*dt;b.z+=b.vz*dt;
 }
 export class Match {
-  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,balance=false,ride='map',seed=45253}={}){
+  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,balance=false,ride='map',jumpStyle='flip',seed=45253}={}){
     this.ride=ride;
+    this.jumpStyle=jumpStyle==='normal'?'normal':'flip';
     this.inertia=balance;this.balance=!!(open&&balance);this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
     this.halfX=open?(mode===0?16:mode===1?OPEN.x:32):premier?24:14;
     this.halfZ=open?(mode===0?24:mode===1?OPEN.z:52):premier?38:22;
@@ -188,13 +190,9 @@ export class Match {
     if(!this.inertia&&a.jump&&!p.held&&p.jumpLock<=0&&p.y<.03){
       p.canFlip=this.mode===1||this.open;
       p.vy=(!this.open&&this.wave>.4?10.7:8.55)+(turbo?.82:0);p.kick=.67;p.jumpLock=.87; this.emit('jump',id,p);
-    }else if(!launched&&(this.mode===1||this.open)&&a.jump&&!p.held&&p.canFlip&&p.y>.035){
-      if(helm){
-        // The dodge uses the stick in the bow frame at takeoff. With
-        // no stick input boostFlip already defaults to straight ahead.
-        const c=Math.cos(p.angle),s=Math.sin(p.angle);
-        boostFlip(this,p,dx*c+dz*s,dz*c-dx*s,speed);
-      }else boostFlip(this,p,dx,dz,speed);
+    }else if(!launched&&(this.inertia||this.mode===1||this.open)&&a.jump&&!p.held&&p.canFlip&&p.y>.035){
+      if(this.inertia&&(id===0||this.local&&id===1))secondJump(this,p,a);
+      else boostFlip(this,p,dx,dz,speed);
     }
     p.held=!!a.jump;
     let yaw=0;
@@ -218,9 +216,10 @@ export class Match {
       if(p.reverseHold&&(p.y>0||p.out>0||p.impact>0))resetReverse(p);
       return;
     }
+    if(this.inertia)classicAir(p,a,stats,dt,this);
     if(p.vy||p.y>0){
       p.vy-=22*dt;p.y+=p.vy*dt;
-      if(p.y<=0){p.y=p.vy=0;p.canFlip=false;this.emit('splash',id,p);}
+      if(p.y<=0){p.y=p.vy=0;p.canFlip=false;if(this.inertia){p.jumpLock=.1;p.lift=0;}this.emit('splash',id,p);}
     }
     this.bound(p);
   }
@@ -246,9 +245,11 @@ export class Match {
       z=7.4+this.random()*10;
     }else{
       const helm=usesHelm(this,p);
-      const side=clamp((helm?-Math.sin(p.angle):a.x)*1.08+(b.x-p.x)*.18,-1,1);
+      const aiming=p.flip>.075&&p.dodgeStyle;
+      const aim=aiming?p.airX:helm?-Math.sin(p.angle):a.x;
+      const side=clamp(aim*1.08+(b.x-p.x)*.18,-1,1);
       x=clamp(side*11.7+(1-Math.abs(side))*(b.x*.48+Math.sin(this.time*1.7)*3.25),-11.75,11.75);
-      z=clamp(13.6+5.25*s*(helm?-Math.cos(p.angle):a.z),6.6,19.65);
+      z=clamp(13.6+5.25*s*(aiming?p.airZ:helm?-Math.cos(p.angle):a.z),6.6,19.65);
     }
     if(this.open){
       x*=1.139;z*=1.08;b.fanReturn=0;
@@ -270,6 +271,7 @@ export class Match {
       duration*=1.17-.14*power;
       if(smash)duration=Math.max(duration,1.71-.44*power);
     }
+    if(p.flip>.075&&p.dodgeStyle)duration+=.29*p.scoop;
     // Raise the lob on close shots so that the ball can clear the tape.
     if(fraction>.035&&fraction<.97)
       duration=Math.max(duration,Math.min(2.35,Math.sqrt(Math.max(0,(NET+R+.26-low)*2/(G*fraction*(1-fraction))))));

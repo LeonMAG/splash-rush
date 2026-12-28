@@ -313,9 +313,10 @@ export function createView(canvas){
       const y=surface(s.x,s.z),sp=hypot(s.vx,s.vz)/(m.open&&m.mode===1?34:21.8);
       const cs=cos(s.angle),sn=sin(s.angle),tilt=(surface(s.x-sn,s.z-cs)-surface(s.x+sn,s.z+cs))*.45;
       const air=clamp(s.y/1.7,0,1),recoil=reduce?0:s.impact;
-      const u=1-s.flip/.46,bend=reduce?0:sin(u*PI),roll=reduce?0:2*PI*s.flipSide*u*u*(3-2*u);
-      const bank=m.balance?-s.bank-.042*s.turn:-s.turn*.275-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i);
-      const angle=m.balance?s.pitch-recoil*.12:.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
+      const u=1-s.flip/.46,bend=reduce?0:sin(u*PI),roll=reduce||s.dodgeStyle?0:2*PI*s.flipSide*u*u*(3-2*u);
+      const tilted=m.balance||m.inertia&&s.y>0;
+      const bank=tilted?-s.bank-.042*s.turn:-s.turn*.275-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i);
+      const angle=tilted?s.pitch-recoil*.12:.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
       const tumble=s.tumble>0?sin(PI*s.tumble/1.12):0;
       const scale=s.titan>0?1+.44*clamp(Math.min(6-s.titan,s.titan)*6,0,1):1;
       if(typeof __SR18__!=='undefined' && __SR18__){
@@ -326,6 +327,9 @@ export function createView(canvas){
       }else jet.userData.detail(camera.position.distanceToSquared(jet.position)<1900||change);
       jet.scale.setScalar(scale);sh.scale.set(scale,scale,1);
       jet.rotation.set(angle-tumble*.19,s.angle,bank+roll+tumble*(reduce?.34:1.77),'YXZ');
+      if(!reduce&&s.flip>0&&s.dodgeStyle==='flip'&&(s.flipAhead||s.flipRight)){
+        jet.rotateOnAxis(v.set(-s.flipAhead,0,-s.flipRight),2*PI*u*u*(3-2*u));
+      }
       jet.position.set(s.x,y+s.y+.012+tumble*.37,s.z);
       // Roll around the wet mass of hull and pilot, not the waterline.
       if(s.flip>0&&!reduce){
@@ -335,7 +339,7 @@ export function createView(canvas){
       const age=t-s.trickAt;
       const lift=age>0&&age<.76?Math.min(1,age/.21,(.76-age)/.33,air*2):0;
       const pump=lift*lift*(3-2*lift);
-      jet.userData.animate(t,sp,s.turn,s.boost||s.kickTime>0,air,m.balance?Math.max(recoil,s.landing):recoil,bend,dt,reduce,s.lean,pump,!shot&&i===0&&m.inertia&&!m.local&&m.ride!=='map');
+      jet.userData.animate(t,sp,s.turn,s.boost||s.kickTime>0,air,m.balance?Math.max(recoil,s.landing):recoil,bend,dt,reduce,s.lean,pump,!shot&&i===0&&m.inertia&&!m.local&&m.ride!=='map',s.trim);
       sh.position.set(s.x+.10,y+.083,s.z+.05);sh.rotation.set(-PI/2,s.angle,0,'YXZ');sh.material.opacity=Math.max(0,.85-.16*s.y);
       wakes[i](m,s,change);
     }
