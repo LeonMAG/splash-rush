@@ -12,7 +12,8 @@ import assert from 'node:assert/strict';
 const {MAP,WIDTH,HEIGHT,SECONDS,OUT}=process.env;
 const adaptive=process.argv.includes('--adaptive');
 const trial=process.argv.includes('--rider');
-const target=pathToFileURL(trial?'dist/lab-SR17.html':'dist/lab.html');
+const wake=process.argv.includes('--wake');
+const target=pathToFileURL('dist/lab'+(trial?'-SR17':'')+(wake?'-Wake':'')+'.html');
 if(adaptive)target.searchParams.set('adaptive','1');
 const maps=['coast','lagoon','storm','classic'];
 const seconds=Number(SECONDS??(process.argv.includes('--smoke')?6:1200));
@@ -24,7 +25,7 @@ try {
   const {gpu}=await (await browser.newBrowserCDPSession()).send('SystemInfo.getInfo');
   const report={date:new Date().toISOString(),os:[platform(),release(),arch()].join(' '),
     cpu:cpus()[0].model,ramGiB:Math.round(totalmem()/2**30),chrome:browser.version(),
-    webgl:gpu.featureStatus.webgl,trial,adaptive,viewport,secondsPerMap:seconds,mode:'Premier',results:[]};
+    webgl:gpu.featureStatus.webgl,trial,wake,adaptive,viewport,secondsPerMap:seconds,mode:'Premier',results:[]};
   for(const map of MAP?[MAP]:maps){
     const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'no-preference'});
     const errors=[];

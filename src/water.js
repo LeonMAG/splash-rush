@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import {createWakeField,WIDTH,DEPTH} from './wake-field.js';
 import {bayShape,bayFragment} from './baywater.js';
+
+const wakeLab=typeof __WAKE_LAB__!=='undefined' && __WAKE_LAB__;
 
 // Height and analytical slopes use the same travelling waves. The second
 // harmonic lifts the crests and broadens the troughs during a swell.
@@ -71,6 +74,7 @@ function waterAtlas() {
 }
 
 export const waterContact=/* glsl */`
+  ${wakeLab?'uniform sampler2D wakeField;':''}
   uniform float t, wave;
   uniform vec4 actors[5]; // x, z, vx, vz; the final slot belongs to the ball
   uniform vec2 wet[5];    // immersion and team
@@ -80,6 +84,12 @@ export const waterContact=/* glsl */`
   // at each contact. Keep displacement shared by physics and surface decals.
   void interact(vec2 p,inout vec2 deriv) {
     contact=vec4(0.);
+    ${wakeLab?`
+      vec2 uvWake=p/vec2(${WIDTH}.,${DEPTH}.)+.5;
+      vec3 trace=texture2D(wakeField,uvWake).rgb;
+      deriv+=(trace.rg-128./255.)*.82;
+      contact.x+=trace.b*.84;
+    `:''}
     for(int i=0;i<5;i++){
       if(wet[i].x<=0.)continue;
       vec2 delta=p-actors[i].xy;
@@ -275,12 +285,19 @@ export function createWater(scene,premier=false,offshore=null) {
   geometry.rotateX(-Math.PI/2);
   const actors=new Float32Array(20),wet=new Float32Array(10);
   const impacts=new Float32Array(16),airborne=new Uint8Array(5);
-  let impact=0,lastMatch;
+  let impact=0,lastMatch,counting=false;
+  const field=wakeLab?createWakeField():null;
+  const texture=field?new THREE.DataTexture(field.pixels,WIDTH,DEPTH,THREE.RGBAFormat):null;
+  if(texture){
+    texture.magFilter=texture.minFilter=THREE.LinearFilter;
+    texture.needsUpdate=true;
+  }
   const material=new THREE.ShaderMaterial({
     uniforms:{...offshore?.uniforms,t:{value:0},wave:{value:0},atlas:{value:waterAtlas()},actors:{value:actors},wet:{value:wet},impacts:{value:impacts},ballTint:{value:new THREE.Color()}},
     defines:premier?{PREMIER:1}:{},
     vertexShader:offshore?.vertex??vertexShader,fragmentShader:commonFragment+(offshore?.fragment??(premier?bayShape+bayFragment:dayFragment)),toneMapped:false
   });
+  if(texture)material.uniforms.wakeField={value:texture};
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name=offshore?'Open water':premier?'Water · bay stadium':'Water · competition pool';
   scene.add(mesh);
@@ -291,6 +308,7 @@ export function createWater(scene,premier=false,offshore=null) {
     if(clearance>.32)airborne[i]=1;
     if(airborne[i]&&clearance<.12){
       airborne[i]=0;
+      field?.disturb(p.x,p.z,i===4?.52:.79);
       impacts[impact]=p.x;impacts[impact+1]=p.z;
       impacts[impact+2]=.62;impacts[impact+3]=i===4?.74:1;
       impact=(impact+4)%16;
@@ -306,13 +324,20 @@ export function createWater(scene,premier=false,offshore=null) {
     const dt=t-material.uniforms.t.value;
     material.uniforms.t.value=t;
     material.uniforms.wave.value=wave;
-    if(m!==lastMatch||dt<0||m?.phase==='count'){
-      impacts.fill(0);airborne.fill(0);lastMatch=m;
+    // Replay poses wrap the match in a new object each frame. The score
+    // array stays with the original match, even through replay cuts.
+    const matchKey=wakeLab?(m?.score??m):m;
+    if(matchKey!==lastMatch||dt<0||m?.phase==='count'){
+      if(field&&(dt<0||matchKey!==lastMatch||!counting)){
+        field.reset();texture.needsUpdate=true;
+      }
+      impacts.fill(0);airborne.fill(0);lastMatch=matchKey;
     }else if(dt>0){
       for(let j=0;j<16;j+=4)if(impacts[j+3]>0){
         impacts[j+2]+=dt*5.7;impacts[j+3]-=dt*.94;
       }
     }
+    counting=m?.phase==='count';
     wet.fill(0);
     if(!m)return;
     const n=m.mode<2?m.ps.length:1;
@@ -321,5 +346,6 @@ export function createWater(scene,premier=false,offshore=null) {
       project(4,m.b,1.18);
       material.uniforms.ballTint.value.setHex(m.mode===0?0xffd51d:0x9feaff);
     }
+    if(field&&!counting&&field.advance(dt,actors,wet))texture.needsUpdate=true;
   };
 }

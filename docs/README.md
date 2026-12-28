@@ -4,6 +4,10 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Choosing visual upgrades at 60 Hz
+
+[Rendering notes](rendering.md) explain the water experiment, geometry alternatives and lighting trade-offs. [Tracker #16](https://github.com/LeonMAG/splash-rush/issues/16) holds the three phases and acceptance checks.
+
 ## Testing four riders in Premier
 
 The [performance notebook](performance.md) separates frame pacing, simulation and GPU cost. The [SR-17 rider lab](rider-lab.md) compares a two-level Blender model against the original in coastal and storm lighting. Both experiments run locally without changing the default game.
