@@ -1,6 +1,6 @@
 # Balancing on a moving wave
 
-[Play the SR-18](https://splashrush.vercel.app/sr18/) · [Watch the fall at half speed](https://splashrush.vercel.app/studio/#fall) · [Compare the first SR-18](https://splashrush.vercel.app/sr18-v1/) · [Notebook](README.md)
+[Play the balance trial](https://splashrush.vercel.app/sr18-v2/) · [Current handling](crest-drive.md) · [Watch the fall at half speed](https://splashrush.vercel.app/studio/#fall) · [Compare the first SR-18](https://splashrush.vercel.app/sr18-v1/) · [Notebook](README.md)
 
 ## Try a crossing
 

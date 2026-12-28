@@ -4,7 +4,9 @@
 
 Choose a sport, destination and player count. On the home screen use left and right for sports, up and down for players and Q and E for destinations. Select the photo for the full list.
 
-## Controls
+## Main game controls
+
+The [SR-18 trial](#sr-18-trial-controls) uses a separate gamepad layout.
 
 | Action | Blue · P1 | Coral · P2 | Standard gamepad |
 | --- | --- | --- | --- |
@@ -18,9 +20,25 @@ Release jump, aim and press again in the air to flip. Boost recharges when relea
 
 Reduced motion keeps the flip impulse while removing the visible rotation, introductions, wipes, replays and camera shake. A stationary icon and progress bar replace the roulette.
 
-## Optional SR-18 balance trial
+## SR-18 trial controls
 
-[Try the new handling](https://splashrush.vercel.app/sr18/) on an open map. Steer as usual, then use the right stick to lean against the wave. Keyboard players use **Z / X** and **J / K**. Touch players have a slider above Jump. The [trial guide](balance.md) explains the 62° limit, side impacts and seven-second stabilizer. The rules below describe the main game.
+[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare the previous controls](https://splashrush.vercel.app/sr18-v2/)
+
+| Action | Standard gamepad | Blue · P1 | Coral · P2 |
+| --- | --- | --- | --- |
+| Steer | Left stick or D-pad | WASD | Arrow keys |
+| Accelerate | RT | Hold direction | Hold direction |
+| Brake | LT | B | N |
+| Jump or flip | A | Space | Enter |
+| Boost | LB | Left Shift or E | Right Shift |
+| Use item or throw | X | Q | Period |
+| Lean in open water | Right stick horizontal | Z / X | J / K |
+
+Ease off the throttle to coast. Squeeze the brake for a tight stop. A tap gives a short hop. Hold for a quarter second for the highest arc. Boost during flight to extend your reach or release jump and tap again to dodge. On touchscreens the left pad drives, the slider controls lean and the brake is a separate button.
+
+On **Coral Coast** or **Storm Cape**, press jump just as you cross the white lip. The rider raises a hand and the boost comes on landing. A straight, fast boost into the ball delivers the hardest shot. A glancing hit keeps more of the ball within reach. See [handling notes](crest-drive.md) and [balancing on waves](balance.md).
+
+Box pickups start 20 seconds into live play, with one slot per half. Collect one to shorten the next wait. Any goal or point resets that timer. Demolition keeps its own battery system. The rules below describe the main game.
 
 ## Read the water
 

@@ -13,7 +13,7 @@ const teams=[
   [color(0x1f19bd),color(0x008aff),ice],
   [color(0xff1859),color(0xff8738),color(0xffe98a)]
 ];
-const life={knockout:.72,block:.41,launch:.5,loot:.39,respawn:.56,fan:.41,use:.41,capsize:.72,surf:.54,armor:.56,reload:.56,bump:.36,dodge:.42,clash:.53,turbo:.38,jump:.54,splash:.78,hit:.23,smash:.53,pickup:.64,point:1.55,
+const life={perfect:.63,landBoost:.42,knockout:.72,block:.41,launch:.5,loot:.39,respawn:.56,fan:.41,use:.41,capsize:.72,surf:.54,armor:.56,reload:.56,bump:.36,dodge:.42,clash:.53,turbo:.38,jump:.54,splash:.78,hit:.23,smash:.53,pickup:.64,point:1.55,
   break:.52,clear:1.42,bumper:.44};
 
 function batch(scene){
@@ -66,7 +66,7 @@ export function createFX(scene){
     if(name==='break'&&bursts.length>=24)return;
     if(bursts.length>=36)bursts.shift();
     // The simulation reuses body objects as the ball bounces and blocks fall.
-    bursts.push({name,id,x:p.x,y:p.y||0,z:p.z,age:0,seed:p.x*7.7+p.z*1.3+time*5});
+    bursts.push({name,id,force:p.force,x:p.x,y:p.y||0,z:p.z,age:0,seed:p.x*7.7+p.z*1.3+time*5});
   }
   // Project a tapered four-point star in the camera's right/up basis. Its
   // centre remains in world space, hence can pass behind the ball and riders.
@@ -118,8 +118,8 @@ export function createFX(scene){
   }
   function trail(p){
     const history=paths[p.id],sn=sin(p.angle),cs=cos(p.angle);
-    const on=p.boost&&hypot(p.vx,p.vz)>2;
-    const span=.36,hot=p.overdrive>0;
+    const on=(p.boost||p.kickTime>0)&&hypot(p.vx,p.vz)>2;
+    const span=.36,hot=p.overdrive>0||p.kickTime>0;
     while(history.length&&time-history[history.length-1].time>span)history.pop();
     if(on&&history.length&&!history[0].on)history.length=0;
     if(on||history.length&&history[0].on){
@@ -194,15 +194,30 @@ export function createFX(scene){
   function drawBurst(p){
     const f=p.age/life[p.name],k=1-f,team=teams[p.id%2===1?1:0];
     switch(p.name){
+      case 'perfect': {
+        const rider=world.ps[p.id];
+        if(!rider||rider.out)break;
+        const r=1.36+(1-k*k)*1.32;
+        const y=water(rider.x,rider.z)+rider.y+1.56;
+        for(let i=0;i<5;i++){
+          const a=.23+i*.67+f*.23;
+          glint(rider.x+right.x*r*cos(a),y+r*sin(a),rider.z+right.z*r*cos(a),
+            (.43+.25*(i%2))*k,i%2?ice:gold,Math.min(1,k*2),f*1.76);
+        }
+        break;
+      }
+      case 'landBoost':
+        ripple(p,1+4*(1-k*k),k,gold,p.seed-.74*f);
+        break;
       case 'turbo':case 'jump':case 'splash': {
-        const splash=p.name==='splash',r=.48+(splash?3.9:2.54)*(1-k*k);
+        const splash=p.name==='splash',r=.48+(splash?2.36+2.55*(p.force??.604):2.54)*(1-k*k);
         ripple(p,r,k,splash?white:team[1],p.seed+f*.42);
         if(splash)ripple(p,r*.72,k*.8,ice,p.seed-.44*f);
         break;
       }
       case 'block':case 'armor':case 'reload':case 'launch':case 'loot':case 'respawn':case 'fan':case 'use':case 'capsize':case 'surf':case 'knockout':case 'clash':case 'bump':case 'dodge':case 'bumper':case 'pickup':case 'hit':case 'smash': {
         const smash=p.name==='smash'||p.name==='clash',pad=p.name==='pickup'||p.name==='bumper';
-        const c=p.name==='clash'?white:pad||p.name==='loot'||p.name==='armor'?gold:team[1],size=p.name==='knockout'?5:p.name==='bump'?1.5:smash?3.9:pad?3:2.07;
+        const c=p.name==='clash'?white:pad||p.name==='loot'||p.name==='armor'?gold:team[1],size=(p.name==='knockout'?5:p.name==='bump'?1.5:smash?3.9:pad?3:2.07)*(p.force===undefined?1:.66+.62*p.force);
         punch(p,f,size,c,smash?17:11);
         if(pad)ripple(p,.7+2.55*(1-k*k),k,c,p.seed+.7*f);
         for(let i=0;i<3;i++){

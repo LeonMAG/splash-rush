@@ -26,6 +26,7 @@ Use [hardware measurements](https://github.com/LeonMAG/splash-rush/issues/11) an
 | bay, baywater, matchball, premier-hud | Night stadium, reflections, ball panels, team markers and minimap |
 | navigation, challenges, optimizer | Recast, obstacles, platforms and mesh optimization |
 | fx, sunset, sports-art | Impact effects, sunset lighting and sport illustrations |
+| drive, balance, ejection | Analog thrust, braking, jump timing, wave response and falls in the [SR-18 trial](crest-drive.md) |
 | sim, main, input, pads | Rules, driving, AI, menus, pause and controls |
 | view, arena, power, circuit | Field, net, goals, shadows, trails, buoys and rings |
 | water, resort, riders | Waves, caustics, scenery, spectators, vehicles and riders |

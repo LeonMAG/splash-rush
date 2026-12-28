@@ -18,37 +18,116 @@ function game(t,settings={}){
   return {m,b:m.b,events};
 }
 
-function strike(t,{speed=38.5,angle=0,duel=false,reverse=false,time=0,...settings}={}){
-  const {m,b}=game(t,settings);
+function strike(t,{speed=38.5,angle=0,duel=false,reverse=false,time=0,player,ball,...settings}={}){
+  const {m,b,events}=game(t,settings);
   m.time=time;
   const vz=-speed*Math.cos(angle),vx=speed*Math.sin(angle);
   for(const p of m.ps)p.x=26;
-  Object.assign(m.ps[0],{x:0,z:2.3,vz,vx,boost:speed>24,flip:speed>50?.2:0});
+  Object.assign(m.ps[0],{x:0,z:2.3,vz,vx,boost:speed>24,flip:speed>50?.2:0},player);
+  Object.assign(b,ball);
   if(duel)Object.assign(m.ps[1],{x:0,z:-2.3,vz:-vz,vx:-vx,boost:speed>24});
   if(reverse)m.ps.reverse();
   m.soccer(DT);
   assert.equal(m.rally,1);
-  return {b,m};
+  return {b,m,events};
 }
 
 test('A heavier ball takes longer to travel but turbo can still score from midfield',t=>{
-  for(const sport of [{},{premier:true},{reef:true}])for(const speed of [10,21.5,38.5,53]){
+  // Compare each approach with the first SR-18. Only a straight, fully
+  // boosted hit should retain over 70% of its original launch speed.
+  const shots=[[10,.51,.56],[21.5,.57,.62],[38.5,.70,.75],[53,.57,.62]];
+  for(const sport of [{},{premier:true},{reef:true}])for(const [speed,low,high] of shots){
     const old=strike(t,{speed,balance:false,...sport});
     const trial=strike(t,{speed,...sport});
     const ratio=trial.b.vz/old.b.vz;
-    assert.ok(ratio>.70&&ratio<.81);
-    assert.ok(Math.hypot(trial.b.vx,trial.b.vy,trial.b.vz)<=62.0001);
+    assert.ok(ratio>low&&ratio<high);
+    assert.ok(Math.hypot(trial.b.vx,trial.b.vy,trial.b.vz)<=49.0001);
+    if(speed===21.5){
+      for(let i=0;i<600;i++)trial.m.soccer(DT);
+      assert.equal(trial.m.phase,'live');
+      assert.ok(-trial.b.z>64&&-trial.b.z<72);
+    }
     if(speed===38.5){
       let ticks=0;
       while(ticks<360&&trial.m.phase==='live'){
         trial.m.soccer(DT);ticks++;
       }
       assert.equal(trial.m.score[0],1);
-      assert.ok(ticks*DT>2&&ticks*DT<2.6);
+      assert.ok(ticks*DT>2.45&&ticks*DT<2.6);
       assert.equal(trial.b.z,-OPEN.z);
     }
     old.m.dispose();trial.m.dispose();
   }
+});
+
+test('A fast shot needs turbo, run-up and alignment of both heading and momentum',t=>{
+  const pace=options=>{
+    const {b}=strike(t,options);
+    return Math.hypot(b.vx,b.vy,b.vz);
+  };
+  const full=pace({}),powerup=pace({speed:47,player:{overdrive:1}});
+  assert.ok(full>48&&full<=49);
+  assert.ok(powerup>full&&powerup<=53.0001);
+  assert.ok(pace({speed:30})<35);
+  assert.ok(pace({speed:53,player:{boost:false}})<=34.0001);
+  assert.ok(pace({player:{angle:Math.PI/2}})<=34.0001);
+  assert.ok(pace({angle:Math.PI/4})<30);
+  assert.ok(pace({angle:Math.PI/2.1})<5);
+  assert.ok(pace({speed:0,ball:{vz:47},player:{boost:true}})<12);
+  const tap=strike(t,{speed:5,player:{boost:true}});
+  assert.equal(tap.b.vz,strike(t,{speed:5}).b.vz);
+  assert.ok(tap.events.includes('hit')&&!tap.events.includes('smash'));
+});
+
+test('A parked hull touching a resting ball cannot farm hits or move the ball',t=>{
+  const {m,b}=game(t);
+  m.ps[0].z=2.3;
+  for(let i=0;i<120;i++)m.step(DT);
+  assert.equal(m.rally,0);
+  assert.equal(b.z,0);
+});
+
+test('A second jump redirects momentum and only a boosted run-up earns a fast shot',t=>{
+  function dodge(speed,x=0,z=0,boost=false){
+    const {m,b,events}=game(t);
+    const p=m.ps[0];
+    Object.assign(p,{z:2.55,vz:-speed,y:.55,vy:1,canFlip:true});
+    m.drive(p,{x,z,boost,jump:true},DT);
+    assert.ok(!p.canFlip&&events.includes('dodge'));
+    const {vx,vz}=p;
+    m.soccer(DT);
+    assert.equal(m.rally,1);
+    return {vx,vz,pace:Math.hypot(b.vx,b.vy,b.vz)};
+  }
+  const parked=dodge(0),forward=dodge(21.5),side=dodge(21.5,1),back=dodge(21.5,0,1);
+  assert.ok(-parked.vz<9&&parked.pace<12);
+  assert.ok(-forward.vz>29&&-forward.vz<31&&forward.pace<=34.0001);
+  assert.ok(side.vx>8&&-side.vz>21);
+  assert.ok(-back.vz>12&&-back.vz<14);
+  const released=dodge(38.5,0,-1),boosted=dodge(38.5,0,-1,true);
+  assert.ok(-released.vz>38&&released.pace<=34.0001);
+  assert.ok(-boosted.vz>42&&-boosted.vz<44&&boosted.pace>48&&boosted.pace<=49.0001);
+});
+
+test('Entering the water sheds horizontal speed once, in proportion to impact',t=>{
+  function retention(vy){
+    const {m,b}=game(t);
+    Object.assign(b,{y:R+.02,vy,vz:26});
+    for(let i=0;i<12;i++){
+      const before=b.vz;
+      openStep(m,DT);
+      if(b.vy>0){
+        const ratio=b.vz/before;
+        const after=b.vz;
+        openStep(m,DT);
+        assert.ok(b.vz/after>.997);
+        return ratio;
+      }
+    }
+    assert.fail('Expected a skip');
+  }
+  const soft=retention(-5),hard=retention(-20);
+  assert.ok(soft<.99&&hard<soft&&hard>.90);
 });
 
 test('Shoulder hits, crest ramps and simultaneous challenges retain their shape',t=>{

@@ -1,3 +1,4 @@
+import {propel,jumpHull} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
 import {rideHull,resetBalance} from './balance.js';
@@ -43,7 +44,7 @@ function volleyFlight(b,dt,match){
 }
 export class Match {
   constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,balance=false,seed=45253}={}){
-    this.balance=!!(open&&balance);this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
+    this.inertia=balance;this.balance=!!(open&&balance);this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
     this.halfX=open?(mode===0?16:mode===1?OPEN.x:32):premier?24:14;
     this.halfZ=open?(mode===0?24:mode===1?OPEN.z:52):premier?38:22;
     this.reefs=open&&reef?OPEN_REEFS:null;
@@ -67,8 +68,8 @@ export class Match {
       if(this.mode===1&&!this.premier){this.ps[0].z=46;this.ps[1].z=-46;}
       if(this.mode>=2)this.ps[0].z=36;
       setupItems(this);
-      if(this.balance)for(const p of this.ps)resetBalance(p);
     }
+    if(this.inertia)for(const p of this.ps)resetBalance(p);
     if(this.mode===2){
       this.circuit.reset(this);
       this.circuitState=this.open?this.circuit.update(0,this.ps[0]):{time:45,score:0,combo:0,target:null};
@@ -168,7 +169,7 @@ export class Match {
     p.flip=Math.max(0,p.flip-dt);p.impact=Math.max(0,p.impact-dt*3.8);
     p.jumpLock-=dt; p.kick-=dt;p.hitLock-=dt;
     if(p.tank>=24||!a.boost) p.empty=false;
-    const turbo=a.boost&&!p.empty&&p.tank>.05;
+    const turbo=!!a.boost&&!p.empty&&p.tank>.05&&!(a.brake>.6);
     if(turbo&&!p.boost)this.emit('turbo',id,p);
     p.boost=turbo;
     if(!d&&turbo){dx=-Math.sin(p.angle);dz=-Math.cos(p.angle);}
@@ -177,20 +178,26 @@ export class Match {
     const speed=fullPitch?(turbo?(p.overdrive>0?47:38.5):21.5):this.premier||this.open&&this.mode!==0?(turbo?(p.overdrive>0?31:26.8):15.65):turbo?(p.overdrive>0?25.5:21.8):12.45;
     p.tank=clamp(p.tank+(turbo?(p.overdrive>0?0:fullPitch?-28:-34):fullPitch?19:16)*dt,0,100);
     if(p.tank<=.05)p.empty=true;
-    if(a.jump&&!p.held&&p.jumpLock<=0&&p.y<.03){
+    const launched=this.inertia&&jumpHull(this,p,a,dt);
+    if(!this.inertia&&a.jump&&!p.held&&p.jumpLock<=0&&p.y<.03){
       p.canFlip=this.mode===1||this.open;
       p.vy=(!this.open&&this.wave>.4?10.7:8.55)+(turbo?.82:0);p.kick=.67;p.jumpLock=.87; this.emit('jump',id,p);
-    }else if((this.mode===1||this.open)&&a.jump&&!p.held&&p.canFlip&&p.y>.035){
-      boostFlip(this,p,dx,dz);
+    }else if(!launched&&(this.mode===1||this.open)&&a.jump&&!p.held&&p.canFlip&&p.y>.035){
+      boostFlip(this,p,dx,dz,speed);
     }
     p.held=!!a.jump;
-    const v=speed*(turbo?1:mag),turnEase=1-Math.exp(-dt*(p.flip>.2?1.05:p.impact>.44?2.75:p.y>.1?3.9:turbo?6.6:d?7:4.7));
-    p.vx=mix(p.vx,dx*v,turnEase);p.vz=mix(p.vz,dz*v,turnEase);
-    if(!this.open&&this.wave>.05){p.vz+=dt*this.wave*4.8*Math.sin(.85*p.z-this.time*3.7+.23*p.x);}
     if(dx||dz){
       let diff=Math.atan2(-dx,-dz)-p.angle;diff=Math.atan2(Math.sin(diff),Math.cos(diff));
-      p.angle+=diff*(1-Math.exp(-12*dt));p.turn=mix(p.turn,clamp(-diff*1.3,-1,1),dt*8.6);
+      p.angle+=diff*(1-Math.exp(-(this.inertia?8:12)*dt));p.turn=mix(p.turn,clamp(-diff*1.3,-1,1),dt*8.6);
     }else p.turn*=1-6*dt;
+    if(this.inertia){
+      const cruise=fullPitch?21.5:this.premier||this.open&&this.mode!==0?15.65:12.45;
+      propel(p,a,dt,speed,cruise,mag);
+    }else{
+      const v=speed*(turbo?1:mag),turnEase=1-Math.exp(-dt*(p.flip>.2?1.05:p.impact>.44?2.75:p.y>.1?3.9:turbo?6.6:d?7:4.7));
+      p.vx=mix(p.vx,dx*v,turnEase);p.vz=mix(p.vz,dz*v,turnEase);
+    }
+    if(!this.open&&this.wave>.05){p.vz+=dt*this.wave*4.8*Math.sin(.85*p.z-this.time*3.7+.23*p.x);}
     p.x+=p.vx*dt;p.z+=p.vz*dt;
     if(this.balance){
       this.bound(p);
@@ -240,7 +247,14 @@ export class Match {
     let duration=(perfect?1.30:smash?1.47:2.03)+.009*(dist-23);
     if(this.local||this.level>0)duration*=1-Math.min(.17,.019*(this.rally-1)+.009*this.round);
     // Give receivers a little more time without changing the target.
-    if(this.balance)duration*=1.065;
+    if(this.balance){
+      // A hard, directed run-up is needed to cut the receiver's time.
+      const speed=length(p.vx,p.vz);
+      const closing=(p.vx*(x-b.x)+p.vz*(s*z-b.z))/length(x-b.x,s*z-b.z);
+      const power=p.boost?clamp((closing-14)/7,0,1)*clamp((closing/Math.max(1,speed)-.7)/.24,0,1):0;
+      duration*=1.17-.14*power;
+      if(smash)duration=Math.max(duration,1.71-.44*power);
+    }
     // Raise the lob on close shots so that the ball can clear the tape.
     if(fraction>.035&&fraction<.97)
       duration=Math.max(duration,Math.min(2.35,Math.sqrt(Math.max(0,(NET+R+.26-low)*2/(G*fraction*(1-fraction))))));

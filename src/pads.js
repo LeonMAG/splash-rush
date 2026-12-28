@@ -1,5 +1,6 @@
 import {t} from './i18n.js';
 const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
+export const brakeLabel=balance?t("Brake","Freno","Frein","Freio","Bremse","Тормоз","刹车","ブレーキ","브레이크","فرامل"):'';
 // The browser reports logical controls, not the USB or Bluetooth transport.
 const labels={
   left:t("Left", "Izquierda", "Gauche", "Esquerda", "Links", "Влево", "左", "左", "왼쪽", "يسار"),
@@ -13,9 +14,13 @@ const labels={
   back:t("Back", "Volver", "Retour", "Voltar", "Zurück", "Назад", "返回", "戻る", "뒤로", "عودة"),
   camera:t("Camera", "Cámara", "Caméra", "Câmera", "Kamera", "Камера", "视角", "カメラ", "카메라", "كاميرا")};
 if(balance){
+  labels.throttle=t("Throttle","Acelerador","Accélérateur","Acelerador","Gas","Газ","油门","アクセル","가속","دواسة الوقود");
+  labels.brake=brakeLabel;
   labels.leanLeft=t("Lean left", "Inclinar a la izquierda", "Pencher à gauche", "Inclinar à esquerda", "Nach links neigen", "Наклон влево", "向左倾斜", "左に傾く", "왼쪽으로 기울이기", "الميل لليسار");
   labels.leanRight=t("Lean right", "Inclinar a la derecha", "Pencher à droite", "Inclinar à direita", "Nach rechts neigen", "Наклон вправо", "向右倾斜", "右に傾く", "오른쪽으로 기울이기", "الميل لليمين");
 }
+export const defaultDriveLabels=balance?['throttle','brake','boost','jump','item']
+  .map((key,i)=>['RT','LT','LB','A','X'][i]+' '+labels[key].split(' / ')[0]).join(' · '):'';
 const names={standard:t("Web standard", "Estándar web", "Standard web", "Padrão web", "Webstandard", "Веб-стандарт", "网页标准", "ウェブ標準", "웹 표준", "معيار الويب"),xbox:'Xbox / XInput',ps:'PlayStation',ns:'Switch',raw:t("Generic / DirectInput", "Genérico / DirectInput", "Générique / DirectInput", "Genérico / DirectInput", "Generisch / DirectInput", "Общий / DirectInput", "通用 / DirectInput", "汎用 / DirectInput", "일반 / DirectInput", "عام / DirectInput")};
 const words={
   dpad: t("D-pad", "Cruceta", "Croix", "Direcional", "Steuerkreuz", "Крестовина", "方向键", "十字キー", "방향 패드", "أزرار الاتجاه"),
@@ -77,9 +82,16 @@ const words={
   count: t("Connected controllers", "Mandos conectados", "Manettes connectées", "Controles conectados", "Verbundene Gamepads", "Подключено геймпадов", "已连接手柄", "接続中", "연결된 컨트롤러", "الأجهزة المتصلة"),
   configure: t("Configure controllers", "Configurar mandos", "Configurer les manettes", "Configurar controles", "Gamepads einrichten", "Настроить геймпады", "设置手柄", "コントローラー設定", "컨트롤러 설정", "إعداد يد التحكم")
 };
-const key=p=>'splash.pad.1.'+JSON.stringify([p.id,p.mapping,p.axes.length,p.buttons.length]);
+const key=(p,drive=balance)=>(drive?'splash.pad.2.':'splash.pad.1.')+JSON.stringify([p.id,p.mapping,p.axes.length,p.buttons.length]);
 const button=(p,i)=>Number(!!p.buttons[i]?.pressed||p.buttons[i]?.value>.45);
 const axis=(p,i)=>Number.isFinite(p.axes[i])?p.axes[i]:0;
+// RT can be the first control that wakes a raw pad. On known layouts,
+// the resting LT still identifies axes 2/5 as triggers and 3 as roll.
+function interleavedTriggers(p,type){
+  const n=p.axes.length;
+  if(type==='standard'||n<6||axis(p,2)>=-.9)return false;
+  return axis(p,5)<-.9||((n===6||n===8)&&(type==='xbox'||/gamesir|nova lite/i.test(p.id)));
+}
 // Only the standard mapping promises a particular right stick. Some raw
 // PC profiles interleave two signed triggers with the four stick axes.
 // Leave ambiguous devices unbound so they can be learned in the panel.
@@ -88,13 +100,38 @@ function rollAxis(p,type){
   if(n<4)return null;
   if(type==='standard')return 2;
   const trigger=i=>axis(p,i)<-.9;
-  if(n>=6&&trigger(2)&&trigger(5))return 3;
-  if(n>=6&&trigger(3)&&trigger(4))return 2;
+  if(interleavedTriggers(p,type))return 3;
+  if(n>=6&&trigger(4)&&(trigger(3)||trigger(5)))return 2;
   if(type==='xbox'&&(n===6||n===8))return 3;
   if(n===4||type==='ps'||type==='ns'||/gamesir|nova lite/i.test(p.id))return 2;
   return null;
 }
-export function preset(p){
+// A raw Xbox layout often uses axes 2 and 5 for the triggers and puts
+// Select/Start in buttons 6 and 7. Never send those buttons to the engine.
+function driveBindings(p,type,map){
+  const n=p.buttons.length,hasAxes=type!=='standard'&&p.axes.length>=6;
+  const psAxes=hasAxes&&axis(p,3)<-.9&&axis(p,4)<-.9;
+  map.item=n>2?[type==='ps'?'b0':'b2']:[];
+  map.boost=n>4?['b4']:['b1'];
+  if(n<=4)map.back=[];
+  map.throttle=n>7?['b7']:[];
+  map.brake=n>6?['b6']:n>5?['b5']:[];
+  if(interleavedTriggers(p,type)){
+    map.brake=['+2/-1'];map.throttle=['+5/-1'];
+    if(n<=12)map.pause=['b7'];
+  }else if(psAxes){
+    map.brake=['+3/-1'];map.throttle=['+4/-1'];
+  }else if(hasAxes&&axis(p,4)<-.9&&axis(p,5)<-.9){
+    map.brake=['+4/-1'];map.throttle=['+5/-1'];
+  }else if(hasAxes&&axis(p,5)<-.9&&(type==='xbox'||/gamesir|nova lite/i.test(p.id)||p.axes.length===8)){
+    map.throttle=['+5/-1'];
+  }
+  if(n<=9&&map.throttle.includes('b7')){
+    map.pause=n===9?['b8']:['b3'];
+    if(n===8)map.camera=[];
+  }
+}
+export function preset(p,drive=balance){
   const standard=p.mapping==='standard',id=p.id||'';
   const type=standard?'standard':/dualshock|dualsense|wireless controller|054c|playstation/i.test(id)?'ps':
     /pro controller|switch|joy-con|057e/i.test(id)?'ns':/xinput|xbox|045e/i.test(id)?'xbox':'raw';
@@ -113,6 +150,7 @@ export function preset(p){
   if(!standard&&p.buttons.length<=2){map.boost=['b1'];map.back=[];}
   // Some raw drivers report RT as a signed axis, held at -1 when released.
   if(!standard&&axis(p,5)<-.9&&(type==='xbox'||sony||p.axes.length===8))map.boost.push('+5/-1');
+  if(drive)driveBindings(p,type,map);
   if(balance){
     const i=rollAxis(p,type);
     map.leanLeft=i===null?[]:['-'+i];
@@ -120,45 +158,90 @@ export function preset(p){
   }
   return {type,map};
 }
-function strength(p,s){
+function strength(p,s,analog=false){
   if(typeof s!=='string')return 0;
-  if(s[0]==='b')return button(p,+s.slice(1));
+  if(s[0]==='b'){
+    const i=+s.slice(1),value=p.buttons[i]?.value;
+    return analog&&value>0?Math.min(1,value):button(p,i);
+  }
   if(s[0]==='h'){
     const [i,d]=s.slice(1).split('/').map(Number),v=axis(p,i);
     if(Math.abs(v)>1.01)return 0;
     const a=Math.round((v+1)*3.5);
     return Number([0,1,7].includes((a-d+8)%8));
   }
-  const [i,zero=0]=s.slice(1).split('/').map(Number),v=(axis(p,i)-zero)*(s[0]==='-'?-1:1);
+  const [i,zero=0]=s.slice(1).split('/').map(Number),dir=s[0]==='-'?-1:1;
+  if(!Number.isFinite(p.axes[i]))return 0;
+  const v=(axis(p,i)-zero)*dir;
+  // Normalize over the whole trigger travel, including signed [-1, 1]
+  // axes. A centered signed trigger means half throttle.
+  if(analog)return v>.025?Math.min(1,v/Math.max(.025,1-zero*dir)):0;
   return v>.19?Math.min(1,v):0;
 }
 export function decode(p,map){
-  const value=k=>Math.max(0,...map[k].map(s=>strength(p,s)));
+  function value(k,analog=false){
+    let result=0;
+    for(const code of map[k])result=Math.max(result,strength(p,code,analog));
+    return result;
+  }
   const x=value('right')-value('left'),z=value('down')-value('up');
   // Remap the dead zone continuously so a small correction never starts
   // with a sudden 19% shove. Keep the existing steering curve intact.
   const lean=balance?(value('leanRight')-value('leanLeft')):0;
-  return {x,z,lean:Math.sign(lean)*Math.max(0,(Math.abs(lean)-.19)/.81),jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
+  const cmd={x,z,lean:Math.sign(lean)*Math.max(0,(Math.abs(lean)-.19)/.81),jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
+  if(balance&&map.throttle&&map.brake){
+    if(map.throttle.length)cmd.throttle=value('throttle',true);
+    cmd.brake=value('brake',true);
+  }
+  return cmd;
 }
 function profile(p){
   const base=preset(p);
   try{
-    const saved=JSON.parse(localStorage.getItem(key(p)));
-    for(const k of Object.keys(labels))if(Array.isArray(saved?.[k])&&saved[k].every(s=>typeof s==='string'))base.map[k]=saved[k];
-    if(balance&&saved){
-      // Earlier saved profiles may use the right stick for another action.
-      // Do not silently add roll to a previously customized control.
-      for(const k of ['leanLeft','leanRight'])if(!Array.isArray(saved[k])){
-        base.map[k]=base.map[k].filter(code=>!Object.entries(base.map).some(([action,codes])=>
-          action!==k&&codes.some(s=>s.split('/')[0]===code)));
+    // Keep trial mappings separate so playing a previous release never
+    // overwrites a custom layout. Earlier saves included *all* defaults.
+    const saved=JSON.parse(localStorage.getItem(key(p))??(balance?localStorage.getItem(key(p,false)):null));
+    const valid=k=>Array.isArray(saved?.[k])&&saved[k].every(s=>typeof s==='string');
+    if(balance&&saved&&!valid('throttle')&&!valid('brake')){
+      const legacy=preset(p,false).map,custom=new Set();
+      for(const k of Object.keys(labels)){
+        if(!valid(k)||JSON.stringify(saved[k])===JSON.stringify(legacy[k]))continue;
+        // The old default boost list included RT only when it was at rest
+        // during detection. A different first sample is not a custom bind.
+        if(k==='boost'&&interleavedTriggers(p,base.type)){
+          const withoutRT=codes=>JSON.stringify(codes.filter(code=>code!=='+5/-1'));
+          if(withoutRT(saved[k])===withoutRT(legacy[k]))continue;
+        }
+        custom.add(k);base.map[k]=saved[k];
       }
+      // A custom binding takes priority over a newly introduced default,
+      // including a right-stick direction with a learned neutral point.
+      const taken=new Set([...custom].flatMap(k=>saved[k].map(code=>code.split('/')[0])));
+      for(const k in base.map)if(!custom.has(k)){
+        base.map[k]=base.map[k].filter(code=>!taken.has(code.split('/')[0]));
+      }
+    }else{
+      for(const k of Object.keys(labels))if(valid(k))base.map[k]=saved[k];
+      if(!balance&&saved&&!saved.item&&Object.entries(saved).some(([k,v])=>k!=='item'&&v?.includes?.('b4')))base.map.item=[];
     }
-    if(saved&&!saved.item&&Object.entries(saved).some(([k,v])=>k!=='item'&&v?.includes?.('b4')))base.map.item=[];
   }catch{}
   return {...base,id:key(p),index:p.index};
 }
-function describe(s){
-  if(s[0]==='b')return 'B'+s.slice(1);
+const faceLabels=balance?{
+  ps:['□','×','○','△','L1','R1','L2','R2'],
+  psStandard:['×','○','□','△','L1','R1','L2','R2'],
+  ns:['B','A','Y','X','L','R','ZL','ZR'],
+  xbox:['A','B','X','Y','LB','RB','LT','RT']
+}:null;
+function describe(s,slot){
+  if(s[0]==='b'){
+    const i=+s.slice(1);
+    if(balance&&i<8&&(slot.type==='standard'||i<6||slot.raw.buttons.length>9)){
+      const ps=slot.type==='standard'&&/dualshock|dualsense|wireless controller|054c|playstation/i.test(slot.raw.id);
+      return (ps?faceLabels.psStandard:faceLabels[slot.type]||faceLabels.xbox)[i];
+    }
+    return 'B'+s.slice(1);
+  }
   if(s[0]==='h')return words.dpad;
   return words.axis+s.slice(1).split('/')[0]+s[0];
 }
@@ -183,7 +266,7 @@ export function gamepads($,onKey,unlock){
     for(const [k,name] of Object.entries(labels)){
       const b=document.createElement('button');b.className='padBind';b.id='bind-'+k;
       const title=document.createElement('span'),value=document.createElement('b');
-      title.textContent=name;value.textContent=slot.map[k].filter(s=>s[0]!=='b'||+s.slice(1)<slot.raw.buttons.length).map(describe).join(' · ')||words.assign;
+      title.textContent=name;value.textContent=slot.map[k].filter(s=>s[0]!=='b'||+s.slice(1)<slot.raw.buttons.length).map(s=>describe(s,slot)).join(' · ')||words.assign;
       b.append(title,value);root.appendChild(b);
       b.onclick=()=>{
         if(learn?.k===k){render(slot);return;}
@@ -216,20 +299,28 @@ export function gamepads($,onKey,unlock){
         // Move an existing button assignment rather than firing two actions.
         for(const a in slot.map)if(a!==k)slot.map[a]=slot.map[a].filter(s=>s.split('/')[0]!==input.split('/')[0]||input[0]==='h'&&s!==input);
         slot.map[k]=[input];save(slot);render(slot);
-        $('padHint').textContent=labels[k]+' · '+describe(input)+' · '+words.assigned;
+        $('padHint').textContent=labels[k]+' · '+describe(input,slot)+' · '+words.assigned;
       }
     }
     const raw=p.buttons.map((_,i)=>button(p,i)?'B'+i:'').filter(Boolean);
-    const live=names[slot.type]+' · '+(raw.join(' ')||words.idle)+' · '+p.axes.map((n,i)=>words.axis+i+' '+n.toFixed(2)).join('  ');
+    const pedals=balance?' · '+[labels.throttle+' '+Math.round((slot.cmd.throttle||0)*100)+'%',labels.brake+' '+Math.round(slot.cmd.brake*100)+'%'].join(' · '):'';
+    const live=names[slot.type]+pedals+' · '+(raw.join(' ')||words.idle)+' · '+p.axes.map((n,i)=>words.axis+i+' '+n.toFixed(2)).join('  ');
     if($('padLive').textContent!==live)$('padLive').textContent=live;
-    for(const k in labels)$('bind-'+k).classList.toggle('lit',slot.map[k].some(s=>strength(p,s)>.32));
+    for(const k in labels)$('bind-'+k).classList.toggle('lit',slot.map[k].some(s=>strength(p,s,k==='throttle'||k==='brake')>.32));
   }
   function poll(){
     let list=[];
     try{blocked=!navigator.getGamepads;list=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false&&(p.buttons.length||p.axes.length));}catch{blocked=true;}
     const next=list.map(p=>{
       const slot=slots.find(s=>s.index===p.index&&s.id===key(p))||profile(p);
-      slot.raw=p;slot.cmd=decode(p,slot.map);return slot;
+      const cmd=decode(p,slot.map);
+      if(balance){
+        // High-refresh displays can observe a complete tap before the next
+        // fixed step. Hold its edge for exactly one step, just like Space.
+        if(cmd.jump&&!slot.cmd?.jump)slot.jump=true;
+        if(cmd.item&&!slot.cmd?.item)slot.item=true;
+      }
+      slot.raw=p;slot.cmd=cmd;return slot;
     });
     slots=next;
     const badge=$('padCount'),n=slots.length;
@@ -252,12 +343,24 @@ export function gamepads($,onKey,unlock){
     for(const k in state)if(state[k]&&!old[k]){unlock();onKey(k,true);}
     old=state;
   }
+  function driveHint(){
+    const slot=slots[0];
+    if(!balance||!slot||!slot.map.throttle.length)return '';
+    return ['throttle','brake','boost'].filter(k=>slot.map[k].length)
+      .map(k=>describe(slot.map[k][0],slot)+' '+labels[k]).join(' · ');
+  }
   function itemKey(i,shared){
     const slot=slots[i]||(shared?slots[0]:null);
-    if(!slot)return 'LB';
+    if(!slot)return balance?'X':'LB';
     const code=slot.map.item[0];
     if(!code||!/^(?:b|h|[+-])\d+(?:\/-?\d+)?$/.test(code))return '';
-    return code==='b4'?'LB':describe(code);
+    return !balance&&code==='b4'?'LB':describe(code,slot);
   }
-  return {poll,itemKey,read:i=>slots[i]?.cmd,open(){selected=0;render(slots[0]);}};
+  function read(i){
+    const slot=slots[i],cmd=slot?.cmd;
+    if(!balance||!slot||!slot.jump&&!slot.item)return cmd;
+    return {...cmd,jump:cmd.jump||!!slot.jump,item:cmd.item||!!slot.item};
+  }
+  function endStep(){for(const slot of slots)slot.jump=slot.item=false;}
+  return {poll,itemKey,driveHint,read,endStep,open(){selected=0;render(slots[0]);}};
 }

@@ -4,9 +4,15 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Finding the sweet spot on a crest
+
+[Play the current SR-18](https://splashrush.vercel.app/sr18/) · [Handling notes and test results](crest-drive.md)
+
+Build speed with the trigger, lift off the face of a wave and catch a short burst at touchdown. The new trial also changes how much speed transfers to the ball and when crates surface during a rally.
+
 ## Balancing on a moving wave
 
-[Try the latest SR-18](https://splashrush.vercel.app/sr18/) · [Review the controls and measurements](balance.md) · [Inspect the fall at half speed](https://splashrush.vercel.app/studio/#fall)
+[Play the previous trial](https://splashrush.vercel.app/sr18-v2/) · [Review the controls and measurements](balance.md) · [Inspect the fall at half speed](https://splashrush.vercel.app/studio/#fall)
 
 The left stick steers and the right stick controls lean. New tests compare two crossings of the same wave and measure ball speed, landing accuracy and rebounds.
 

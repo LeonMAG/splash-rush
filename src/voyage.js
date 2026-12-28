@@ -273,7 +273,18 @@ const words={
 export function fieldGuide(mode,map,waves){
   if(mode===3)return words.demolition;
   const list=itemPool(mode>3?1:mode,map,waves,typeof __BALANCE__!=='undefined'&&__BALANCE__);
-  return words.crates+(list.includes('magnet')?words.magnet:'')+'</p><div class="objectList">'+list.map(k=>'<div>'+icon(k)+'<span><b>'+ITEMS[k].name+'</b> · '+ITEMS[k].duration.toLocaleString(lang)+' s<br>'+desc[k]+'</span></div>').join('')+'</div>';
+  const trial=typeof __BALANCE__!=='undefined'&&__BALANCE__;
+  const cadence=trial?t(
+    'After 20 seconds of live play a crate rises in each half. Break one to shorten the wait.',
+    'A los 20 segundos de juego surge una caja en cada mitad. Rompe una para acortar la espera.',
+    'Après 20 secondes de jeu, une caisse surgit de chaque côté. Brise-la pour réduire le délai.',
+    'Após 20 segundos de jogo, surge uma caixa de cada lado. Quebre uma para reduzir a espera.',
+    'Nach 20 Spielsekunden taucht pro Hälfte eine Kiste auf. Jede zerstörte Kiste verkürzt die Wartezeit.',
+    'Через 20 секунд игры на каждой половине всплывёт ящик. Разбей ящик, чтобы сократить ожидание.',
+    '开赛 20 秒后，两边各浮出一个箱子。撞碎箱子可缩短等待时间。','開始20秒後に両陣に箱が浮上。壊すと待ち時間が短縮。','경기 20초 후 양쪽에 상자가 하나씩 떠오릅니다. 부수면 대기 시간이 줄어요.','بعد 20 ثانية من اللعب يظهر صندوق في كل نصف. حطّم صندوقًا لتقصير الانتظار.'
+  ):'';
+  const crates=trial?'<p>'+cadence+'</p>'+words.crates.replace('<kbd>LB</kbd>','<kbd>X</kbd>'):words.crates;
+  return crates+(list.includes('magnet')?words.magnet:'')+'</p><div class="objectList">'+list.map(k=>'<div>'+icon(k)+'<span><b>'+ITEMS[k].name+'</b> · '+ITEMS[k].duration.toLocaleString(lang)+' s<br>'+desc[k]+'</span></div>').join('')+'</div>';
 }
 // Two slots either side of the cursor keep the belt full at both ends.
 // The belt follows the game clock, including pauses and dropped frames.

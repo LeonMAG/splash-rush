@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import {FOOTBALL_DROPS} from './items.js';
+import {FOOTBALL_DROPS,RISE_TIME} from './items.js';
 import {mesh,texture} from './arena.js';
 
 const {sin,cos,PI}=Math;
@@ -57,17 +57,33 @@ export function createDrops(parent){
     mesh(aim,new T.ConeGeometry(.54,1.48,8),mat,0,0,-7).rotation.x=-PI/2;
     return {root,bubble,trail,aim};
   });
-  return (m,surface,reduce)=>{
+  // Compile the hidden shards and item materials with the venue lights
+  // during loading. The first collection is otherwise a shader cold start.
+  draw.warm=(renderer,camera,stage)=>renderer.compile(pool,camera,stage);
+  return draw;
+  function draw(m,surface,reduce){
     pool.visible=!!m.open&&m.mode!==3;
     if(!pool.visible)return;
     const t=reduce?0:m.time;
-    let count=0,pieces=0;
+    let boxes=0,rings=0,pieces=0;
     const size=m.mode===1?1.19:m.mode===0?.81:1;
     for(const d of m.drops){
-      if(d.wait>0){
+      if(d.wait>0&&!d.rising){
         const age=(m.time-d.collectedAt)/.49;
         if(!reduce&&age>=0&&age<1&&pieces<48){
-          const h=surface(d.x,d.z)+1.4;
+          const water=surface(d.x,d.z),h=water+(m.balance?size*.68:1.4);
+          if(m.balance){
+            // The six panels pop off, tumble and sink. Both crates can break
+            // in the same frame and still fit in the original instance pool.
+            for(let j=0;j<6;j++){
+              const a=d.x+j*PI/3,r=size*(.46+age*(1.9+.38*(j%3)));
+              tmp.position.set(d.x+r*sin(a),h+age*(3.4+j%3-6.4*age),d.z+r*cos(a));
+              tmp.rotation.set(age*(5+j),a-age*4,age*8);
+              const k=size*(1-age*age);
+              tmp.scale.set(.55*k,.47*k,.12*k);tmp.updateMatrix();
+              crate.setMatrixAt(boxes++,tmp.matrix);
+            }
+          }
           for(let j=0;j<12;j++){
             const angle=j*PI/6+.72*age;
             const r=(.62+age*(2.5+.43*(j%3)))*size;
@@ -80,15 +96,36 @@ export function createDrops(parent){
         continue;
       }
       const {x,z}=d,y=surface(x,z);
-      tmp.position.set(x,y+1.53+sin(t*3+x)*.18,z);
-      tmp.rotation.set(.21+sin(z+t)*.084,t*.88+x,.18);
-      tmp.scale.setScalar(size);tmp.updateMatrix();
-      crate.setMatrixAt(count,tmp.matrix);
-      tmp.position.y=y+.13;tmp.rotation.set(-PI/2,0,0);
-      tmp.scale.setScalar(size*(1+.12*sin(t*4+z)));tmp.updateMatrix();ring.setMatrixAt(count++,tmp.matrix);
+      if(m.balance){
+        // Fit the waterline from opposite edges. Tilt before adding local
+        // yaw so a rotating crate leans downhill even on the steepest face.
+        const dz=surface(x,z+size)-surface(x,z-size);
+        const tiltX=Math.atan2(-dz,2*size);
+        const tiltZ=Math.atan2(surface(x+size,z)-surface(x-size,z),Math.hypot(2*size,dz));
+        const rise=1-d.wait/RISE_TIME;
+        const bob=reduce?0:.12*sin(t*3+x)+.045*sin(t*5+z);
+        const lift=.56+bob-2.3*(1-rise)**2+(reduce?0:.47*sin(PI*rise));
+        tmp.position.set(x,y+size*lift,z);
+        tmp.rotation.set(tiltX,0,tiltZ);
+        tmp.rotateY(x+t*.55);
+        tmp.scale.setScalar(size);tmp.updateMatrix();
+        crate.setMatrixAt(boxes++,tmp.matrix);
+        tmp.position.y=y+.12;tmp.rotation.set(tiltX,0,tiltZ);tmp.rotateX(-PI/2);
+        tmp.scale.setScalar(size*(.32+.81*rise+(reduce?0:.39*sin(PI*rise)+.068*sin(t*4+z))));
+      }else{
+        tmp.position.set(x,y+1.53+sin(t*3+x)*.18,z);
+        tmp.rotation.set(.21+sin(z+t)*.084,t*.88+x,.18);
+        tmp.scale.setScalar(size);tmp.updateMatrix();
+        crate.setMatrixAt(boxes++,tmp.matrix);
+        tmp.position.y=y+.13;tmp.rotation.set(-PI/2,0,0);
+        tmp.scale.setScalar(size*(1+.12*sin(t*4+z)));
+      }
+      tmp.updateMatrix();ring.setMatrixAt(rings++,tmp.matrix);
     }
     shards.visible=pieces>0;shards.count=pieces;if(pieces)shards.instanceMatrix.needsUpdate=true;
-    for(const mesh of [ring,crate]){mesh.count=count;mesh.instanceMatrix.needsUpdate=true;}
+    ring.count=rings;crate.count=boxes;
+    if(rings)ring.instanceMatrix.needsUpdate=true;
+    if(boxes)crate.instanceMatrix.needsUpdate=true;
     effects.forEach(({root,aim,bubble,trail},i)=>{
       const p=m.ps[i],key=p?.active||(p?.safe>0?'shield':'');
       root.visible=!!key&&!p.out;
@@ -103,5 +140,5 @@ export function createDrops(parent){
       aim.visible=m.b.owner===p.id;
       if(aim.visible){aim.position.y=1.6;aim.rotation.y=Math.atan2(-p.aimX,-p.aimZ);}
     });
-  };
+  }
 }

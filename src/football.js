@@ -1,6 +1,6 @@
 import {containBall} from './air-cushion.js';
 import {ballAltitude,crestDistance,swellY} from './swell.js';
-import {OPEN,openStep} from './open-ball.js';
+import {OPEN,openStep,openDrag,turboTransfer} from './open-ball.js';
 import {attach,carryBall,ramContact} from './items.js';
 export {OPEN};
 import {collideReef,steerReef} from './navigation.js';
@@ -36,14 +36,24 @@ export function setupPremier(m,pilot){
   m.reserveDelay=m.local?(first?[1.24,1.49]:[1.49,1.24]):[1.3,1.3];
 }
 
-export function boostFlip(m,p,dx,dz){
+export function boostFlip(m,p,dx,dz,topSpeed){
   if(!dx&&!dz){dx=-sin(p.angle);dz=-cos(p.angle);}
   const speed=hypot(p.vx,p.vz);
-  // A second jump commits the nose to a short dash. Momentum still carries
-  // a portion of the old line, so a side flip produces a diagonal cut.
-  const dash=(m.open&&m.mode===1?41:m.open?27:m.premier?23:19)+min(7,speed*.3)+(p.boost?2.8:0);
+  if(m.balance){
+    // A dodge adds a short impulse to the existing flight. A side flip
+    // redirects part of the momentum, a reverse flip brakes, and releasing
+    // turbo just before a dodge never deletes speed already earned.
+    const impulse=topSpeed*(p.boost?.24:.4);
+    p.vx+=dx*impulse;p.vz+=dz*impulse;
+    const cap=max(speed,topSpeed*(p.boost?1.12:1.4));
+    const scale=cap/max(cap,hypot(p.vx,p.vz));
+    p.vx*=scale;p.vz*=scale;
+  }else{
+    const dash=(m.open&&m.mode===1?41:m.open?27:m.premier?23:19)+min(7,speed*.3)+(p.boost?2.8:0);
+    p.vx=p.vx*.12+dash*dx;p.vz=p.vz*.12+dash*dz;
+  }
   p.flipSide=dx*cos(p.angle)-dz*sin(p.angle)<0?-1:1;
-  p.canFlip=false;p.flip=.46;p.kick=.51;p.vx=p.vx*.12+dash*dx;p.vz=p.vz*.12+dash*dz;
+  p.canFlip=false;p.flip=.46;p.kick=.51;
   p.vy=max(2.4,p.vy*.5+2.55);p.hitLock=0;
   m.emit('dodge',p.id,p);
 }
@@ -184,24 +194,33 @@ function deckPitch(p,nx,nz){
 function bowContact(m,p,b,d,dy,nx,nz,approach,cross,dodge,add){
   const speed=hypot(p.vx,p.vz),slip=abs(cross)/max(1,speed);
   const rim=dy-(p.titan>0?1.12:.98);
-  const scoop=.23*slip**1.45*min(1,speed/15);
+  const scoop=(m.balance?.31:.23)*slip**1.45*min(1,speed/15);
   const trim=m.balance?deckPitch(p,nx,nz):0;
   const pitch=limit(.045+.72*Math.atan2(rim,max(1.7,d))+scoop+bowPitch(m,p,speed)+trim,-.53,.76);
   const ny=sin(pitch),flat=cos(pitch);
   const closing=max(0,flat*approach+ny*(p.vy-b.vy));
   const bow=b.vx*nx+b.vz*nz;
-  const assist=(dodge?10:add>2?6.5:4.7)+add;
-  // Increase the effective ball mass at the bow. Keep the vertical
-  // component responsive to approach angle, especially on the wave lip.
-  const impulse=m.balance?1.21*closing+.72*assist:1.58*closing+assist;
-  const fore=max(m.balance?4.2:5.8,bow+flat*impulse);
-  const tangent=limit((b.vz*nx-b.vx*nz)*.72+.35*cross,-fore*1.1,fore*1.1);
+  let impulse,cap;
+  if(m.balance){
+    const normal=p.vx*nx+p.vz*nz;
+    const drive=turboTransfer(p,nx,nz,speed);
+    // Return only a fraction of the incoming speed on a block. Scale the
+    // nudge with approach speed so a slow dribble stays within reach.
+    const block=min(closing,max(0,-bow));
+    const nudge=limit(normal*.094,0,1.35)+(p.pulse>0?7:p.titan>0?4:dodge?2:0);
+    impulse=(1.01+.225*drive)*closing+.14*block+nudge;
+    cap=34+(p.overdrive>0?19:15)*drive;
+  }else{
+    impulse=1.58*closing+((dodge?10:add>2?6.5:4.7)+add);
+    cap=dodge?82:p.overdrive>0?78:p.boost||add>2?72:52;
+  }
+  const fore=max(m.balance?.1:5.8,bow+flat*impulse);
+  const lateral=b.vz*nx-b.vx*nz;
+  const tangent=limit(m.balance?lateral*.62+.24*cross:lateral*.72+.35*cross,-fore*1.1,fore*1.1);
   const rawLift=ny*impulse*(m.balance?1.14:1)+.64*p.vy+(b.vy<0?-b.vy*.23:b.vy*.50);
   // A soft knee keeps a rising hit useful near the bar while allowing
   // a low diving strike. Water contact on the next step resolves the bounce.
   const lift=rawLift>17?17+6*Math.tanh((rawLift-17)/6):max(-16,rawLift);
-  const cap=m.balance?(dodge?62:p.overdrive>0?58:p.boost||add>2?54:40)
-    :(dodge?82:p.overdrive>0?78:p.boost||add>2?72:52);
   const power=min(hypot(fore,tangent),Math.sqrt(max(16,cap*cap-lift*lift)));
   return {power,side:tangent/fore,lift};
 }
@@ -232,6 +251,8 @@ function touches(m,ps){
     if(d>reach+.62||dy>(dodge?3.45:3.1)+extra*.8||dy<-.86-extra*.29)continue;
     const nx=d>1e-5?dx/d:-sin(p.angle),nz=d>1e-5?dz/d:-cos(p.angle);
     const approach=(p.vx-b.vx)*nx+(p.vz-b.vz)*nz;
+    // Sharing a drift is not a new impact each time the contact lock expires.
+    if(m.balance&&!extra&&hypot(p.vx-b.vx,p.vz-b.vz,p.vy-b.vy)<.12)continue;
     if(approach<-.1&&(d>reach-.33||m.open&&p.magnet<=0&&approach< -2))continue;
     // Include a second bow arriving within 25 ms of a real hit. This
     // avoids alternating two incompatible impulses one physics tick apart.
@@ -273,8 +294,9 @@ function touches(m,ps){
     sx+=ax*a;sz+=az*a;sy+=lift;
     spin+=limit((cross-tangential*.24)*(m.open?.012:.027),-.43,.43);
     total+=power;n++;if(team(p))red+=power;else blue+=power;
-    if(strong)bursts++;
-    if(dodge)flip=true;
+    const charged=!m.balance||power>27||p.pulse>0;
+    if(strong&&charged)bursts++;
+    if(dodge&&charged)flip=true;
     p.hitLock=dodge?.24:.205;
     const recoil=min(4.5,max(0,approach)*.103);
     p.vx-=nx*recoil;p.vz-=nz*recoil;
@@ -341,8 +363,8 @@ export function footballStep(m,dt){
   touches(m,sorted);
 }
 
-function prediction(b,t,open){
-  const drag=open?(b.y>R+.03?.054:.215):.28;
+function prediction(b,t,open,balance){
+  const drag=balance?openDrag(b):open?(b.y>R+.03?.054:.215):.28;
   const d=(1-Math.exp(-drag*t))/drag;
   const x=b.x+b.vx*d,z=b.z+b.vz*d;
   const w=open?OPEN.x-2.3:21.7,h=open?OPEN.z-2.3:35.7;
@@ -359,7 +381,7 @@ function interceptCost(p,b,s){
 export function planPremier(m,dt,player,other){
   for(let i=0;i<(m.local?2:1);i++){
     const input=i?other:player;
-    m.inactive[i]=input.boost||input.jump||hypot(input.x,input.z)>.06?0:m.inactive[i]+dt;
+    m.inactive[i]=input.boost||input.jump||input.throttle>.06||hypot(input.x,input.z)>.06?0:m.inactive[i]+dt;
   }
   m.botClock-=dt;
   if(m.botClock>0)return m.botInputs;
@@ -389,7 +411,7 @@ function openBot(m,p,attack,level){
   const distance=hypot(b.x-p.x,b.z-p.z);
   const close=distance/max(1,hypot(p.vx-b.vx,p.vz-b.vz));
   const lead=min([.27,.53,.78][level],distance/32,close);
-  const q=prediction(b,lead,true),zBall=q.z*s;
+  const q=prediction(b,lead,true,m.balance),zBall=q.z*s;
   let x,z,boost=false,jump=false;
   if(b.owner===p.id){
     x=0;z=OPEN.z;boost=p.tank>10;
@@ -426,7 +448,7 @@ function openBot(m,p,attack,level){
     // Keep an outlet near the centre, but retreat to guard an early shot.
     const danger=b.vz*s< -7||zBall< -24;
     const guard=OPEN.z-12;
-    const intercept=prediction(b,limit((-guard-b.z*s)/(b.vz*s||1),0,1.3),true);
+    const intercept=prediction(b,limit((-guard-b.z*s)/(b.vz*s||1),0,1.3),true,m.balance);
     if(m.rally===0){
       x=q.x*.36;z=-guard;
     }else if(danger){

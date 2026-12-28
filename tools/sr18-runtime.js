@@ -190,19 +190,26 @@ function poseDriver(root,phase){
     const l1=a.length(),l2=b.length();a.normalize();b.normalize();
     const target=position((arm?'Grip':'Boot')+side),goal=target.clone();
     const axis=new Vector3(),pole=new Vector3(),elbow=new Vector3(),dir=new Vector3();
-    return function solve(turn,crouch){
+    return function solve(turn,crouch,pump=0){
       if(arm){
         socket.rotate(-crouch*.85,-turn*.09,-turn*.25);
         goal.subVectors(target,steering.origin).applyQuaternion(steering.delta).add(steering.origin);
       }
       const start=upper.point.subVectors(upper.origin,socket.origin)
         .applyQuaternion(socket.delta).add(socket.point);
+      // Take one hand off the grip in a curved path outside the visor.
+      // Solving the same two segments keeps both bones at their bind length.
+      if(pump>0){
+        goal.x+=(start.x+.31-goal.x)*pump+.12*sin(Math.PI*pump);
+        goal.y+=(start.y+.57-goal.y)*pump;
+        goal.z+=(start.z-.15-goal.z)*pump;
+      }
       axis.subVectors(goal,start);
       const d=clamp(axis.length(),abs(l1-l2)+.0001,l1+l2-.0001);
       axis.normalize();
       // Project elbow/knee hints into the plane perpendicular to the target.
       // Keep knees outside the seat, elbows back and away from the jacket.
-      if(arm)pole.set(.93*s,-.88,1.08);
+      if(arm)pole.set(.93*s,-.88,1.08-.66*pump);
       else pole.set(.69*s,-.04,-1);
       pole.addScaledVector(axis,-pole.dot(axis)).normalize();
       const along=(l1*l1-l2*l2+d*d)/(2*d);
@@ -211,7 +218,8 @@ function poseDriver(root,phase){
       upper.orient();
       lower.delta.setFromUnitVectors(b,dir.subVectors(goal,elbow).normalize());
       lower.orient();
-      if(arm)end.delta.copy(steering.delta);
+      if(pump>0)end.delta.copy(steering.delta).slerp(lower.delta,pump);
+      else if(arm)end.delta.copy(steering.delta);
       else end.delta.identity();
       end.orient();
     };
@@ -240,7 +248,7 @@ function poseDriver(root,phase){
   }
   let previous=-Infinity,lean=0,shift=0,throttle=0,drive=0,flight=0,recoil=0;
   let height=0,landing=0,roll=0,falling=false;
-  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false,balance=0){
+  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false,balance=0,trick=0){
     // Use elapsed seconds, not frames. Discard history after a replay cut.
     const reset=t<previous||t-previous>.22||dt<0;
     previous=t;
@@ -261,9 +269,10 @@ function poseDriver(root,phase){
     // Separate the bars from body weight. Full counter-lean can move the
     // torso through the centre even with the bars hard over.
     const load=clamp(lean*(1-.76*abs(shift))+shift,-1,1)*motion;
+    const cheer=reduce?0:trick;
     const shock=motion*(.58*recoil+.72*landing+.29*roll);
     const breath=motion*(.008*sin(t*3.1+phase)+.006*drive*sin(t*14.3+phase));
-    const crouch=.143*drive+.12*throttle+.16*shock+.051*abs(load)-.044*flight;
+    const crouch=.143*drive+.12*throttle+.16*shock+.051*abs(load)-.044*flight-.095*cheer;
     // Load the footrests at speed. The seat stops down travel smoothly, so
     // severe hits compress the torso instead of sinking through the saddle.
     const travel=.017*drive+.075*flight-.062*shock+breath;
@@ -274,7 +283,7 @@ function poseDriver(root,phase){
     moveHips(.055*load,rise,-.035*drive-.032*flight);
     pelvis.rotate(-.27*crouch,-.04*load,-.106*load);
     spine.rotate(-.78*crouch,-.08*load,-.19*load);
-    chest.rotate(-crouch,-.118*load,-.275*load);
+    chest.rotate(-crouch,-.118*load-.125*cheer,-.275*load+.08*cheer);
     neck.rotate(-.53*crouch,-.25*load,-.18*load);
     head.rotate(-.17*crouch+.035*motion*sin(3*t+phase),-.39*load+.22*(1-drive)*motion*sin(2*t+phase),-.125*load);
     const idle=(1-drive)*(1-abs(lean))*(1-abs(shift))*(1-flight)*(1-recoil)*(1-throttle);
@@ -290,7 +299,7 @@ function poseDriver(root,phase){
       plume.scale.z=.59+.53*throttle+(reduce?0:.105*sin(t*34));
       plume.rotation.z=reduce?0:t*4;
     }
-    for(let i=0;i<2;i++){arms[i](load,crouch);legs[i](load,crouch);}
+    for(let i=0;i<2;i++){arms[i](load,crouch,i?cheer:0);legs[i](load,crouch);}
   }
 
   // Everything after release is sampled from the match clock. Scrubbing

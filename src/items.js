@@ -2,6 +2,7 @@ import {broadside,resetBalance,OUT_TIME} from './balance.js';
 import {fallImpact} from './ejection.js';
 import {t} from './i18n.js';
 import {OPEN} from './pitch.js';
+import {turboTransfer} from './open-ball.js';
 import {openGates} from './circuit.js';
 import {OPEN_REEFS} from './navigation.js';
 // A match owns its random stream, including drop placement and bot decisions.
@@ -19,7 +20,8 @@ export const ITEMS={
 // fixed steps also drive the display and sound, so pausing freezes the reel.
 export const ROLL_STOPS=Object.freeze([0,8,16,25,34,44,55,67,81,98,120].map(t=>t/120));
 export const ROLL_TIME=ROLL_STOPS[ROLL_STOPS.length-1],LAND_TIME=.53;
-export const FOOTBALL_DROPS=40;
+export const FOOTBALL_DROPS=40,RISE_TIME=.75;
+const FIRST_DROP=20,FASTEST_DROP=8;
 const choices=[['turbo','titan','pulse','shield'],Object.keys(ITEMS),['turbo','shield'],[]];
 const calmChoices=[['turbo','titan','pulse'],choices[1],['turbo'],[]];
 export const itemPool=(mode,map,waves,balance=false)=>(waves&&(map==='storm'||balance&&map==='coast')?choices:calmChoices)[mode];
@@ -27,6 +29,14 @@ const {hypot,abs,min,max,sin,cos}=Math;
 const clip=(x,r)=>max(-r,min(r,x));
 const disabled=p=>p.out>0||p.tumble>0;
 const human=(m,p)=>p.id===0||p.id===1&&m.local;
+
+function clearWater(m,drop,x,z,gates){
+  if(m.ps.some(p=>hypot(p.x-x,p.z-z)<(m.mode===1?6:4.5)))return false;
+  if(m.drops.some(q=>q!==drop&&hypot(q.x-x,q.z-z)<(m.mode===1?10:6)))return false;
+  if(gates?.some(g=>hypot(g.x-x,g.z-z)<4.7))return false;
+  if(m.reef&&OPEN_REEFS.some(q=>hypot(q.x-x,q.z-z)<q.r+2.3))return false;
+  return true;
+}
 
 function place(m,drop,index){
   // Stratification prevents a lucky cluster on only one team's half. Each
@@ -57,14 +67,56 @@ function place(m,drop,index){
       z=(.065+Math.floor(cell/5)*.245+m.random()*.142)*OPEN.z;
     }
     drop.x=x;drop.z=z*s;
-    if(m.ps.some(p=>hypot(p.x-x,p.z-drop.z)<(m.mode===1?6:4.5)))continue;
-    if(m.drops.some(q=>q!==drop&&hypot(q.x-x,q.z-drop.z)<(m.mode===1?10:6)))continue;
-    if(gates?.some(g=>hypot(g.x-x,g.z-drop.z)<4.7))continue;
-    if(m.reef&&OPEN_REEFS.some(q=>hypot(q.x-x,q.z-drop.z)<q.r+2.3))continue;
+    if(!clearWater(m,drop,x,drop.z,gates))continue;
     drop.wait=0;return;
   }
   // Retry later instead of spawning in a blocked location.
   drop.wait=.5;
+}
+
+function surfaceCrate(m,d){
+  const inset=m.mode===1?8:4,gates=m.mode===2?openGates(m.map):null;
+  d.collectedAt=undefined;
+  for(let i=0;i<48;i++){
+    const x=(m.random()*2-1)*(m.halfX-inset);
+    const z=d.side*(inset+m.random()*(m.halfZ-2*inset));
+    if(m.mode<2&&hypot(m.b.x-x,m.b.z-z)<4)continue;
+    if(!clearWater(m,d,x,z,gates))continue;
+    d.x=x;d.z=z;d.wait=RISE_TIME;d.rising=true;
+    return;
+  }
+  d.wait=.5; // No safe placement. Retry without revealing a blocked location.
+}
+
+// Each half gets one slot. Its next countdown starts only once the crate
+// breaks. Leaving an item afloat indefinitely cannot bank extra spawns.
+function advanceCrates(m,dt){
+  if(!m.drops.length){
+    m.firstDrop-=dt;
+    if(m.firstDrop>1e-8)return;
+    for(const side of [1,-1]){
+      const d={side,y:.6};
+      surfaceCrate(m,d);m.drops.push(d);
+    }
+    return;
+  }
+  for(const d of m.drops){
+    if(!d.wait)continue;
+    d.wait-=dt;
+    if(d.wait>1e-8)continue;
+    if(d.rising){d.rising=false;d.wait=0;}
+    else surfaceCrate(m,d);
+  }
+}
+
+function breakCrate(m,d,owner){
+  const period=max(FASTEST_DROP,m.dropPeriod-2);
+  // Preserve progress on the other half, including simultaneous pickups.
+  for(const other of m.drops){
+    if(other.collectedAt!==undefined)other.wait*=period/m.dropPeriod;
+  }
+  m.dropPeriod=d.wait=period;d.collectedAt=m.time;
+  m.emit('crateBreak',owner.id,d);
 }
 
 function stop(p){
@@ -83,6 +135,7 @@ export function setupItems(m){
       aimX:0,aimZ:p.id%2?1:-1,struckBy:-1});
   }
   if(m.mode===3)return;
+  if(m.balance){m.firstDrop=m.dropPeriod=FIRST_DROP;return;}
   const total=m.mode===0?6:m.mode===2?18:FOOTBALL_DROPS;
   for(let i=0;i<total;i++){
     const d={};place(m,d,i);m.drops.push(d);
@@ -123,6 +176,7 @@ function activate(m,p){
 // Out-of-play time, splash and re-entry are all driven by the match clock.
 export function capsize(m,p,side,force,by=null){
   if(p.out>0||p.shield>0||p.safe>0)return;
+  if(m.balance){p.trickAt=p.jumpAt=p.crestAt=-Infinity;p.kickTime=p.lift=0;}
   p.struckBy=by?.id??-1;
   p.out=OUT_TIME;p.fallSide=side<0?-1:1;
   p.fallForce=min(1,max(.1,force));p.fallHeight=p.y;
@@ -217,7 +271,7 @@ function respawn(m,p){
 function release(m,p,dropped=false){
   const b=m.b;
   b.owner=-1;p.carry=0;
-  const speed=dropped?3:m.balance?(p.boost?54:45):p.boost?75:63;
+  const speed=dropped?3:m.balance?31+10*turboTransfer(p,p.aimX,p.aimZ):p.boost?75:63;
   b.vx=speed*p.aimX;b.vz=speed*p.aimZ;b.vy=dropped?3:8.3;
   b.hot=dropped?.13:1.1;b.last=p.id%2;b.curve=0;
   p.hitLock=.29;
@@ -293,8 +347,10 @@ export function stepItems(m,dt,inputs=[]){
       if(!p.itemTime)stop(p);
     }else if((trigger||p.rollQueued)&&p.item&&!p.rollTime&&!disabled(p))activate(m,p);
   }
+  if(m.balance&&m.mode!==3)advanceCrates(m,dt);
   for(const d of m.drops){
     if(d.wait>0){
+      if(m.balance)continue;
       d.wait=max(0,d.wait-dt);
       if(!d.wait)place(m,d,m.drops.indexOf(d));
       continue;
@@ -305,6 +361,10 @@ export function stepItems(m,dt,inputs=[]){
       const r=hypot(d.x-p.x,d.z-p.z);
       if(r<near||r===near&&owner&&p.id<owner.id){owner=p;near=r;}
     }
-    if(owner){d.collectedAt=m.time;d.wait=5.5+3.5*m.random();choose(m,owner,owner.justPressed);}
+    if(owner){
+      if(m.balance)breakCrate(m,d,owner);
+      else{d.collectedAt=m.time;d.wait=5.5+3.5*m.random();}
+      choose(m,owner,owner.justPressed);
+    }
   }
 }

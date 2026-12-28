@@ -21,3 +21,13 @@
   .openSea #touch #itemTouch{width:min(23vw,13vh);height:min(23vw,13vh);bottom:calc(6% + min(25vw,15vh))}
   .openSea #touch #leanTouch{width:28vw;right:32%;bottom:calc(12% + min(25vw,15vh))}
 }
+/* Coasting and braking are separate gestures, even with no physical pad. */
+#touch #brakeTouch{
+  left:calc(6% + clamp(90px,22vh,148px));width:76px;height:44px;
+  font-size:12px;font-weight:800;border-radius:22px;text-transform:uppercase;
+  border-color:#ffa5b4;background:#53163bd9
+}
+#touch #brakeTouch:active{background:#ff6178;color:#061644}
+@media (orientation:portrait){
+  #touch #brakeTouch{left:50%;transform:translateX(-50%);bottom:2%;height:min(7vh,46px)}
+}

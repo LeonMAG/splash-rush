@@ -23,6 +23,7 @@ The game starts in English. Settings also offers Spanish, French, Portuguese, Ge
 
 ## Recent milestones
 
+- **[SR-18 handling trial](https://splashrush.vercel.app/sr18/)** adds analog throttle and braking, variable jump height, airborne boost and a speed reward for landing a crest jump. [See the controls and measurements](docs/crest-drive.md).
 - **Language selection** brings the same game to ten languages. English is the default for new players.
 - **High Tide (v5)** expanded the football field to 128 × 208 m. [Wave-sensitive shots](docs/ball-contact.md), [lighting for each venue](docs/lighting.md), a [rider introduction](docs/opening.md) and a [power-up roulette](docs/roulette.md) all share the match clock.
 - **Open water** brought all six sports to three destinations, from calm practice water to breaking waves that can capsize a rider.

@@ -23,6 +23,7 @@ async function crossing(correct){
     window.axes=[0,0,0,0];
     const pad={id:'GameSir Nova Lite (simulated)',index:0,connected:true,mapping:'standard',
       axes,buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+    window.buttons=pad.buttons;
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
   });
   const file='lab-SR18-Wake-Balance.html';
@@ -45,7 +46,7 @@ async function crossing(correct){
     window.log=[];
     const send=m.emit;
     m.emit=(...args)=>{if(args[1]===0)log.push(args[0]);send(...args);};
-    axes[0]=-1;
+    axes[0]=-1;buttons[7]={pressed:true,value:1};
   },6-crestDistance(0,0,6));
   const trace=[];
   for(let i=0;i<88;i++){
