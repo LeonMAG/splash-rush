@@ -4,9 +4,15 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Balancing on a moving wave
+
+[Try the latest SR-18](https://splashrush.vercel.app/sr18/) · [Review the controls and measurements](balance.md) · [Inspect the fall at half speed](https://splashrush.vercel.app/studio/#fall)
+
+The left stick steers and the right stick controls lean. New tests compare two crossings of the same wave and measure ball speed, landing accuracy and rebounds.
+
 ## Steering, jumping and landing with the SR-18
 
-[Play the trial](https://splashrush.vercel.app/sr18/) · [Inspect the rider](https://splashrush.vercel.app/studio/) · [Read the comparisons](sr18.md)
+[Play the first SR-18](https://splashrush.vercel.app/sr18-v1/) · [Inspect the rider](https://splashrush.vercel.app/studio/) · [Read the comparisons](sr18.md)
 
 The new rider steers with both hands, bends into boost and absorbs landings. The [SR-18 notebook](sr18.md) compares two Blender models, looks for contact with the saddle and measures the first playable frame in Football.
 

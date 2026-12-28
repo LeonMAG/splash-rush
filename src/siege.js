@@ -180,7 +180,7 @@ export function createSiege(world,emit){
     for(const f of forts){f.hit=max(0,f.hit-dt*3);if(!f.hp)f.age+=dt;}
     for(const c of cells)c.wait=max(0,c.wait-dt);
     for(let i=pings.length-1;i>=0;i--)if((pings[i].age+=dt)>1.16)pings.splice(i,1);
-    if(!next)drive(p);
+    if(!next&&!(p.out>0))drive(p);
     debris(dt);
     if(!next&&state.cleared>=state.goal){
       next=1.5;state.between=true;state.target=null;

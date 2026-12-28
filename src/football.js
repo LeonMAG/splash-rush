@@ -1,4 +1,5 @@
-import {crestDistance,swellY} from './swell.js';
+import {containBall} from './air-cushion.js';
+import {ballAltitude,crestDistance,swellY} from './swell.js';
 import {OPEN,openStep} from './open-ball.js';
 import {attach,carryBall,ramContact} from './items.js';
 export {OPEN};
@@ -167,6 +168,15 @@ function bowPitch(m,p,speed){
   return limit(ramp*(ramp>0?.37:.16)*onWater+crest,-.12,.42);
 }
 
+// Project the actual deck attitude onto the contact direction. Raising
+// the bow adds loft on a direct hit. The lowered rail skims a cut while
+// the opposite rail lifts one. Steering and lean remain independent.
+function deckPitch(p,nx,nz){
+  const c=cos(p.angle),s=sin(p.angle);
+  const ahead=-nx*s-nz*c,right=nx*c-nz*s;
+  return limit(.22*p.pitch*ahead-.18*p.bank*right,-.16,.16);
+}
+
 // A bow is lower than a floating ball's centre. Resolve the incoming
 // relative velocity along the local inclined normal. The rounded shoulders
 // redirect more of a cut into height; a fast glancing blow retains less
@@ -175,19 +185,23 @@ function bowContact(m,p,b,d,dy,nx,nz,approach,cross,dodge,add){
   const speed=hypot(p.vx,p.vz),slip=abs(cross)/max(1,speed);
   const rim=dy-(p.titan>0?1.12:.98);
   const scoop=.23*slip**1.45*min(1,speed/15);
-  const pitch=limit(.045+.72*Math.atan2(rim,max(1.7,d))+scoop+bowPitch(m,p,speed),-.53,.76);
+  const trim=m.balance?deckPitch(p,nx,nz):0;
+  const pitch=limit(.045+.72*Math.atan2(rim,max(1.7,d))+scoop+bowPitch(m,p,speed)+trim,-.53,.76);
   const ny=sin(pitch),flat=cos(pitch);
   const closing=max(0,flat*approach+ny*(p.vy-b.vy));
   const bow=b.vx*nx+b.vz*nz;
   const assist=(dodge?10:add>2?6.5:4.7)+add;
-  const impulse=1.58*closing+assist;
-  const fore=max(5.8,bow+flat*impulse);
+  // Increase the effective ball mass at the bow. Keep the vertical
+  // component responsive to approach angle, especially on the wave lip.
+  const impulse=m.balance?1.21*closing+.72*assist:1.58*closing+assist;
+  const fore=max(m.balance?4.2:5.8,bow+flat*impulse);
   const tangent=limit((b.vz*nx-b.vx*nz)*.72+.35*cross,-fore*1.1,fore*1.1);
-  const rawLift=ny*impulse+.64*p.vy+(b.vy<0?-b.vy*.23:b.vy*.50);
+  const rawLift=ny*impulse*(m.balance?1.14:1)+.64*p.vy+(b.vy<0?-b.vy*.23:b.vy*.50);
   // A soft knee keeps a rising hit useful near the bar while allowing
   // a low diving strike. Water contact on the next step resolves the bounce.
   const lift=rawLift>17?17+6*Math.tanh((rawLift-17)/6):max(-16,rawLift);
-  const cap=dodge?82:p.overdrive>0?78:p.boost||add>2?72:52;
+  const cap=m.balance?(dodge?62:p.overdrive>0?58:p.boost||add>2?54:40)
+    :(dodge?82:p.overdrive>0?78:p.boost||add>2?72:52);
   const power=min(hypot(fore,tangent),Math.sqrt(max(16,cap*cap-lift*lift)));
   return {power,side:tangent/fore,lift};
 }
@@ -199,9 +213,19 @@ function touches(m,ps){
   // challenge sends its cancelled horizontal impulse into a playable pop-up.
   let contacts,confirmed=false;
   for(const p of ps){
-    const dx=b.x-p.x,dz=b.z-p.z,dy=b.y-p.y;
+    const dx=b.x-p.x,dz=b.z-p.z;
     const extra=p.titan>0?1.2:p.pulse>0?2.45:p.magnet>0?.75:0;
     if(disabled(p)||p.hitLock>0||abs(dx)>3.8+extra||abs(dz)>3.8+extra)continue;
+    // The Jolt sphere uses local zero. Compare in world space when a
+    // lob clears a crest or a hull is airborne above a falling wave.
+    let dy=b.y-p.y;
+    if(m.balance&&m.wave&&(p.y>0||b.y>R)){
+      // Near the waterline the sampled bow ramp already accounts for
+      // the swell. Blend to full world-space separation off the surface.
+      const water=swellY(b.x,b.z,m.time,m.wave,m.map);
+      const separation=ballAltitude(b.y,water)-p.y-swellY(p.x,p.z,m.time,m.wave,m.map);
+      dy+=(separation-dy)*min(1,max(p.y,b.y-R)/R);
+    }
     const d=hypot(dx,dz);
     const dodge=p.flip>.075,air=p.kick>.24;
     const reach=extra+(dodge?3.14:air?2.90:2.52)-max(0,abs(dy-1.28)-.65)*.32;
@@ -216,6 +240,7 @@ function touches(m,ps){
     (contacts??=[]).push({p,d,dy,nx,nz,approach,dodge});
   }
   if(!confirmed)return;
+  if(m.balance)b.compression=0;
   // A contested catch is still a challenge, never a one-sided possession.
   if(contacts.length===1&&contacts[0].p.magnet>0){attach(m,contacts[0].p);return;}
   for(const {p,d,dy,nx,nz,approach,dodge} of contacts){
@@ -288,10 +313,17 @@ export function footballStep(m,dt){
   if(m.open){
     if(b.owner>=0){
       const owner=ps.find(p=>p.id===b.owner);
-      if(owner&&!disabled(owner)){carryBall(m,owner);return;}
+      if(owner&&!disabled(owner)){
+        carryBall(m,owner);
+        if(m.balance)containBall(m);
+        return;
+      }
       b.owner=-1;
     }
-    if(!openStep(m,dt))touches(m,sorted);
+    if(!openStep(m,dt)){
+      touches(m,sorted);
+      if(m.balance&&b.owner>=0)containBall(m);
+    }
     return;
   }
   b.wallLock-=dt;

@@ -8,6 +8,7 @@ import {
   Quaternion, RepeatWrapping, Vector3
 } from 'three';
 import model from '../qa/sr18.glb';
+import {fallPosition,OUT_TIME} from '../src/ejection.js';
 
 const {abs,exp,max,min,sin,sqrt}=Math;
 const clamp=(x,lo=0,hi=1)=>max(lo,min(hi,x));
@@ -157,7 +158,14 @@ function poseDriver(root,phase){
       delta.setFromEuler(euler.set(x,y,z));
       orient();
     }
-    const item={bone,origin,delta,point,base,invParent,local,start,orient,rotate};
+    // Compose a rotation about the joint in the parent's unposed axes.
+    // Once the grips are released, local offsets accumulate down the chain.
+    const parentRest=invParent.clone().invert();
+    function swing(weight,x,y,z){
+      q.setFromEuler(euler.set(x,y,z)).premultiply(invParent).multiply(parentRest).multiply(local);
+      bone.quaternion.copy(start).slerp(q,weight);
+    }
+    const item={bone,origin,delta,point,base,invParent,local,start,orient,rotate,swing};
     joints.push(item);return item;
   }
   const pelvis=joint('Pelvis'),spine=joint('Spine',pelvis),chest=joint('Chest',spine);
@@ -212,22 +220,17 @@ function poseDriver(root,phase){
   // Retain closed hands while a wrist follows its grip. During ejection
   // relax the finger tips and let the limbs swing free from the hull.
   const fingerNames=['Index','Middle','Ring','Little'];
-  const fingers=[],loose=[];
+  const fingers=[],limbs=[];
   for(const side of ['L','R']){
     const sign=side==='L'?-1:1;
-    for(const name of fingerNames){
+    for(const [index,name] of fingerNames.entries()){
       const tip=node(name+'Tip'+side);
-      fingers.push({tip,rest:tip.quaternion.clone(),axis:new Vector3(1,0,0)
-        .applyQuaternion(tip.parent.getWorldQuaternion(new Quaternion()).invert())});
+      fingers.push({tip,sign,index,rest:tip.quaternion.clone(),start:new Quaternion(),
+        axis:new Vector3(1,0,0).applyQuaternion(tip.parent.getWorldQuaternion(new Quaternion()).invert())});
     }
-    const add=(name,x,y,z)=>{
-      const j=joints.find(entry=>entry.bone.name===name+side);
-      loose.push({j,x,y,z,inverse:j.invParent.clone().invert()});
-    };
-    add('UpperArm',.75,.12*sign,.56*sign);
-    add('Forearm',.24,-.34*sign,.12*sign);
-    add('Thigh',-.25*sign,.08*sign,.09*sign);
-    add('Shin',.24*sign,.06*sign,0);
+    const get=name=>joints.find(entry=>entry.bone.name===name+side);
+    limbs.push({sign,collar:get('Clavicle'),arm:get('UpperArm'),fore:get('Forearm'),hand:get('Hand'),
+      thigh:get('Thigh'),shin:get('Shin'),foot:get('Foot')});
   }
   function curl(amount){
     for(let i=0;i<fingers.length;i++){
@@ -235,9 +238,9 @@ function poseDriver(root,phase){
       tip.quaternion.setFromAxisAngle(axis,amount).multiply(rest);
     }
   }
-  let previous=-Infinity,lean=0,throttle=0,drive=0,flight=0,recoil=0;
+  let previous=-Infinity,lean=0,shift=0,throttle=0,drive=0,flight=0,recoil=0;
   let height=0,landing=0,roll=0,falling=false;
-  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false){
+  function animate(t=0,speed=0,turn=0,boost=false,air=0,impact=0,bend=0,dt=t-previous,reduce=false,balance=0){
     // Use elapsed seconds, not frames. Discard history after a replay cut.
     const reset=t<previous||t-previous>.22||dt<0;
     previous=t;
@@ -249,12 +252,15 @@ function poseDriver(root,phase){
     height=air;
     landing*=exp(-h*8);
     lean+=(clamp(turn,-1,1)-lean)*fast;
+    shift+=(clamp(balance,-1,1)-shift)*soft;
     drive+=(clamp(speed)-drive)*soft;
     throttle+=(Number(!!boost)-throttle)*soft;
     recoil+=(clamp(impact)-recoil)*fast;
     flight+=(clamp(air)-flight)*soft;
     roll+=(clamp(bend)-roll)*fast;
-    const load=lean*motion;
+    // Separate the bars from body weight. Full counter-lean can move the
+    // torso through the centre even with the bars hard over.
+    const load=clamp(lean*(1-.76*abs(shift))+shift,-1,1)*motion;
     const shock=motion*(.58*recoil+.72*landing+.29*roll);
     const breath=motion*(.008*sin(t*3.1+phase)+.006*drive*sin(t*14.3+phase));
     const crouch=.143*drive+.12*throttle+.16*shock+.051*abs(load)-.044*flight;
@@ -271,7 +277,7 @@ function poseDriver(root,phase){
     chest.rotate(-crouch,-.118*load,-.275*load);
     neck.rotate(-.53*crouch,-.25*load,-.18*load);
     head.rotate(-.17*crouch+.035*motion*sin(3*t+phase),-.39*load+.22*(1-drive)*motion*sin(2*t+phase),-.125*load);
-    const idle=(1-drive)*(1-abs(lean))*(1-flight)*(1-recoil)*(1-throttle);
+    const idle=(1-drive)*(1-abs(lean))*(1-abs(shift))*(1-flight)*(1-recoil)*(1-throttle);
     if(!reduce&&idle>.01){
       const time=(t+phase)%scan.duration;
       neck.bone.quaternion.slerp(q.fromArray(neckScan.evaluate(time)),idle*.84);
@@ -287,10 +293,12 @@ function poseDriver(root,phase){
     for(let i=0;i<2;i++){arms[i](load,crouch);legs[i](load,crouch);}
   }
 
-  // The knockout timer drives the motion so a paused or replayed game cannot
-  // run the rider ahead of the match. Release the grips, lift, then roll clear.
-  const initial=pelvis.base.clone(),spin=new Quaternion();
-  function fall(remaining){
+  // Everything after release is sampled from the match clock. Scrubbing
+  // a replay, a long frame or a pause cannot add angular momentum.
+  const initial=pelvis.base.clone(),path={};
+  const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+  const pulse=(t,a,b,c)=>ramp(t,a,b)*(1-ramp(t,b,c));
+  function fall(remaining,side=1,force=.7,height=0,waterOffset=0){
     if(!(remaining>0)){
       if(falling){falling=false;previous=-Infinity;animate(0);}
       return false;
@@ -298,24 +306,67 @@ function poseDriver(root,phase){
     if(!falling){
       falling=true;plume.visible=false;initial.copy(pelvis.bone.position);
       for(const j of joints)j.start.copy(j.bone.quaternion);
+      for(const f of fingers)f.start.copy(f.tip.quaternion);
     }
-    const elapsed=clamp(2.15-remaining,0,1.87);
-    const release=smooth(clamp(elapsed/.4));
-    const side=smooth(clamp((elapsed-.19)/1.07));
-    const splash=smooth(clamp((elapsed-1.04)/.28));
-    for(const j of joints)j.bone.quaternion.copy(j.start).slerp(j.local,release);
-    const swing=release*(1-.63*splash);
-    curl(.75*swing);
-    for(const {j,x,y,z,inverse} of loose){
-      q.setFromEuler(euler.set(swing*x,swing*y,swing*z));
-      q.premultiply(j.invParent).multiply(inverse);
-      j.bone.quaternion.premultiply(q);
+    const t=clamp(OUT_TIME-remaining,0,1.87);
+    fallPosition(t,side,force,height,path);
+    const u=t/path.time,wet=t-path.time;
+    const free=ramp(t,0,.18),jolt=pulse(t,0,.095,.34);
+    const arc=ramp(u,.09,1.09),brace=pulse(u,.5,.96,1.37);
+    const sink=ramp(wet,-.035,.18),rise=ramp(wet,.08,.56);
+    const stroke=rise*sin(wet*8);
+    const roll=side*(.83+.24*force)*arc;
+    // The saddle accelerates the hips first. The spine winds up against
+    // them, then the shoulders and visor turn into the impending impact.
+    moveHips(path.x,path.y+waterOffset-pelvis.origin.y,path.z-pelvis.origin.z);
+    // Retain the last seated pose at t=0, including its lean and crouch.
+    offset.set(0,pelvis.origin.y-1.16,pelvis.origin.z-.37)
+      .applyQuaternion(pelvis.invParent).add(initial).sub(pelvis.base);
+    pelvis.bone.position.addScaledVector(offset,1-free);
+    pelvis.swing(free,-.14*jolt-(.42+.2*force)*arc+.25*sink+.52*rise,
+      side*(-.24*arc+.57*rise),-roll*(1-.83*rise)-.1*jolt*side);
+    spine.swing(free,-.27*jolt+.21*pulse(u,.14,.56,.94)-.16*brace,
+      side*(.21*jolt-.22*brace+.12*stroke),side*(.15*jolt-.19*brace+.16*rise));
+    chest.swing(free,-.12*jolt+.12*arc-.18*brace,
+      side*(-.23*jolt+.16*arc+.1*stroke),side*(-.15*jolt-.08*arc+.1*stroke));
+    neck.swing(ramp(t,.025,.17),.20*jolt-.13*brace-.08*rise,
+      side*(-.2*free+.16*sink),side*(.16*jolt+.13*arc-.21*rise));
+    head.swing(ramp(t,.045,.22),.15*jolt-.15*brace-.18*rise+.06*stroke,
+      side*(-.22*free-.09*sink+.12*stroke),side*(.12*free-.07*rise));
+    steering.swing(ramp(t,.07,.37),0,side*.12*pulse(t,.05,.18,.37),0);
+    for(const {sign:s,collar,arm,fore,hand,thigh,shin,foot} of limbs){
+      // Leading arm reaches for the water. The other peels off the grip
+      // later and sweeps back for balance. Draw both elbows in on entry.
+      const lead=s===side,delay=lead?0:.052;
+      const release=ramp(t,delay,.21+delay);
+      const spread=pulse(u,delay,.53+delay,.98+delay);
+      const paddle=rise*sin(wet*8+s*1.35);
+      collar.swing(release,.09*jolt,-s*(.22*spread-.18*brace),s*(.24*spread-.12*brace));
+      arm.swing(release,(lead?.74:-.65)*spread+.43*brace-.17*rise+.19*paddle,
+        -s*(.27*spread+.15*brace),s*((lead?.53:.91)*spread+.11*brace+.52*rise+.23*paddle));
+      fore.swing(ramp(t,delay+.025,.27+delay),.08*spread+.38*brace-.61*rise+.28*paddle,
+        s*((lead?-.57:-.87)*spread+.39*brace-.34*rise),s*(.19*spread-.32*brace));
+      hand.swing(ramp(t,delay+.05,.3+delay),-.42*spread+.31*brace-.18*paddle,
+        s*(.11*spread-.27*brace),s*(.28*spread-.12*rise));
+      // Pull the trailing boot up over the saddle before extending it.
+      // The leading knee folds, then the two legs scissor as drag takes over.
+      const tuck=lead?0:ramp(t,0,.17)*(1-ramp(height,.12,.87))*(1-ramp(abs(path.x),1.3,2.14));
+      const fold=max(pulse(t,0,.18,.44),tuck);
+      const kick=(1-tuck)*pulse(u,.3,lead?.79:.61,1.14);
+      const tread=rise*sin(wet*9+s*1.4);
+      thigh.swing(ramp(t,0,.13),.06*fold-(lead?.24:.93)*kick-.52*sink+.19*tread,
+        s*(.15*fold+.21*arc),s*(.23*fold+.08*kick-.13*sink));
+      shin.swing(ramp(t,.015,.15),-.64*fold+(lead?.28:1.04)*kick+.5*sink-.37*tread,
+        -s*.12*kick,-s*(.12*fold+.1*kick));
+      foot.swing(ramp(t,.025,.18),.63*fold-.56*kick-.28*sink-.21*tread,0,s*.16*kick);
     }
-    spin.setFromEuler(euler.set(-.37*side,.23*side,-1.62*side));
-    pelvis.bone.quaternion.copy(pelvis.invParent).multiply(spin)
-      .multiply(q.copy(pelvis.invParent).invert()).multiply(q.copy(pelvis.start).slerp(pelvis.local,release));
-    moveHips(2.45*side,(1-splash)*max(0,elapsed*(3.92-3.49*elapsed))-1.11*splash,.74*side);
-    pelvis.bone.position.lerp(initial,1-release);
+    // Uncurl from little finger to index instead of snapping both fists open.
+    for(const {tip,index,sign,axis,rest,start} of fingers){
+      const delay=(sign===side?0:.035)+.009*(3-index);
+      const spread=pulse(u,.05,.44,.96);
+      q.setFromAxisAngle(axis,.94+.47*spread-.27*sink+.1*stroke).multiply(rest);
+      tip.quaternion.copy(start).slerp(q,ramp(t,delay,delay+.11));
+    }
     return remaining>.28;
   }
   animate();

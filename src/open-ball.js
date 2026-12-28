@@ -1,3 +1,4 @@
+import {compressBank,containBall} from './air-cushion.js';
 import {createBallPhysics} from './ball-physics.js';
 import {OPEN_REEFS} from './navigation.js';
 import {crestDistance,swellY} from './swell.js';
@@ -45,12 +46,24 @@ function airflow(m,b,dt){
     b.vx-=sx*dt*push*.083;
   }
 }
-function waves(m,b){
+function waves(m,b,dt){
   const d=crestDistance(b.x,b.z,m.time),last=b.crest;
   b.crest=d;
   if(!m.wave||last===undefined||last<0||d>0||d< -3||b.y>R+.75||b.vy>3)return;
   const h=swellY(b.x,b.z,m.time,m.wave,m.map);
   if(h<.5)return;
+  if(m.balance){
+    // A heavier ball lifts more than it drifts. Use the actual closing
+    // speed across the crest so following it produces a smaller skip.
+    const headOn=min(1,(last-d)/(dt*32));
+    const strength=(.68+.32*headOn)*min(1,(R+.75-b.y)/.75);
+    const slope=crestDistance(b.x+.5,b.z,m.time)-crestDistance(b.x-.5,b.z,m.time);
+    const push=min(1.9,h*.55)*strength/hypot(1,slope);
+    b.vy=max(b.vy,min(8.4,(2.25+h*1.38)*strength));
+    b.vz+=push;b.vx+=push*slope;
+    m.emit('splash',-1,b);
+    return;
+  }
   b.vy=max(b.vy,min(10.2,2.4+h*1.72));
   b.vz+=min(4.5,h*1.31);
   b.vx+=h*.71*cos(b.x*.119+m.time*.41);
@@ -71,12 +84,14 @@ export function openStep(m,dt){
   const cs=cos(angle)*damping,sn=sin(angle)*damping,vx=b.vx;
   b.vx=vx*cs-b.vz*sn;b.vz=b.vz*cs+vx*sn;
   b.curve*=Math.exp(-dt*(b.y<=R+.01?2.16:.96));
-  airflow(m,b,dt);
-  waves(m,b);
+  if(m.balance)compressBank(m,dt);
+  else airflow(m,b,dt);
+  waves(m,b,dt);
   const oldX=b.vx,oldY=b.vy,oldZ=b.vz,oldHeight=b.y;
   m.ballPhysics.step(b,dt);
   const horizontal=hypot(oldX-b.vx,oldZ-b.vz);
   const impulse=hypot(horizontal,oldY-17.6*dt-b.vy);
+  if(m.balance&&horizontal>.5)b.compression=0;
   if(impulse>2.65){
     if(oldHeight<R+.55&&oldY< -2.95&&b.vy>0&&horizontal<.5)m.emit('splash',-1,b);
     else if(b.wallLock<=0&&(horizontal>.5||oldHeight>R+.55)){
@@ -90,9 +105,11 @@ export function openStep(m,dt){
   // The wet ball cannot retain all the vertical energy of a glancing
   // crossbar strike. Bound exceptional launches without altering flat shots.
   if(b.vy>21)b.vy=21+2*Math.tanh((b.vy-21)*.5);
+  if(m.balance)containBall(m);
   if(abs(b.z)>=OPEN.z){
     const s=sign(b.z);
     if(abs(b.x)<OPEN.mouth&&b.y<OPEN.bar&&b.vz*s>0){
+      if(m.balance)b.z=s*OPEN.z;
       m.point(s<0?0:1);return true;
     }
     b.z=s*(OPEN.z-.015);b.vz=-s*max(4,abs(b.vz)*.79);b.curve*=-.42;

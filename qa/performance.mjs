@@ -15,11 +15,11 @@ assert.ok(['football','premier'].includes(MODE),'MODE must be football or premie
 const football=MODE==='football';
 const adaptive=process.argv.includes('--adaptive');
 const trial=process.argv.includes('--rider');
-const wake=process.argv.includes('--wake');
+const wake=process.argv.includes('--wake'),balance=process.argv.includes('--balance');
 const variants=['--rider','--sr18','--sr18-high'].filter(flag=>process.argv.includes(flag));
 assert.ok(variants.length<=1,'Select one rider build');
 const rider=({'--rider':'SR17','--sr18':'SR18','--sr18-high':'SR18-High'})[variants[0]]||'';
-const target=pathToFileURL('dist/lab'+(rider?'-'+rider:'')+(wake?'-Wake':'')+'.html');
+const target=pathToFileURL('dist/lab'+(rider?'-'+rider:'')+(wake?'-Wake':'')+(balance?'-Balance':'')+'.html');
 if(adaptive)target.searchParams.set('adaptive','1');
 const maps=['coast','lagoon','storm','classic'];
 const seconds=Number(SECONDS??(process.argv.includes('--smoke')?6:1200));
@@ -31,7 +31,7 @@ try {
   const {gpu}=await (await browser.newBrowserCDPSession()).send('SystemInfo.getInfo');
   const report={date:new Date().toISOString(),os:[platform(),release(),arch()].join(' '),
     cpu:cpus()[0].model,ramGiB:Math.round(totalmem()/2**30),chrome:browser.version(),
-    webgl:gpu.featureStatus.webgl,trial,rider:rider||'original',wake,adaptive,viewport,secondsPerMap:seconds,mode:football?'Football':'Premier',results:[]};
+    webgl:gpu.featureStatus.webgl,trial,rider:rider||'original',wake,balance,adaptive,viewport,secondsPerMap:seconds,mode:football?'Football':'Premier',results:[]};
   for(const map of MAP?[MAP]:maps){
     const page=await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'no-preference'});
     const errors=[];
@@ -54,10 +54,10 @@ try {
       });
       await page.click('#play');
       await page.waitForFunction(()=>window.lab?.state==='playing');
-      const result=await page.evaluate(({seconds,map,football})=>{
+      const result=await page.evaluate(({seconds,map,football,balance})=>{
         const {match,view}=window.lab;
         const playReadyMs=Math.round(performance.now()-window.clicked);
-        if(match.premier===football||match.mode!==1||match.reef||match.ps.length!==(football?2:4)||
+        if(match.premier===football||match.mode!==1||match.reef||match.balance!==(balance&&map!=='classic')||match.ps.length!==(football?2:4)||
             !match.waves||match.map!==map)throw Error('Incorrect scenario');
         // Extend the match without skipping scores, kickoffs or replays.
         if(football)match.goal=Infinity;
@@ -166,7 +166,7 @@ try {
               gpuMs:stats(samples),drawCalls:stats(calls),triangles:stats(triangles)});
           };
         });
-      },{seconds,map,football});
+      },{seconds,map,football,balance});
       assert.deepEqual(errors,[]);
       assert.ok(result.liveFrames>0);
       report.results.push({loadMs,...result});

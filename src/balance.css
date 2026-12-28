@@ -1,0 +1,17 @@
+.balanceGauge{display:none}
+.openSea .balanceGauge{direction:ltr;display:grid;grid-template-columns:auto 1fr 2.95em;gap:.68em;align-items:center;margin-top:.85em;border-top:1px solid #7998cb70;padding-top:.57em;font-size:.73em;font-weight:840;color:#ccf6ff;font-variant-numeric:tabular-nums}
+.balanceGauge>div{height:.38em;position:relative;background:linear-gradient(to right,#ff5577 14%,#ffb74b 19%,#3072ac 28% 72%,#ffb74b 81%,#ff5577 86%);border-radius:.32em}
+.balanceGauge>div:before,.balanceGauge em{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.balanceGauge>div:before{content:'';background:#8ad6ff;width:.13em;height:1.04em}
+.balanceGauge em{left:var(--pos,50%);width:.68em;height:.68em;transform:translate(-50%,-50%) rotate(45deg);background:white;box-shadow:0 0 0 .11em #001d4d}
+.balanceGauge output{justify-self:end;white-space:nowrap}
+.balanceGauge.danger{color:#ffb657}
+.balanceGauge.danger em{background:#ffcb6b;box-shadow:0 0 .84em .2em #ff5b24}
+.balanceGauge.safe{color:#5dffca}
+.balanceGauge.safe>div{background:#3ae5af}
+.openSea .kit,.openSea #charge{bottom:calc(var(--edge) + 7.1em)}
+.openSea.touch .kit,.openSea.touch #charge{bottom:calc(7% + clamp(92px,22vh,148px) + 6.7em)}
+@media(max-height:460px){
+  .openSea .turbo{font-size:.84em}
+  .openSea.touch .kit,.openSea.touch #charge{bottom:calc(7% + clamp(92px,22vh,148px) + 7.6em)}
+}

@@ -1,10 +1,48 @@
 import {gamepads} from './pads.js';
 import {clamp} from './sim.js';
+import {t} from './i18n.js';
+const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
+
+// A separate horizontal control keeps steering, tilt and boost independent.
+// Only the finger that began the gesture can move or release the slider.
+function tiltSlider(container,touch){
+  const el=document.createElement('input');
+  el.type='range';el.id='leanTouch';el.dir='ltr';el.min=-100;el.max=100;el.value=0;
+  el.setAttribute('aria-label',t("Lean left or right","Inclinar a izquierda o derecha","Pencher à gauche ou à droite","Inclinar para a esquerda ou direita","Nach links oder rechts neigen","Наклон влево или вправо","向左或向右倾斜","左右に傾く","좌우로 기울이기","الميل يسارًا أو يمينًا"));
+  container.append(el);
+  let pointer=null;
+  function set(value){
+    el.value=Math.round(100*clamp(value,-1,1));
+    touch.lean=Number(el.value)/100;
+  }
+  function move(e){
+    if(pointer!==e.pointerId)return;
+    const r=el.getBoundingClientRect();
+    set((e.clientX-r.left-r.width/2)/Math.max(1,r.width*.34));
+  }
+  function reset(){
+    pointer=null;set(0);
+  }
+  el.onpointerdown=e=>{
+    e.preventDefault();
+    if(pointer!==null)return;
+    pointer=e.pointerId;el.setPointerCapture(pointer);move(e);
+  };
+  el.onpointermove=move;
+  el.onpointerup=el.onlostpointercapture=el.onpointercancel=e=>{
+    if(pointer===e.pointerId)reset();
+  };
+  el.oninput=()=>{touch.lean=Number(el.value)/100;};
+  return reset;
+}
+
 export function createInputs($,onKey,unlock){
   const down=new Set(),pressed=new Set();
-  const touch={x:0,z:0,jump:false,boost:false,item:false};
+  const touch={x:0,z:0,lean:0,jump:false,boost:false,item:false};
+  const resetTilt=balance?tiltSlider($('touch'),touch):null;
   const stick=$('stick'),knob=stick.firstElementChild;
   const keys=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','Enter','NumpadEnter','KeyE','KeyQ','Period','Slash','KeyP','KeyC','KeyR','KeyM','KeyF','Escape'];
+  if(balance)keys.push('KeyZ','KeyX','KeyJ','KeyK');
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||!keys.includes(e.code))return;
     if((e.code==='Enter'||e.code==='Space')&&e.target.matches('button:focus-visible')&&!$('home').hidden)return;
@@ -13,7 +51,7 @@ export function createInputs($,onKey,unlock){
     unlock();down.add(e.code);pressed.add(e.code);onKey(e.code);
   });
   addEventListener('keyup',e=>down.delete(e.code));
-  function clear(){down.clear();pressed.clear();touch.x=touch.z=0;touch.jump=touch.boost=touch.item=false;knob.style.transform='none';}
+  function clear(){resetTilt?.();down.clear();pressed.clear();touch.x=touch.z=0;touch.jump=touch.boost=touch.item=false;knob.style.transform='none';}
   function joystick(e){
     const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
     const rad=r.width*.34,d=Math.max(rad,Math.hypot(x,z));touch.x=x/d;touch.z=z/d;
@@ -37,7 +75,12 @@ export function createInputs($,onKey,unlock){
     const jump=id?hit('Enter')||hit('NumpadEnter'):hit('Space')||touch.jump||(!local&&hit('Enter'));
     if(p){x+=p.x;z+=p.z;}
     const item=id?hit('Period'):hit('KeyQ')||touch.item||(shared&&hit('Period'));
-    return {item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
+    let lean=p?.lean||0;
+    if(balance){
+      if(!id)lean+=flag('KeyX')-flag('KeyZ')+touch.lean;
+      if(id||shared)lean+=flag('KeyK')-flag('KeyJ');
+    }
+    return {lean:clamp(lean,-1,1),item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
   }
   return {clear,read,itemKey:pads.itemKey,poll:pads.poll,openPads:pads.open,endStep:()=>pressed.clear()};
 }

@@ -1,3 +1,4 @@
+import {fallTrack,OUT_TIME} from './ejection.js';
 import {adaptiveResolution} from './adaptive-resolution.js';
 import {preRace} from './broadcast.js';
 import {OPEN} from './pitch.js';
@@ -128,6 +129,7 @@ export function createView(canvas){
   const actors=new T.Group(),rig=createRig(camera),film=createReplay();
   const sunset=createSunset(scene),fx=createFX(actors),challenges=makeChallenges(actors),circuit=createCircuit(actors);
   const waters=new Map(),drops=createDrops(actors);
+  const spill={};
   const jets=Array.from({length:4},(_,i)=>createRider(i%2,i>1));
   const wakes=jets.map((_,i)=>wake(actors,i%2)),volley=makeBall(actors),football=matchBall(actors),{shade,target}=makeMarks(actors);
   const power=makePower(actors),streak=makeStreak(actors),particles=sprayFX(actors);actors.add(...jets);
@@ -263,10 +265,18 @@ export function createView(canvas){
     for(let i=0;i<jets.length;i++){
       const jet=jets[i],s=m.ps[i],sh=shade[i];jet.visible=sh.visible=!!s&&!(i&&solo)&&!(s.out>0);
       if(typeof __RIDER_TRIAL__!=='undefined' && __RIDER_TRIAL__ && s && !(i&&solo)){
-        if(jet.userData.fall(reduce?0:s.out)){
+        const active=m.balance&&s.out>0&&!reduce;
+        let delta=0;
+        if(active){
+          fallTrack(s,spill);
+          const fraction=clamp((OUT_TIME-s.out)/spill.time,0,1);
+          delta=(surface(spill.x,spill.z)-surface(s.x,s.z))*fraction;
+        }
+        if(jet.userData.fall(reduce?0:s.out,s.fallSide,s.fallForce,s.fallHeight,delta)){
           jet.visible=true;
           jet.position.set(s.x,surface(s.x,s.z)+.012,s.z);
-          jet.rotation.set(0,s.angle,0);
+          const settle=active?clamp(1-(OUT_TIME-s.out)/.25,0,1)**2:0;
+          jet.rotation.set((s.pitch||0)*settle,s.angle,-(s.bank||0)*settle,'YXZ');
           jet.scale.setScalar(Math.min(1,(s.out-.28)/.32));
           wakes[i](m,null,true);
           continue;
@@ -277,8 +287,8 @@ export function createView(canvas){
       const cs=cos(s.angle),sn=sin(s.angle),tilt=(surface(s.x-sn,s.z-cs)-surface(s.x+sn,s.z+cs))*.45;
       const air=clamp(s.y/1.7,0,1),recoil=reduce?0:s.impact;
       const u=1-s.flip/.46,bend=reduce?0:sin(u*PI),roll=reduce?0:2*PI*s.flipSide*u*u*(3-2*u);
-      const bank=-s.turn*.275-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i);
-      const angle=.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
+      const bank=m.balance?-s.bank-.042*s.turn:-s.turn*.275-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i);
+      const angle=m.balance?s.pitch-recoil*.12:.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
       const tumble=s.tumble>0?sin(PI*s.tumble/1.12):0;
       const scale=s.titan>0?1+.44*clamp(Math.min(6-s.titan,s.titan)*6,0,1):1;
       if(typeof __SR18__!=='undefined' && __SR18__){
@@ -295,7 +305,7 @@ export function createView(canvas){
         jet.position.y+=.82;
         jet.position.add(v.set(0,-.82,0).applyQuaternion(jet.quaternion));
       }
-      jet.userData.animate(t,sp,s.turn,s.boost,air,recoil,bend,dt,reduce);
+      jet.userData.animate(t,sp,s.turn,s.boost,air,m.balance?Math.max(recoil,s.landing):recoil,bend,dt,reduce,s.lean);
       sh.position.set(s.x+.10,y+.083,s.z+.05);sh.rotation.set(-PI/2,s.angle,0,'YXZ');sh.material.opacity=.85-.16*s.y;
       wakes[i](m,s,change);
     }

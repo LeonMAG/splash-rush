@@ -1,0 +1,23 @@
+/* Right thumb, one row above Jump. Keep left/right physical in RTL locales. */
+#touch #leanTouch{display:none}
+.openSea #touch #leanTouch{
+  --thumb:28px;display:block;pointer-events:auto;appearance:none;-webkit-appearance:none;
+  width:clamp(96px,24vh,126px);height:44px;margin:0;padding:0 3px;border-radius:22px;
+  right:calc(8% + clamp(58px,15vh,100px));bottom:calc(12% + clamp(58px,15vh,100px));
+  background:#03194cc9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 40'%3E%3Cpath fill='none' stroke='%2374eeff' stroke-width='3' stroke-linejoin='round' stroke-linecap='round' d='m19 14-7 6 7 6m52-12 7 6-7 6M45 6v28'/%3E%3C/svg%3E") center/100% 100% no-repeat
+}
+#leanTouch::-webkit-slider-thumb{
+  appearance:none;-webkit-appearance:none;width:var(--thumb);height:var(--thumb);
+  background:var(--acid);border:2px solid white;border-radius:50%
+}
+#leanTouch::-moz-range-thumb{
+  width:var(--thumb);height:var(--thumb);background:var(--acid);border:2px solid white;border-radius:50%
+}
+.openSea.touch #stage{bottom:calc(12% + clamp(58px,15vh,100px) + 52px)}
+@media(max-width:410px) and (orientation:portrait){
+  .openSea #touch #stick{width:min(33vw,22vh)}
+  .openSea #touch :is(#boost,#leap){width:min(25vw,15vh)}
+  .openSea #touch #leap{right:calc(6% + min(25vw,15vh))}
+  .openSea #touch #itemTouch{width:min(23vw,13vh);height:min(23vw,13vh);bottom:calc(6% + min(25vw,15vh))}
+  .openSea #touch #leanTouch{width:28vw;right:32%;bottom:calc(12% + min(25vw,15vh))}
+}
