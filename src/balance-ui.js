@@ -1,6 +1,31 @@
 import {t} from './i18n.js';
+import {brakeLabel,defaultDriveLabels} from './pads.js';
 import {LIMIT} from './balance.js';
 
+export const brakeKeys='<span>'+brakeLabel+'</span><span><kbd>B</kbd></span><span><kbd>N</kbd></span>';
+export const crestWin=t('Perfect crest!','¡Cresta perfecta!','Crête parfaite !','Crista perfeita!','Perfekter Absprung!','Точно на гребне!','完美踏浪！','波に乗った！','완벽한 파도 점프!','قفزة مثالية!');
+export const crestKick=t('Landing boost!','¡Turbo al caer!','Turbo à la réception !','Turbo na queda!','Landeboost!','Турбо при посадке!','落水加速！','着水ブースト！','착수 터보!','تسارع الهبوط!');
+export const padGuide=defaultDriveLabels+'<br>'+t(
+  'Hold jump to go higher. Boost in the air to fly farther.',
+  'Mantén pulsado el salto para ganar altura. Usa el turbo en el aire para llegar más lejos.',
+  'Maintiens le saut pour monter plus haut. Utilise le turbo en vol pour aller plus loin.',
+  'Segure o salto para pular mais alto. Use o turbo no ar para ir mais longe.',
+  'Halte die Sprungtaste für höhere Sprünge. Turbo in der Luft verlängert den Sprung.',
+  'Удерживай прыжок, чтобы прыгнуть выше. Турбо в воздухе удлиняет прыжок.',
+  '长按跳跃键跳得更高，在空中开涡轮飞得更远。',
+  'ジャンプ長押しで高く、空中ターボで遠くへ。',
+  '점프를 길게 눌러 높이 뛰고 공중에서 터보로 더 멀리 날아가세요.',
+  'اضغط مطولًا على زر القفز لقفزة أعلى واستخدم التوربو في الهواء لقطع مسافة أكبر.'
+);
+const timing=t(
+  'Jump at the crest for a burst of speed when you land.',
+  'Salta justo en la cresta para ganar un impulso al caer.',
+  'Saute sur la crête pour accélérer à la réception.',
+  'Pule na crista para ganhar impulso ao cair.',
+  'Springe am Wellenkamm ab, um bei der Landung zu beschleunigen.',
+  'Прыгни на гребне волны, чтобы ускориться при посадке.',
+  '在浪尖起跳，落水时即可加速。','波の頂点でジャンプすると着水時に加速。','파도 꼭대기에서 점프하면 착수할 때 가속해요.','اقفز عند قمة الموجة لتحصل على دفعة سرعة عند الهبوط.'
+);
 const label=t('Balance','Equilibrio','Équilibre','Equilíbrio','Balance','Баланс','平衡','バランス','균형','التوازن');
 export const warning=t('Wave! Lean into it','¡Ola! Inclínate hacia ella','Vague ! Penche-toi vers elle','Onda! Incline-se contra ela','Welle! Gegenlehnen','Волна! Наклонись навстречу','来浪了！迎浪侧倾','波に向かって体を傾けよう','파도 쪽으로 기울이세요','موجة! مِل نحوها');
 const hint=t('Left stick to steer · Right stick to balance','Stick izquierdo para dirigir · Derecho para equilibrar','Dirige avec le stick gauche · Équilibre avec le droit','Esquerdo para dirigir · Direito para equilibrar','Links lenken · Rechts ausbalancieren','Левый стик — руль · Правый — баланс','左摇杆转向 · 右摇杆平衡','左スティックで操縦 · 右でバランス','왼쪽 스틱으로 조향 · 오른쪽으로 균형','اليسرى للتوجيه · اليمنى للتوازن');
@@ -20,7 +45,7 @@ const manual=t(
   '오른쪽 스틱으로 표시를 중앙에 유지하세요. 62°가 되면 전복되어 자기 진영 모서리에서 부활합니다. 안정 장치는 7초간 보호합니다.',
   'وسّط المؤشر بالعصا اليمنى. عند ميل 62° تسقط وتعود في زاوية ملعبك. يمنع المثبّت السقوط لمدة 7 ثوانٍ.'
 );
-export const balanceGuide='<p><strong>'+label+'</strong> · '+hint+'<br>'+manual+'</p>';
+export const balanceGuide='<p><strong>'+label+'</strong> · '+hint+'<br>'+manual+' '+timing+'</p>';
 export const leanKeys='<span>'+label+'</span><span><kbd>Z / X</kbd></span><span><kbd>J / K</kbd></span>';
 
 export function balanceRules(rules,maps){
@@ -35,6 +60,7 @@ export function balanceRules(rules,maps){
   rules[1]=t('First to three goals.','Gana quien marque tres goles.','Premier à trois buts.','Marque três gols.','Drei Tore zum Sieg.','До трёх голов.','率先进三球获胜。','3点先取。','3골 선취.','أول من يسجل ثلاثة أهداف يفوز.')+' '+ram;
   rules[4]+=' '+ram;
   rules[5]=t('2v2 for two minutes. Ties go to golden goal.','2 contra 2 durante dos minutos. Gol de oro en caso de empate.','2 contre 2 en deux minutes. But en or si égalité.','2 contra 2 em dois minutos. Gol de ouro no empate.','2 gegen 2 für zwei Minuten. Bei Gleichstand zählt das nächste Tor.','2 на 2, две минуты. При ничьей игра до гола.','双人组队对战两分钟，平局时金球决胜。','2対2で2分間。同点なら次のゴールで決着。','2대2로 2분 경기. 동점이면 골든골.','اثنان ضد اثنين لدقيقتين وعند التعادل هدف ذهبي.')+' '+ram;
+  maps.coast[2]=timing;
   maps.storm[2]=hint;
 }
 

@@ -38,11 +38,20 @@ function sprayFX(scene){
   }
   function burst(name,team,p){
     if(!p)return;
-    const goal=name==='point',spark=['knockout','block','launch','capsize','surf','loot','use','fan','respawn','armor','reload'].includes(name)||name==='clash'||name==='bump'||name==='dodge'||name==='smash'||name==='hit'||name==='pickup',splash=name==='splash';
+    const goal=name==='point',spark=['knockout','block','launch','capsize','surf','perfect','landBoost','loot','use','fan','respawn','armor','reload'].includes(name)||name==='clash'||name==='bump'||name==='dodge'||name==='smash'||name==='hit'||name==='pickup',splash=name==='splash';
     if(!(goal||spark||splash||name==='jump'))return;
-    const n=goal?185:spark?38:54;
+    const force=p.force??.65;
+    const n=goal?185:splash?Math.round(23+force*55):spark?Math.round(22+25*force):54;
     for(let i=0;i<n;i++){
       const a=i*2.39,r=1+random()*(goal?12:spark?7.2:5),h=goal?6+random()*11:2+random()*5;
+      if(splash&&p.landing>0){
+        // Water is displaced sideways from both rails at contact.
+        const side=(i%2?1:-1)*r*(.72+force),sn=sin(p.angle),cs=cos(p.angle);
+        put(p.x+cs*side*.084,p.y+.09,p.z-sn*side*.084,cs*side+p.vx*.24,
+          h*(.42+.86*force),-sn*side+p.vz*.24,.054+random()*.11,
+          i%3?0xfaffff:0x84f9ff,.25+random()*.35,1);
+        continue;
+      }
       const col=goal?palette[i%5]:spark&&i%2?(team===1?0xff532e:0xf9ff23):0xf6ffff;
       put(p.x,p.y+(spark?.48:.12),p.z,sin(a)*r,h,cos(a)*r,.043+random()*(goal?.18:.10),col,goal?1.88:.26+random()*.33,goal?2:1);
     }
@@ -144,17 +153,20 @@ export function createView(canvas){
     renderer.setPixelRatio(dpr);renderer.setSize(innerWidth,innerHeight,false);
   }
   resize();addEventListener('resize',resize);
-  function event(name,id,p,strength=1){
+  function event(name,id,p,strength=1,force){
     if(prev?.open&&p&&Number.isFinite(p.x+p.z)){
-      const y=(p.y||0)+sea(prev,p.x,p.z);
-      const pose={...p,y};
+      const water=sea(prev,p.x,p.z);
+      const y=p===prev.b&&prev.balance?ballAltitude(p.y,water):(p.y||0)+water;
+      const pose={...p,y,force};
       particles.burst(name,id,pose);fx.event(name,id,pose);
     }else{particles.burst(name,id,p);fx.event(name,id,p);}
     challenges.event(name,p);
+    if(force!==undefined)strength*=.42+1.06*force;
     if(['knockout','capsize','block','armor'].includes(name))shake=Math.max(shake,.19*strength);
     if(name==='break')shake=Math.max(shake,.08);if(name==='clear'||name==='bumper')shake=.16;
     if(name==='clash'||name==='smash'||name==='point')shake=Math.max(shake,.16*strength);
     else if(name==='bump'||name==='dodge')shake=Math.max(shake,.082*strength);
+    else if(name==='splash'&&p.landing>0)shake=Math.max(shake,.118*strength);
     else if(name==='hit'||name==='splash')shake=Math.max(shake,.068*strength);
   }
   function project(x,y,z){
@@ -261,6 +273,7 @@ export function createView(canvas){
     const surface=(x,z)=>sea(m,x,z);
     circuit.group.visible=m.mode===2;if(m.mode===2)circuit.draw(t,m);
     challenges.draw(m,dt,reduce,reset);
+    if(reset&&m.phase==='count'&&m.balance&&m.mode!==3)drops.warm(renderer,camera,stage);
     drops(m,surface,reduce);
     for(let i=0;i<jets.length;i++){
       const jet=jets[i],s=m.ps[i],sh=shade[i];jet.visible=sh.visible=!!s&&!(i&&solo)&&!(s.out>0);
@@ -305,8 +318,11 @@ export function createView(canvas){
         jet.position.y+=.82;
         jet.position.add(v.set(0,-.82,0).applyQuaternion(jet.quaternion));
       }
-      jet.userData.animate(t,sp,s.turn,s.boost,air,m.balance?Math.max(recoil,s.landing):recoil,bend,dt,reduce,s.lean);
-      sh.position.set(s.x+.10,y+.083,s.z+.05);sh.rotation.set(-PI/2,s.angle,0,'YXZ');sh.material.opacity=.85-.16*s.y;
+      const age=t-s.trickAt;
+      const lift=age>0&&age<.76?Math.min(1,age/.21,(.76-age)/.33,air*2):0;
+      const pump=lift*lift*(3-2*lift);
+      jet.userData.animate(t,sp,s.turn,s.boost||s.kickTime>0,air,m.balance?Math.max(recoil,s.landing):recoil,bend,dt,reduce,s.lean,pump);
+      sh.position.set(s.x+.10,y+.083,s.z+.05);sh.rotation.set(-PI/2,s.angle,0,'YXZ');sh.material.opacity=Math.max(0,.85-.16*s.y);
       wakes[i](m,s,change);
     }
     volley.visible=m.mode===0;football.visible=m.mode===1;

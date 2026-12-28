@@ -360,6 +360,26 @@ export function createSound() {
         tone(out, t, 'triangle', 88, 392, .115, .54, .032, .76);
         break;
       }
+      case 'perfect': {
+        const out=local();
+        wash(out,t,1100,8200,.23,.23,.015);
+        tone(out,t,'sine',510,1530,.14,.25,.006,.56);
+        tone(out,t+.077,'triangle',1040,2280,.054,.21,.012);
+        break;
+      }
+      case 'landBoost': {
+        const out=local();
+        wash(out,t+.04,370,3700,.3,.38,.064);
+        tone(out,t+.02,'triangle',79,290,.14,.33,.03,.82);
+        break;
+      }
+      case 'crateBreak': {
+        const out=local();
+        wash(out,t,5400,430,.33,.16);
+        tone(out,t,'triangle',355,95,.17,.107,.002);
+        wash(out,t+.047,2850,530,.27,.12);
+        break;
+      }
       case 'jump': {
         const out = local();
         wash(out, t, 630, 3300, .22, .37, .032);
@@ -369,6 +389,11 @@ export function createSound() {
       case 'capsize':
       case 'splash': {
         const out = local();
+        if(field?.force!==undefined){
+          const power=field.force;
+          tone(out,t,'sine',172,45,.28*power,.19+.14*power,.002,.22);
+          wash(out,t,980,240,.42*power,.21,.003);
+        }
         tone(out, t, 'sine', 155 * vary, 53, .15, .27);
         wash(out, t, 425, 1260, .45, .52, .022);
         wash(out, t + .035, 3800, 720, .23, .82, .058);
@@ -402,6 +427,10 @@ export function createSound() {
       case 'launch':
       case 'smash': {
         const out = local(), hard = name === 'smash';
+        if(field?.force!==undefined){
+          tone(out,t,'sine',215,55,field.force*.29,.186,.001,.22);
+          wash(out,t,5240,610,field.force*.39,.062,.001);
+        }
         tone(out, t, 'sine', 342 * vary, (hard ? 92 : 151) * vary, hard ? .29 : .205, .192, .001, .24);
         tone(out, t, 'triangle', 596 * vary, 354, .112, .073, .001);
         wash(out, t, 2910, 810, hard ? .42 : .29, .115, .001);

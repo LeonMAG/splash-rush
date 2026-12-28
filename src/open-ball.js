@@ -8,6 +8,17 @@ export {OPEN};
 const {abs,min,max,sign,hypot,sin,cos}=Math;
 const R=1.18;
 
+// Both velocity and bow must line up with the shot. A sideslip, flip or
+// fast incoming ball alone cannot earn the extra turbo transfer. Magnet
+// releases pass the aim vector in place of the contact normal.
+export function turboTransfer(p,nx,nz,speed=hypot(p.vx,p.vz)){
+  if(!p.boost)return 0;
+  const normal=p.vx*nx+p.vz*nz;
+  if(normal<=24)return 0;
+  const alignment=min(normal/speed,-sin(p.angle)*nx-cos(p.angle)*nz);
+  return min(1,(normal-24)/14)*max(0,min(1,(alignment-.82)/.18));
+}
+
 // An overlapping pressure field rather than a hard side collision. Each
 // rotor has its own centreline. Off-centre shots pick up spin and a cross
 // current, while a head-on strike banks back along the same channel.
@@ -75,12 +86,16 @@ export function warmBallWorld(m){
   if(m.open&&m.mode===1&&!m.ballPhysics)
     m.ballPhysics=createBallPhysics(OPEN,m.reef?OPEN_REEFS:[]);
 }
+// Shared by the solver and the CPU's short-term intercept prediction.
+export function openDrag(b){return b.y<=R+.01?.28:.074;}
+
 export function openStep(m,dt){
   const b=m.b;
   // Headless callers can enter a match without the browser's loading screen.
   if(!m.ballPhysics)warmBallWorld(m);
   b.wallLock-=dt;
-  const angle=b.curve*dt,damping=Math.exp(-dt*(b.y<=R+.01?.215:.054));
+  const drag=m.balance?openDrag(b):b.y<=R+.01?.215:.054;
+  const angle=b.curve*dt,damping=Math.exp(-dt*drag);
   const cs=cos(angle)*damping,sn=sin(angle)*damping,vx=b.vx;
   b.vx=vx*cs-b.vz*sn;b.vz=b.vz*cs+vx*sn;
   b.curve*=Math.exp(-dt*(b.y<=R+.01?2.16:.96));
@@ -93,7 +108,15 @@ export function openStep(m,dt){
   const impulse=hypot(horizontal,oldY-17.6*dt-b.vy);
   if(m.balance&&horizontal>.5)b.compression=0;
   if(impulse>2.65){
-    if(oldHeight<R+.55&&oldY< -2.95&&b.vy>0&&horizontal<.5)m.emit('splash',-1,b);
+    if(oldHeight<R+.55&&oldY< -2.95&&b.vy>0&&horizontal<.5){
+      // Displacing water slows a skip once per entry. Jolt still resolves
+      // vertical restitution, and frame or buoy contacts never pay this loss.
+      if(m.balance){
+        const skim=1-min(.09,-oldY*.004);
+        b.vx*=skim;b.vz*=skim;
+      }
+      m.emit('splash',-1,b);
+    }
     else if(b.wallLock<=0&&(horizontal>.5||oldHeight>R+.55)){
       b.curve*=-.59;b.wallLock=.09;
       if(m.reef&&abs(b.z)<OPEN.z-10){

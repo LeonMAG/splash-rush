@@ -1,5 +1,6 @@
 // Fixed-step hull dynamics. Positive bank puts the rider's right rail down.
 // The right stick applies torque in the craft's frame, independently of yaw.
+import {CREST_WINDOW,perfectCrest} from './drive.js';
 import {crestDistance,swellY} from './swell.js';
 
 const {sin,cos,abs,min,max,hypot,exp,atan2,sign}=Math;
@@ -8,6 +9,7 @@ export const LIMIT=62*Math.PI/180;
 export {OUT_TIME} from './ejection.js';
 export function resetBalance(p){
   Object.assign(p,{bank:0,bankRate:0,pitch:0,pitchRate:0,landing:0,lean:0,
+    jumpAt:-Infinity,crestAt:-Infinity,trickAt:-Infinity,lift:0,kickTime:0,
     fallSide:1,fallForce:0,fallHeight:0,bankHit:0,crest:undefined,surf:0,
     lastWater:undefined,waterSpeed:0,botLean:0,correctAt:0,sprayAt:0});
 }
@@ -44,13 +46,15 @@ export function rideHull(m,p,a,dt){
     // clears the lip. Heading against the breaker yields the highest arc.
     const beam=clip(-sn-.38*cs*cos(.119*x+.41*t)+.26*cs*sin(.22*x-.18*t),1);
     if(!protectedHull&&onWater)p.bankRate+=beam*(ocean?7.4:2.7)*(p.titan>0?.68:1);
-    if(!onWater){
+    if(!onWater&&speed>4&&water>.32&&t-p.jumpAt<=CREST_WINDOW+1e-8){
+      perfectCrest(m,p);
+    }else if(!onWater){
       p.surf=1.1;p.tank=min(100,p.tank+25);
       m.emit('surf',p.id,p);
     }else if(speed>4&&water>.32){
       const cross=min(1,abs((d-old)/dt)/24);
       const launch=(ocean?3.8:2.45)+.105*min(32,speed)+.12*max(0,climb)+cross;
-      p.vy=min(10,launch);p.canFlip=true;p.jumpLock=.23;p.surf=.72;
+      p.crestAt=t;p.vy=min(10,launch);p.canFlip=true;p.jumpLock=.23;p.surf=.72;
       p.pitchRate+=.83;
       m.emit('surf',p.id,p);
     }
@@ -59,14 +63,23 @@ export function rideHull(m,p,a,dt){
     // y is the usable clearance above the local surface. Integrate the
     // airborne trajectory in world space so the falling wave cannot pull
     // a jumping craft down with it.
+    // A fast-rising lip can overtake a hull on the first few ticks.
+    // Ride the ramp until the jet clears it instead of landing twice.
     p.y+=last-water+dt*(p.vy-11*dt);
+    if(p.vy>0&&Number.isFinite(p.jumpAt))p.y=max(p.y,.045);
     p.vy-=22*dt;
     if(p.y<=0){
       const hit=max(0,rise-p.vy);
       p.landing=min(1,hit/12);
       if(!protectedHull&&!grace)p.bankRate+=clip(heel*hit*.25,2.8);
       p.pitchRate-=p.landing*1.35;
-      p.y=p.vy=0;p.canFlip=false;
+      p.y=p.vy=0;p.canFlip=false;p.lift=0;
+      p.crestAt=p.jumpAt=-Infinity;
+      if(Number.isFinite(p.trickAt)){
+        p.trickAt=-Infinity;
+        p.kickTime=.32;
+        m.emit('landBoost',p.id,p);
+      }
       m.emit('splash',p.id,p);
     }
   }

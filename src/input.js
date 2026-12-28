@@ -1,4 +1,4 @@
-import {gamepads} from './pads.js';
+import {gamepads,brakeLabel} from './pads.js';
 import {clamp} from './sim.js';
 import {t} from './i18n.js';
 const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
@@ -38,11 +38,17 @@ function tiltSlider(container,touch){
 
 export function createInputs($,onKey,unlock){
   const down=new Set(),pressed=new Set();
-  const touch={x:0,z:0,lean:0,jump:false,boost:false,item:false};
+  const touch={x:0,z:0,lean:0,brake:false,jump:false,boost:false,item:false};
   const resetTilt=balance?tiltSlider($('touch'),touch):null;
   const stick=$('stick'),knob=stick.firstElementChild;
   const keys=['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','Enter','NumpadEnter','KeyE','KeyQ','Period','Slash','KeyP','KeyC','KeyR','KeyM','KeyF','Escape'];
-  if(balance)keys.push('KeyZ','KeyX','KeyJ','KeyK');
+  const buttons=[['leap','jump'],['boost','boost'],['itemTouch','item']];
+  if(balance){
+    keys.push('KeyZ','KeyX','KeyJ','KeyK','KeyB','KeyN');
+    const brake=document.createElement('button');
+    brake.id='brakeTouch';brake.type='button';brake.textContent=brakeLabel;
+    $('touch').append(brake);buttons.push([brake.id,'brake']);
+  }
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||!keys.includes(e.code))return;
     if((e.code==='Enter'||e.code==='Space')&&e.target.matches('button:focus-visible')&&!$('home').hidden)return;
@@ -51,7 +57,7 @@ export function createInputs($,onKey,unlock){
     unlock();down.add(e.code);pressed.add(e.code);onKey(e.code);
   });
   addEventListener('keyup',e=>down.delete(e.code));
-  function clear(){resetTilt?.();down.clear();pressed.clear();touch.x=touch.z=0;touch.jump=touch.boost=touch.item=false;knob.style.transform='none';}
+  function clear(){resetTilt?.();down.clear();endStep();touch.x=touch.z=0;touch.jump=touch.boost=touch.item=touch.brake=false;knob.style.transform='none';}
   function joystick(e){
     const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
     const rad=r.width*.34,d=Math.max(rad,Math.hypot(x,z));touch.x=x/d;touch.z=z/d;
@@ -60,9 +66,9 @@ export function createInputs($,onKey,unlock){
   stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);joystick(e);};
   stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))joystick(e);};
   stick.onlostpointercapture=()=>{touch.x=touch.z=0;knob.style.transform='none';};
-  for(const [id,key] of [['leap','jump'],['boost','boost'],['itemTouch','item']]){
+  for(const [id,key] of buttons){
     const el=$(id);el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);touch[key]=true;if(key==='jump')pressed.add('Space');if(key==='item')pressed.add('KeyQ');};
-    el.onlostpointercapture=()=>{touch[key]=false;};
+    el.onpointercancel=el.onlostpointercapture=()=>{touch[key]=false;};
   }
   const pads=gamepads($,onKey,unlock);
   function read(id,local,shared=false){
@@ -73,6 +79,9 @@ export function createInputs($,onKey,unlock){
     const boost=id?a.has('ShiftRight')||a.has('Slash'):a.has('ShiftLeft')||a.has('KeyE')||(!local&&a.has('ShiftRight'))||touch.boost;
     const hit=k=>a.has(k)||pressed.has(k);
     const jump=id?hit('Enter')||hit('NumpadEnter'):hit('Space')||touch.jump||(!local&&hit('Enter'));
+    // A connected but idle pad must not take throttle away from WASD,
+    // the arrow keys or touch. Sticks alone only change the heading.
+    const manualDrive=x!==0||z!==0;
     if(p){x+=p.x;z+=p.z;}
     const item=id?hit('Period'):hit('KeyQ')||touch.item||(shared&&hit('Period'));
     let lean=p?.lean||0;
@@ -80,7 +89,14 @@ export function createInputs($,onKey,unlock){
       if(!id)lean+=flag('KeyX')-flag('KeyZ')+touch.lean;
       if(id||shared)lean+=flag('KeyK')-flag('KeyJ');
     }
-    return {lean:clamp(lean,-1,1),item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
+    const cmd={lean:clamp(lean,-1,1),item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
+    if(balance){
+      if(!manualDrive||p?.throttle)cmd.throttle=p?.throttle;
+      const brake=id?a.has('KeyN'):a.has('KeyB')||touch.brake||(shared&&a.has('KeyN'));
+      cmd.brake=brake?1:p?.brake||0;
+    }
+    return cmd;
   }
-  return {clear,read,itemKey:pads.itemKey,poll:pads.poll,openPads:pads.open,endStep:()=>pressed.clear()};
+  function endStep(){pressed.clear();if(balance)pads.endStep();}
+  return {clear,read,driveHint:pads.driveHint,itemKey:pads.itemKey,poll:pads.poll,openPads:pads.open,endStep};
 }

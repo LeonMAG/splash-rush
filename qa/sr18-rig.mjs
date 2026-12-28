@@ -119,6 +119,20 @@ for(const high of [false,true]){
       assert.ok(left.bar.distanceTo(right.bar)<1e-6);
     }
     assert.ok(worst.hand<.001&&worst.foot<.001);
+    // The salute must release only the right grip. Check the return and
+    // the reduced-motion pose with the same steering and lean extremes.
+    for(const lean of [-1,0,1]){
+      for(const lift of [0,.25,.5,.75,1,.75,.5,.25,0]){
+        data.animate(1,1,-lean,true,1,0,0,-1,false,lean,lift);
+        assert.ok(pos('HandL').distanceTo(pos('GripL'))<.01);
+        const raised=pos('HandR');
+        if(!lift)assert.ok(raised.distanceTo(pos('GripR'))<.01);
+        if(lift===1)assert.ok(raised.y>pos('Head').y+.12);
+        for(const s of side)assert.ok(pos('Foot'+s).distanceTo(pos('Boot'+s))<.01);
+      }
+    }
+    data.animate(1,1,0,true,1,0,0,-1,true,0,1);
+    assert.ok(pos('HandR').distanceTo(pos('GripR'))<.01);
     const tip=root.getObjectByName('IndexTipL'),closed=tip.quaternion.clone();
     assert.equal(data.fall(1.15),true);
     assert.ok(tip.quaternion.angleTo(closed)>.5);
