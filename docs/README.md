@@ -4,6 +4,10 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Turning through 360 degrees
+
+[One jump or two](air-control.md#one-jump-or-two) follows a rightward roll from the waterline to touchdown. Try the [current controls](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase&jump=normal) and the [previous release](https://splashrush.vercel.app/sr18-v9/?ride=manual&camera=chase&jump=normal) with the same approach. [Issue #52](https://github.com/LeonMAG/splash-rush/issues/52) tracks the change.
+
 ## Aiming a second jump
 
 [Cutting across a pass](air-control.md#cutting-across-a-pass) compares two versions of Hull thrust with identical steering and a falling ball. It records how much the launch changes direction, when a counter input can save a landing and how the rail angle redirects a shot.

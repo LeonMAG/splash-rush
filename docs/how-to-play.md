@@ -22,7 +22,7 @@ Reduced motion keeps the flip impulse while removing the visible rotation, intro
 
 ## SR-18 trial controls
 
-[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare jump styles](air-control.md) · [Previous release](https://splashrush.vercel.app/sr18-v8/)
+[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare jump styles](air-control.md) · [Previous release](https://splashrush.vercel.app/sr18-v9/)
 
 Pause a solo match and select **Solo steering** to cycle between three options. The same choice is available in Settings. Press **V** during play to switch without pausing. The game remembers an explicit choice. These links let you try one option without changing that preference.
 
@@ -55,6 +55,8 @@ The controls below are for solo handlebars. Steering stays relative to the bow i
 **Back up.** In any solo sport using Handlebars or Auto lean, release the throttle and boost. Hold **LT**, **S**, **B**, the down arrow or the touch brake through a stop. A yellow **R** beside your speed means reverse thrust is engaged. Full reverse targets half your normal top speed. On a controller, squeeze LT lightly for a small correction. Release it to coast, then press RT to move forward. The handlebars always turn the bow. Map steering and shared play keep directional movement.
 
 **Jump.** Tap for a short hop or hold for a quarter second for the highest arc. Release jump before pressing it again in the air. Boost to extend your reach. With the Magnet, face your target before releasing the ball.
+
+**Roll through a full turn.** Choose [Handlebars with chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase&jump=normal). Lean a little on the water to aim your first jump. Hold **A** for a quarter second and push the right stick farther to keep rotating. Release **A** and tap it again while holding the stick to turn faster. Center the stick to brake, or push the other way to reverse. A diagonal turns the hull around a single tilted axis. [Try the two practice runs](air-control.md#one-jump-or-two).
 
 **Aim a second jump.** Choose a style in **Settings → Double jump**. The left stick keeps steering. The right stick, **IJKL** or the touch oval controls your weight.
 

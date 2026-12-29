@@ -4,7 +4,7 @@ import {Match,DT,idle} from '../src/sim.js';
 import {itemPool,stepItems} from '../src/items.js';
 import {prepareBall} from '../src/ball-physics.js';
 import {secondJump} from '../src/aerial.js';
-import {Euler,Vector3} from 'three';
+import {Vector3} from 'three';
 
 await prepareBall();
 
@@ -30,7 +30,10 @@ test('Hull thrust follows the displayed deck normal, including a tilted or inver
       const {m,p}=rig(t,{jumpStyle:'normal'});
       Object.assign(p,{angle,bank,pitch});
       secondJump(m,p,{lean:-1,trim:1});
-      const normal=new Vector3(0,1,0).applyEuler(new Euler(pitch,angle,-bank,'YXZ'));
+      const axis=new Vector3(pitch,0,-bank);
+      const normal=new Vector3(0,1,0);
+      if(axis.lengthSq())normal.applyAxisAngle(axis.clone().normalize(),axis.length());
+      normal.applyAxisAngle(new Vector3(0,1,0),angle);
       const actual=new Vector3(p.vx,p.vy,p.vz);
       const speed=m.driveStats.hullThrust+m.driveStats.hullTiltGain*Math.hypot(normal.x,normal.z);
       assert.ok(actual.distanceTo(normal.multiplyScalar(speed))<1e-10);

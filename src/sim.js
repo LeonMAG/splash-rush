@@ -2,7 +2,7 @@ import {driveStats} from './craft-stats.js';
 import {propel,jumpHull,resetReverse,turnHelm,usesHelm} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
-import {deckNormal,endHullThrust,secondJump} from './aerial.js';
+import {deckNormal,deckScale,endHullThrust,secondJump} from './aerial.js';
 import {classicAir,rideHull,resetBalance} from './balance.js';
 import {setupItems,stepItems,capsize} from './items.js';
 import {rideWave,crestDistance} from './swell.js';
@@ -219,7 +219,14 @@ export class Match {
     if(this.inertia)classicAir(p,a,stats,dt,this);
     if(p.vy||p.y>0){
       p.vy-=22*dt;p.y+=p.vy*dt;
-      if(p.y<=0){p.y=p.vy=0;p.canFlip=false;if(this.inertia){endHullThrust(p);p.jumpLock=.1;p.lift=0;}this.emit('splash',id,p);}
+      if(p.y<=0){
+        if(this.inertia){
+          p.landing=Math.min(1,-p.vy/12);
+          endHullThrust(p);p.secondSpin=false;p.spinBrake=0;p.jumpLock=.1;p.lift=0;
+        }
+        p.y=p.vy=0;p.canFlip=false;
+        this.emit('splash',id,p);
+      }
     }
     this.bound(p);
   }
@@ -277,7 +284,7 @@ export class Match {
       duration*=1.17-.14*power;
       if(smash)duration=Math.max(duration,1.71-.44*power);
     }
-    if(deck)duration+=.29*clamp(.8*Math.sin(p.pitch)*Math.cos(p.bank)+.2*p.scoop,0,1);
+    if(deck)duration+=.29*clamp(.8*p.pitch*deckScale(p.bank,p.pitch)+.2*p.scoop,0,1);
     else if(p.flip>.075&&p.dodgeStyle)duration+=.29*p.scoop;
     // Raise the lob on close shots so that the ball can clear the tape.
     if(fraction>.035&&fraction<.97)

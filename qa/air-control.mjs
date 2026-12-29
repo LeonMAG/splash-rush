@@ -99,6 +99,42 @@ try{
   const landing=await sample(100);
   console.log('Landing',landing);
   assert.ok(!landing.h&&!landing.out&&!landing.used);
+
+  // Replay the same rightward launch at 60 Hz. Let go just before level.
+  // This includes the pad dead zone, the HUD and two physics steps per tick.
+  const turns=[];
+  for(const double of [false,true]){
+    const turn=await page.evaluate(double=>{
+      const m=lab.match,p=m.ps[0];
+      Object.assign(p,{z:58,vz:-11,x:0,angle:0});
+      Object.assign(m.b,{x:-26,z:-45,y:1.18,vy:0,vx:0,vz:0});
+      const meter=document.querySelector('#turbo1 .balanceGauge');
+      let inverted=false,brake=false,complete=0,faded=false,touch=0;
+      for(let i=0;i<154;i++){
+        button(0,i>=30&&i<45||double&&i>=47&&i<51);
+        button(7,true);
+        weight(i<30?.62:brake?0:1,0);
+        tick();
+        if(p.out||m.phase!=='live')throw Error('Failed to land');
+        if(meter.classList.contains('inverted')){
+          inverted=true;
+          if(Number(meter.querySelector('em').style.opacity)<.25&&
+             meter.getAttribute('aria-valuenow')==='100')faded=true;
+        }
+        if(faded&&p.bank>-.094&&p.bank<.12)brake=true;
+        if(brake&&p.bank>=0&&!complete)complete=i-30;
+        if(!p.y&&i>30&&!touch)touch=i-30;
+      }
+      button(0,false);button(7,false);weight(0,0);
+      return {complete,touch,travel:p.x,inverted,faded};
+    },double);
+    assert.ok(turn.inverted&&turn.faded&&turn.touch>turn.complete&&turn.complete>0);
+    turns.push(turn);
+    await sample(75);
+  }
+  console.log('Frame of completed roll and touchdown after launch',turns);
+  assert.ok(turns[1].complete+18<turns[0].complete);
+  assert.ok(turns[0].travel>2&&turns[1].travel>turns[0].travel+8);
   await page.evaluate(()=>{
     const m=lab.match;m.waves=true;m.time=12;m.wave=1;
     Object.assign(m.ps[0],{x:0,z:14,angle:0,vx:0,vz:0});
@@ -106,5 +142,5 @@ try{
   await sample(6);
   await snap('storm');
   assert.deepEqual(errors,[]);
-  console.log('PASS',browser.version(),'Super jump, HUD, roll, hull thrust, storm');
+  console.log('PASS',browser.version(),'Super jump, HUD, roll, hull thrust, full rotations, storm');
 }finally{await browser.close();}

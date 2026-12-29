@@ -1,5 +1,7 @@
 // Inputs are sampled by the 120 Hz match clock. Map steering requests a
 // heading. The solo helm requests a turn rate with a separate throttle.
+import {deckNormal} from './aerial.js';
+
 const {hypot,min,max,exp,cos,sin}=Math;
 const unit=v=>max(0,min(1,v));
 export const CREST_WINDOW=.1;
@@ -37,6 +39,12 @@ function reverseGear(p,dt,stats,forward,side){
     p.reverseHold=min(stats.reverseDelay,(p.reverseHold??0)+dt);
     p.reversing=p.reverseHold>=stats.reverseDelay&&pace<.12;
   }
+}
+
+function limitAirSpeed(p,stats,before){
+  const limit=max(before,(p.overdrive>0?stats.overdriveSpeed:stats.boostSpeed)*1.12);
+  const speed=hypot(p.vx,p.vz);
+  if(speed>limit){p.vx*=limit/speed;p.vz*=limit/speed;}
 }
 
 export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
@@ -106,11 +114,7 @@ export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
   const jetDrag=drifting?stats.hullJetDrag:1.95;
   const slip=side*exp(-dt*(brakeDrag+grip*(wet?waterDrag:p.boost?jetDrag:.18)));
   p.vx=u*next+v*slip;p.vz=v*next-u*slip;
-  if(drifting){
-    const limit=max(hypot(forward,side),(p.overdrive>0?stats.overdriveSpeed:stats.boostSpeed)*1.12);
-    const speed=hypot(next,slip);
-    if(speed>limit){p.vx*=limit/speed;p.vz*=limit/speed;}
-  }
+  if(drifting||p.launchAxis)limitAirSpeed(p,stats,hypot(forward,side));
   if(!thrust&&!p.reversing&&!p.kickTime&&hypot(next,slip)<.12)p.vx=p.vz=0;
 }
 
@@ -125,17 +129,47 @@ export function perfectCrest(m,p){
   m.emit('perfect',p.id,p);
 }
 
+// Sample the wet deck once, before the airborne controls change it. Ignore
+// normal cruising trim and let water support part of an angled takeoff.
+function launchAxis(m,p){
+  if(p.id!==0&&!(m.local&&p.id===1))return null;
+  // The bow dips as the hull settles after a landing. A follow-up
+  // hop with no trim input should not inherit that passive forward kick.
+  const normal=deckNormal(p.landing>.01&&!p.trim?{bank:p.bank,pitch:0,angle:p.angle}:p);
+  const tilt=hypot(normal.x,normal.z);
+  const neutral=.065;
+  if(tilt<=neutral)return null;
+  const horizontal=unit(m.driveStats.jumpTilt)*(tilt-neutral)/(1-neutral);
+  const scale=horizontal/tilt;
+  return {x:normal.x*scale,y:Math.sqrt(max(0,1-horizontal*horizontal)),z:normal.z*scale};
+}
+
+// Divide one impulse between lift and travel. Never redirect momentum
+// supplied by a wave, or let a held jet stack speed above the boost cap.
+function liftHull(p,stats,impulse){
+  const axis=p.launchAxis;
+  if(!axis){p.vy+=impulse;return;}
+  const speed=hypot(p.vx,p.vz);
+  p.vx+=axis.x*impulse;
+  p.vy+=axis.y*impulse;
+  p.vz+=axis.z*impulse;
+  limitAirSpeed(p,stats,speed);
+}
+
 export function jumpHull(m,p,a,dt){
   const pressed=a.jump&&!p.held;
   const late=pressed&&m.time-p.crestAt<=CREST_WINDOW+1e-8&&p.canFlip;
-  const start=pressed&&p.jumpLock<=1e-8&&p.y===0&&p.vy===0;
+  const grounded=p.y===0&&p.vy===0;
+  if(grounded)p.launchAxis=null;
+  const start=pressed&&p.jumpLock<=1e-8&&grounded;
   if(start||late){
     p.canFlip=true;
     p.jumpAt=m.time;
     const superJump=p.active==='spring'&&p.itemTime>0;
-    p.vy=max(m.driveStats.jumpSpeed,p.vy);
+    p.launchAxis=launchAxis(m,p);
+    liftHull(p,m.driveStats,max(0,m.driveStats.jumpSpeed-p.vy));
     if(superJump){
-      p.vy+=m.driveStats.jumpBonus;
+      liftHull(p,m.driveStats,m.driveStats.jumpBonus);
       p.active='';p.spring=p.itemTime=0;
       m.emit('spring',p.id,p);
     }
@@ -148,7 +182,7 @@ export function jumpHull(m,p,a,dt){
   if(p.lift>0){
     // A wave can already have supplied most of the takeoff velocity.
     const jet=Number.isFinite(p.trickAt)?27:m.driveStats.jumpJet;
-    p.vy+=min(dt,p.lift)*jet;
+    liftHull(p,m.driveStats,min(dt,p.lift)*jet);
     p.lift=p.lift>dt+1e-8?p.lift-dt:0;
   }
   return start||late;

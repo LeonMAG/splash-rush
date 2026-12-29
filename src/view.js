@@ -24,6 +24,13 @@ const {sin,cos,abs,hypot,PI}=Math;
 const random=Math.random;
 const sea=(m,x,z)=>m.open?openWaterY(x,z,m.time,m.wave,m.map):waterY(x,z,m.time,m.wave,m.premier);
 const tmp=new T.Object3D(),color=new T.Color(),v=new T.Vector3();
+// Match the simulation's rotation vector. A full diagonal turn has one
+// slanted axis through the wet center of mass, independent of steering.
+function tiltHull(jet,yaw,bank,pitch){
+  jet.rotation.set(0,yaw,0,'YXZ');
+  const angle=hypot(bank,pitch);
+  if(angle>1e-8)jet.rotateOnAxis(v.set(pitch/angle,0,-bank/angle),angle);
+}
 const palette=[0xfffb38,0x06e8ff,0xff4175,0xffffff,0x2457ff];
 function sprayFX(scene){
   const max=730, parts=new Array(max),mat=new T.MeshBasicMaterial({transparent:true,opacity:.91,depthWrite:false,side:T.DoubleSide});
@@ -43,7 +50,10 @@ function sprayFX(scene){
     // Use the physical deck normal at ignition. The stern stays tangent to
     // the deck even upside down, so the spray cone never loses a side axis.
     normal.set(p.airX,p.airLift,p.airZ);
-    aft.set(sin(p.angle)*cos(p.pitch),-sin(p.pitch),cos(p.angle)*cos(p.pitch));
+    aft.set(0,0,1);
+    const tilt=hypot(p.bank,p.pitch);
+    if(tilt>1e-8)aft.applyAxisAngle(v.set(p.pitch/tilt,0,-p.bank/tilt),tilt);
+    aft.applyAxisAngle(up,p.angle);
     rail.crossVectors(normal,aft);
     // Match the rider's rotation pivot and the keel below the waterline.
     const size=p.titan>0?1+.44*clamp(Math.min(6-p.titan,p.titan)*6,0,1):1;
@@ -343,7 +353,7 @@ export function createView(canvas){
           jet.visible=true;
           jet.position.set(s.x,surface(s.x,s.z)+.012,s.z);
           const settle=active?clamp(1-(OUT_TIME-s.out)/.25,0,1)**2:0;
-          jet.rotation.set((s.pitch||0)*settle,s.angle,-(s.bank||0)*settle,'YXZ');
+          tiltHull(jet,s.angle,(s.bank||0)*settle,(s.pitch||0)*settle);
           jet.scale.setScalar(Math.min(1,(s.out-.28)/.32));
           wakes[i](m,null,true);
           continue;
@@ -353,10 +363,7 @@ export function createView(canvas){
       const y=surface(s.x,s.z),sp=hypot(s.vx,s.vz)/(m.open&&m.mode===1?34:21.8);
       const cs=cos(s.angle),sn=sin(s.angle),tilt=(surface(s.x-sn,s.z-cs)-surface(s.x+sn,s.z+cs))*.45;
       const air=clamp(s.y/1.7,0,1),recoil=reduce?0:s.impact;
-      const u=1-s.flip/.46,bend=reduce?0:sin(u*PI),roll=reduce||s.dodgeStyle?0:2*PI*s.flipSide*u*u*(3-2*u);
-      const tilted=m.balance||m.inertia&&s.y>0;
-      const bank=tilted?-s.bank-.042*s.turn:-s.turn*.275-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i);
-      const angle=tilted?s.pitch-recoil*.12:.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
+      const u=1-s.flip/.46,bend=reduce?0:sin(u*PI),roll=reduce||s.dodgeStyle||!s.flip?0:2*PI*s.flipSide*u*u*(3-2*u);
       const tumble=s.tumble>0?sin(PI*s.tumble/1.12):0;
       const scale=s.titan>0?1+.44*clamp(Math.min(6-s.titan,s.titan)*6,0,1):1;
       if(typeof __SR18__!=='undefined' && __SR18__){
@@ -366,15 +373,26 @@ export function createView(canvas){
         jet.userData.detail(metres<44,metres);
       }else jet.userData.detail(camera.position.distanceToSquared(jet.position)<1900||change);
       jet.scale.setScalar(scale);sh.scale.set(scale,scale,1);
-      jet.rotation.set(angle-tumble*.19,s.angle,bank+roll+tumble*(reduce?.34:1.77),'YXZ');
-      if(!reduce&&s.flip>0&&s.dodgeStyle==='flip'&&(s.flipAhead||s.flipRight)){
+      if(m.inertia){
+        // Keep the same axis through touchdown. Blend in Classic's
+        // waterline motion without changing how the physical tilt is read.
+        tiltHull(jet,s.angle,s.bank,s.pitch);
+        const wet=m.open?0:1-air;
+        const rock=wet*(-.233*s.turn-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i));
+        const bob=wet*(.053*sp+tilt*.73-recoil*.05+.06*bend);
+        jet.rotateZ(-.042*s.turn+roll+rock);
+        if(recoil||bob)jet.rotateX(bob-recoil*.12);
+      }else{
+        const bank=-s.turn*.275-.038*cos(t*3+i)+recoil*.16*sin(11*s.impact+i);
+        const angle=.053*sp+tilt*.73*(1-air)+clamp(s.vy*.035,-.33,.43)-recoil*.17+.06*bend;
+        jet.rotation.set(angle-tumble*.19,s.angle,bank+roll+tumble*(reduce?.34:1.77),'YXZ');
+      }
+      if(!reduce&&!s.manualSpin&&s.flip>0&&s.dodgeStyle==='flip'&&(s.flipAhead||s.flipRight)){
         jet.rotateOnAxis(v.set(-s.flipAhead,0,-s.flipRight),2*PI*u*u*(3-2*u));
       }
       jet.position.set(s.x,y+s.y+.012+tumble*.37,s.z);
-      // In thrust mode the deck can stay tilted beyond the kick window.
-      // Ease into the center-of-mass pivot with clearance on both sides.
-      const pivot=m.inertia&&(s.dodgeStyle==='normal'||s.canFlip&&m.jumpStyle==='normal')
-        ?.82*air:s.flip>0?.82:0;
+      // Keep the pivot through the entire turn, including the first jump.
+      const pivot=m.inertia?.82*air:s.flip>0?.82:0;
       if(pivot&&!reduce){
         jet.position.y+=pivot;
         jet.position.add(v.set(0,-pivot,0).applyQuaternion(jet.quaternion));

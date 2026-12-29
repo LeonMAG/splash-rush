@@ -104,7 +104,9 @@ export function makeGauge(el){
   // fallback system font stalled the first recovery by several frames.
   badge.innerHTML='<strong></strong><svg viewBox="0 0 36 24" aria-hidden="true"><use href="#i-run"/></svg>';
   el.after(badge);
+  const dot=bar.querySelector('em');
   let lastLeft,lastTop,lastRisk,lastState,lastTime,lastAir,lastArrow,speed=-1,lastCue;
+  let lastInverted=false,lastOpacity=1;
   return (p,m,view)=>{
     const kmh=Math.round(3.6*Math.hypot(p.vx,p.vz));
     const reverse=p.reversing&&m.ride!=='map'&&m.phase==='live'&&!view.replay&&!p.out;
@@ -130,6 +132,16 @@ export function makeGauge(el){
       }
     }
     const {x,y,risk}=attitude(p);
+    // At 180° the shortest recovery direction changes sides. Fade the
+    // dot at the rim while the warning edge and percentage stay visible.
+    const tilt=risk>=1?Math.hypot(p.bank,p.pitch):0;
+    const inverted=tilt>Math.PI/2&&!p.out;
+    let opacity=1;
+    if(tilt>Math.PI*8/9){
+      const t=Math.max(0,(Math.PI-tilt)*9/Math.PI);
+      opacity=Math.round(100*t*t*(3-2*t))/100;
+    }
+    if(lastOpacity!==opacity){dot.style.opacity=opacity;lastOpacity=opacity;}
     const scale=46/Math.max(1,risk);
     const left=50+Math.round(x*scale),top=50+Math.round(y*scale);
     const percent=Math.round(Math.min(1,risk)*100);
@@ -137,13 +149,14 @@ export function makeGauge(el){
       p.carve>.36?'cut':p.exposure>.46||percent>=66?'open':'';
     const time=Math.ceil(p.out||0),air=!!p.y;
     if(lastLeft===left&&lastTop===top&&lastRisk===percent&&lastState===state&&
-       lastTime===time&&lastAir===air&&lastArrow===cue)return;
+       lastTime===time&&lastAir===air&&lastArrow===cue&&lastInverted===inverted)return;
+    lastInverted=inverted;
     lastLeft=left;lastTop=top;lastRisk=percent;lastState=state;
     lastTime=time;lastAir=air;lastArrow=cue;
     bar.setAttribute('aria-valuenow',percent);
     bar.style.setProperty('--pos',left+'%');
     bar.style.setProperty('--trim',top+'%');
-    bar.className='balanceGauge '+state+(cue?' cue':'')+(p.y?' airborne':'');
+    bar.className='balanceGauge '+state+(cue?' cue':'')+(air?' airborne':'')+(inverted?' inverted':'');
     bar.firstChild.textContent=state==='open'?exposed:state==='cut'?carve:cue?recover:label;
     output.classList.toggle('left',cue<0);
     output.textContent=p.out?time+'s':safe||state==='saved'?'':percent+'%';

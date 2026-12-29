@@ -10,7 +10,10 @@ export const SR18=Object.freeze({
   speedRatio:1.5,         // full throttle relative to cruise
   waterTrim:.22,          // maximum pitch demand against the water, radians
   airRoll:4.8,            // roll / pitch rates at full stick, radians per second
-  airPitch:4.1,
+  airPitch:4.65,
+  secondSpin:1.75,        // full-stick angular rate after the second jump
+  spinHold:.15,           // seconds to hold a braked angle before leveling
+  jumpTilt:.60,           // share of lateral thrust at the waterline
   airRighting:4.6,        // leveling rate with the right stick centered
   airLift:8,              // vertical and lateral boost authority, m/s²
   airStrafe:16,

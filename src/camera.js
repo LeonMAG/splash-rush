@@ -313,6 +313,24 @@ export function createRig(camera){
   };
 }
 
+// Bank and pitch form one rotation about [pitch, 0, -bank]. At half a
+// turn both components can change sign, even if neither reaches pi.
+function replayTilt(dst,a,b,k){
+  const ax=a.bank??0,ay=a.pitch??0,bx=b.bank??0,by=b.pitch??0;
+  const dot=ax*bx+ay*by;
+  let scale=1;
+  if(dot<0){
+    // Measure the separation along the second pose's axis. Use the
+    // equivalent point one revolution away only if it shortens the arc.
+    const r=hypot(bx,by);
+    if(r-dot/r>PI)scale=(r-2*PI)/r;
+  }
+  const x=mix(ax,bx*scale,k),y=mix(ay,by*scale,k);
+  const length=hypot(x,y);
+  const wrap=length>PI?(length-2*PI)/length:1;
+  dst.bank=x*wrap;dst.pitch=y*wrap;
+}
+
 // A short, fixed-size ring stores only display poses. Sampled at 60 Hz from
 // the 120 Hz match clock so even a dropped render frame keeps a clean replay.
 export function createReplay(){
@@ -331,11 +349,14 @@ export function createReplay(){
     if(m.phase==='point')goal={time:m.time,side:m.b.x>0?-1:1,speed:Math.round(3.6*hypot(m.b.vx,m.b.vy,m.b.vz))};
   }
   function interpolate(a,b,k){
+    if(k===1)return {...b};
     const dst={...a};
-    for(const key of ['x','y','z','vx','vy','vz','turn','impact','bank','pitch','lean','trim','landing','hot','spin','curve']){
+    for(const key of ['x','y','z','vx','vy','vz','turn','impact','lean','trim','landing','hot','spin','curve']){
       if(key in a)dst[key]=mix(a[key],b[key],k);
     }
+    if('bank' in a||'pitch' in a)replayTilt(dst,a,b,k);
     if('angle' in a)dst.angle=a.angle+atan2(sin(b.angle-a.angle),cos(b.angle-a.angle))*k;
+    // A kick timer starting or ending is a discrete change of animation.
     if(a.flip&&b.flip)dst.flip=mix(a.flip,b.flip,k);
     return dst;
   }

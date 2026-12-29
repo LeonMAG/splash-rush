@@ -1,5 +1,5 @@
 import {ballRoll} from './balance.js';
-import {deckNormal} from './aerial.js';
+import {deckNormal,deckScale} from './aerial.js';
 import {containBall} from './air-cushion.js';
 import {ballAltitude,crestDistance,swellY} from './swell.js';
 import {OPEN,openStep,openDrag,turboTransfer} from './open-ball.js';
@@ -186,7 +186,7 @@ function bowPitch(m,p,speed){
 function deckPitch(p,nx,nz){
   const c=cos(p.angle),s=sin(p.angle);
   const ahead=-nx*s-nz*c,right=nx*c-nz*s;
-  return limit(.22*p.pitch*ahead-.18*p.bank*right,-.16,.16);
+  return limit((.22*p.pitch*ahead-.18*p.bank*right)*deckScale(p.bank,p.pitch),-.16,.16);
 }
 
 // A bow is lower than a floating ball's centre. Resolve the incoming

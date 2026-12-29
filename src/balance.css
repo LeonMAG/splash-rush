@@ -7,6 +7,7 @@
 .balanceGauge em{left:var(--pos,50%);top:var(--trim,50%);width:.78em;height:.78em;border-radius:50%;background:#eaffff;box-shadow:0 0 0 .11em #001d4d,0 0 .62em .15em #00d9ff}
 .balanceGauge output{justify-self:end;white-space:nowrap}
 .balanceGauge.danger em{background:#ffcb6b;box-shadow:0 0 0 .12em #6b143c,0 0 .84em .2em #ff5b24}
+.balanceGauge.inverted.danger>div{border-color:#ffe8a5;box-shadow:inset 0 0 0 .11em #ff542e,0 0 .52em #ff573ac9}
 .balanceGauge.safe{color:#5dffca}
 .balanceGauge.safe>div{border-color:currentColor;background:radial-gradient(ellipse closest-side,#163d59,#1b7866)}
 .openSea .kit,.openSea #charge{bottom:calc(var(--edge) + 8.15em)}
