@@ -1,10 +1,17 @@
 const {cos,sin,hypot,min,max}=Math;
 
-// Local +Y in world space with the same YXZ rotation as the rendered ski.
+// Bank and pitch form a single rotation about (pitch, 0, -bank).
+// A held diagonal therefore makes one turn about a slanted axis.
+export function deckScale(bank,pitch){
+  const angle=hypot(bank,pitch);
+  return angle>1e-8?sin(angle)/angle:1;
+}
+
 export function deckNormal(p){
-  const right=sin(p.bank),ahead=-sin(p.pitch)*cos(p.bank);
+  const scale=deckScale(p.bank,p.pitch);
+  const right=p.bank*scale,ahead=-p.pitch*scale;
   const c=cos(p.angle),s=sin(p.angle);
-  return {x:right*c-ahead*s,y:cos(p.pitch)*cos(p.bank),z:-right*s-ahead*c};
+  return {x:right*c-ahead*s,y:cos(hypot(p.bank,p.pitch)),z:-right*s-ahead*c};
 }
 
 export function endHullThrust(p){
@@ -20,6 +27,12 @@ export function secondJump(m,p,a){
   let impulse;
   const speed=hypot(p.vx,p.vz);
   p.flipRight=p.flipAhead=0;
+  // A continuous weight shift accelerates the rider's current rotation.
+  // Reserve the single automatic trick for a new flick on the second tap.
+  const held=p.lean*(a.lean||0)+p.trim*(a.trim||0);
+  const from=hypot(p.lean,p.trim),to=hypot(a.lean||0,a.trim||0);
+  p.manualSpin=from>.08&&to>.08&&held>.5*from*to&&m.ride!=='assist';
+  p.secondSpin=true;
   if(normal){
     const n=deckNormal(p);
     p.airX=n.x;p.airLift=n.y;p.airZ=n.z;
@@ -27,13 +40,13 @@ export function secondJump(m,p,a){
     // for a cut. A level takeoff stays vertical at any speed.
     const tilt=hypot(n.x,n.z),pace=min(1,speed/stats.boostSpeed);
     impulse=stats.hullThrust+tilt*(stats.hullTiltGain+pace*stats.hullRunUp);
-    const ahead=-sin(p.pitch)*cos(p.bank);
+    const ahead=-p.pitch*deckScale(p.bank,p.pitch);
     p.scoop=max(0,-ahead);
     // An off-center reaction adds angular momentum. Preserve the existing
     // rotation and let the rider arrest it, without triggering a collision.
     if(!(p.safe>0||p.shield>0)){
       const torque=impulse*stats.hullTorque/(stats.stability||1)*(m.ride==='assist'?.5:1);
-      p.bankRate+=sin(p.bank)*torque;
+      p.bankRate+=p.bank*deckScale(p.bank,p.pitch)*torque;
       p.pitchRate-=ahead*torque*.74;
     }
   }else{

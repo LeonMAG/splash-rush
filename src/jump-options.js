@@ -17,7 +17,19 @@ const explain=t(
   '공중에서 다시 점프하세요. 오른쪽 스틱으로 회전 방향을 정하고 중앙에 두면 상승합니다. 선체 추진은 바닥에 수직입니다.',
   'اقفز مجددًا في الهواء. وجّه الشقلبة بالعصا اليمنى أو اتركها في المنتصف للصعود. يتعامد الدفع مع قاع المركبة.'
 );
-export const jumpHelp='<p><strong>'+jumpTitle+'</strong> · '+explain+'</p>';
+const spin=t(
+  'In manual mode, lean before takeoff to aim. Hold the right stick to spin, jump again to spin faster and center it to brake.',
+  'En manual, inclínate antes de saltar para apuntar. Mantén el stick derecho para girar, salta otra vez para girar más rápido y céntralo para frenar.',
+  'En manuel, penche-toi avant le saut pour viser. Maintiens le stick droit pour tourner, ressaute pour accélérer la rotation et recentre-le pour freiner.',
+  'No modo manual, incline-se antes de saltar para mirar. Segure o analógico direito para girar, salte de novo para girar mais rápido e centralize para frear.',
+  'Lehne dich im manuellen Modus vor dem Sprung in die Zielrichtung. Halte den rechten Stick zum Drehen, springe erneut für mehr Drehung und lass den Stick zum Bremsen los.',
+  'В ручном режиме наклонись перед прыжком, чтобы задать направление. Удерживай правый стик для вращения, прыгни снова для ускорения и отпусти стик для торможения.',
+  '手动模式下，起跳前倾斜艇身瞄准。推住右摇杆旋转，再跳一次加快旋转，松开摇杆减速。',
+  '手動モードでは跳ぶ前に艇を傾けて狙います。右スティックを倒し続けて回転、再ジャンプで回転を加速し、中央に戻すと減速します。',
+  '수동 모드에서는 점프 전에 기울여 방향을 잡으세요. 오른쪽 스틱을 기울인 채로 회전하고 다시 점프해 회전 속도를 높이세요. 중앙으로 놓으면 감속합니다.',
+  'في الوضع اليدوي، مِل قبل القفز للتصويب. أبقِ العصا اليمنى مائلة للدوران، واقفز ثانية لتسريعه وأعد العصا إلى الوسط لإبطائه.'
+);
+export const jumpHelp='<p><strong>'+jumpTitle+'</strong> · '+explain+' '+spin+'</p>';
 export function readJump(){
   try{
     const mode=new URLSearchParams(location.search).get('jump')||localStorage.getItem('splashrush.jump');

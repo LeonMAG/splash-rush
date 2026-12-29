@@ -1,6 +1,6 @@
 // Fixed-step hull dynamics. Positive bank puts the rider's right rail down.
 // The right stick applies torque in the craft's frame, independently of yaw.
-import {endHullThrust} from './aerial.js';
+import {deckScale,endHullThrust} from './aerial.js';
 import {CREST_WINDOW,perfectCrest,resetReverse,usesHelm} from './drive.js';
 import {crestDistance,crossing,swellY} from './swell.js';
 
@@ -19,6 +19,7 @@ export function resetBalance(p){
   resetReverse(p);
   endHullThrust(p);
   Object.assign(p,{bank:0,bankRate:0,pitch:0,pitchRate:0,landing:0,lean:0,trim:0,
+    spinBrake:0,manualSpin:false,secondSpin:false,launchAxis:null,
     jumpAt:-Infinity,crestAt:-Infinity,trickAt:-Infinity,lift:0,kickTime:0,
     fallSide:1,fallForce:0,fallHeight:0,bankHit:0,crest:undefined,surf:0,
     crossCrest:undefined,lastVx:undefined,lastVz:undefined,
@@ -84,61 +85,97 @@ function readLean(m,p,a,dt,speed,wet){
   p.exposure=abs(p.turnLoad)*(1-.88*commitment);
 }
 
-// On release, the righting torque brings the hull back towards its flight
-// path. Full deflection can invert it. Crossing the landing limit in the
-// air is recoverable until the hull actually meets the next surface.
-function airRate(p,angle,rate,input,limit,level,dt){
-  // Let angular momentum carry the deck for the first part of the jump.
-  // Countersteering bites immediately, even before the roll reverses.
+// Angular velocities are in the bow frame. The commanded rate does not
+// depend on how far the craft has turned. This lets a held input cross
+// inverted and return to upright without a speed change at either pole.
+function fly(p,stats,dt,path,assisted,roll=true){
+  let x=p.lean,y=-p.trim;
+  // A fresh flick still gets a single automatic flip. Only consume the
+  // component already being animated. A sustained roll stays fully manual.
+  if(p.dodgeStyle==='flip'&&!p.manualSpin&&p.flip>0){
+    const along=max(0,x*p.flipRight-y*p.flipAhead);
+    x-=along*p.flipRight;y+=along*p.flipAhead;
+  }
+  const pressure=hypot(x,y);
   const reaction=p.dodgeStyle==='normal'?min(1,p.flip/.26):0;
-  const counter=angle*input<0?abs(input):0;
-  const drift=reaction*(1-counter);
-  const target=input*limit-angle*level*(1-.82*abs(input))*(1-.65*drift);
-  const response=17-11*drift+6*counter*reaction;
-  return rate+(clip(target,limit)-rate)*(1-exp(-response*dt));
-}
-
-function airBank(p,stats,dt){
-  p.bankRate=airRate(p,p.bank,p.bankRate,p.lean,stats.airRoll??4.8,stats.airRighting??4.6,dt);
-  p.bank=clip(p.bank+p.bankRate*dt,Math.PI);
-}
-
-function airPitch(p,stats,dt,path){
-  p.pitchRate=airRate(p,p.pitch-path,p.pitchRate,-p.trim,stats.airPitch??4.1,stats.airRighting??4.6,dt);
-  p.pitch=clip(p.pitch+p.pitchRate*dt,Math.PI);
+  const level=stats.airRighting;
+  let bankGoal,pitchGoal,response;
+  if(assisted){
+    bankGoal=x*stats.airRoll-p.bank*level;
+    pitchGoal=y*stats.airPitch-(p.pitch-path)*level;
+    response=17;
+  }else if(pressure>.01){
+    // Give small deflections fine control and charge the upper part of
+    // stick travel after the second jump. Reversing actively brakes a spin.
+    const gain=.66+.34*pressure+(p.secondSpin?(stats.secondSpin-1)*pressure*pressure:0);
+    bankGoal=stats.airRoll*x*gain;
+    pitchGoal=stats.airPitch*y*gain;
+    const braking=x*p.bankRate+y*p.pitchRate<0;
+    response=braking?32:p.secondSpin?23:17;
+    p.spinBrake=stats.spinHold;
+  }else if(p.spinBrake>0&&(p.manualSpin||!(reaction&&p.flip>.32))){
+    // Neutral catches the angle for an instant before the pilot levels
+    // the hull. A quick second input can adjust it without a forced reset.
+    p.spinBrake=max(0,p.spinBrake-dt);
+    bankGoal=pitchGoal=0;
+    response=42;
+  }else{
+    const recovery=level*(1-.65*reaction);
+    bankGoal=clip(-p.bank*recovery,stats.airRoll);
+    pitchGoal=clip((path-p.pitch)*recovery,stats.airPitch);
+    response=17-11*reaction;
+  }
+  const k=1-exp(-response*dt);
+  if(roll){
+    p.bankRate+=(bankGoal-p.bankRate)*k;
+    p.bank+=p.bankRate*dt;
+  }
+  p.pitchRate+=(pitchGoal-p.pitchRate)*k;
+  p.pitch+=p.pitchRate*dt;
+  const tilt=hypot(p.bank,p.pitch);
+  if(tilt>Math.PI){
+    // Both sides of the boundary describe the same pose. Keep velocity
+    // continuous and measure the remaining angle from the nearest upright.
+    const scale=1-2*Math.PI/tilt;
+    p.bank*=scale;p.pitch*=scale;
+  }
 }
 
 function steerJet(p,stats,dt,cs,sn,speed){
   // Keep the jet's horizontal momentum budget and divert thrust towards
   // the low rail. Even a vertical bow cannot cancel 22 m/s² of gravity.
   const thrust=p.dodgeStyle==='normal';
-  const bank=thrust?p.lean*(.65+.35*abs(sin(p.bank))):sin(p.bank)*abs(p.lean);
+  const scale=deckScale(p.bank,p.pitch);
+  const bank=thrust?p.lean*(.65+.35*abs(p.bank*scale)):p.bank*scale*abs(p.lean);
   const strafe=bank*(stats.airStrafe??16)*dt;
   if(strafe&&speed){
     const vx=p.vx+cs*strafe,vz=p.vz-sn*strafe;
     const scale=speed/max(speed,hypot(vx,vz));
     p.vx=vx*scale;p.vz=vz*scale;
   }
-  const pitch=thrust?-p.trim*(.65+.35*abs(sin(p.pitch))):sin(p.pitch)*abs(p.trim);
+  const pitch=thrust?-p.trim*(.65+.35*abs(p.pitch*scale)):p.pitch*scale*abs(p.trim);
   p.vy+=pitch*clip(stats.airLift??8,11)*dt;
 }
 
 // Classic shares the SR-18 jet and right-stick controls. Its pool has
 // no breaker impulses or ejection rule, so every landing self-rights.
 export function classicAir(p,a,stats,dt,m){
-  if(p.y===0&&p.vy===0){
-    p.trim=p.lean=p.pitchRate=p.bankRate=0;
-    const level=exp(-dt*13);
-    p.bank*=level;p.pitch*=level;
+  p.landing*=exp(-dt*8);
+  const cpu=m&&p.id!==0&&!(p.id===1&&m.local);
+  const assisted=m?.ride==='assist'&&usesHelm(m,p);
+  const wet=p.y===0&&p.vy===0;
+  setStick(p,a,cpu,assisted,wet,0);
+  if(wet){
+    p.pitchRate=p.bankRate=0;
+    const k=1-exp(-dt*9);
+    p.bank+=(.78*p.lean-p.bank)*k;
+    p.pitch+=(-stats.waterTrim*p.trim-p.pitch)*k;
     return;
   }
-  const cpu=m&&p.id!==0&&!(p.id===1&&m.local);
-  setStick(p,a,cpu,m?.ride==='assist'&&usesHelm(m,p),false,0);
   const cs=cos(p.angle),sn=sin(p.angle);
   const front=-sn*p.vx-cs*p.vz;
   if(p.boost)steerJet(p,stats,dt,cs,sn,hypot(p.vx,p.vz));
-  airBank(p,stats,dt);
-  airPitch(p,stats,dt,clip(atan2(p.vy,max(12,abs(front)))*.62,.49));
+  fly(p,stats,dt,clip(atan2(p.vy,max(12,abs(front)))*.62,.49),assisted||cpu);
 }
 
 function resolveRoll(m,p,dt,heel,protectedHull){
@@ -150,10 +187,7 @@ function resolveRoll(m,p,dt,heel,protectedHull){
   }
   // Keep the existing rescue window if a breaker or collision threw
   // the rider off balance. A voluntary aerial bank has no such timer.
-  if(p.y>0&&!p.disturbance&&!p.atLimit&&!p.correction){
-    airBank(p,m.driveStats,dt);
-    return false;
-  }
+  if(p.y>0&&!p.disturbance&&!p.atLimit&&!p.correction)return false;
   const was=p.correction;
   const counter=was*p.lean>.28;
   // A fast turn pushes weight onto the outside rail. Lean into it to
@@ -274,7 +308,7 @@ export function rideHull(m,p,a,dt){
       if(!grace)rockHull(m,p,clip(heel*hit*.25,2.8));
       p.pitchRate-=p.landing*1.35;
       p.y=p.vy=0;p.canFlip=false;p.lift=0;p.jumpLock=.1;
-      endHullThrust(p);
+      endHullThrust(p);p.spinBrake=0;p.secondSpin=false;
       p.crestAt=p.jumpAt=-Infinity;
       if(!protectedHull&&!p.atLimit&&attitude(p).risk>=1){
         p.trickAt=-Infinity;
@@ -290,7 +324,9 @@ export function rideHull(m,p,a,dt){
   }
   const path=clip(atan2(p.vy,max(12,abs(front)))*.62,.49);
   if(p.y>0&&!protectedHull){
-    airPitch(p,stats,dt,path);
+    const manual=p.id===0||p.id===1&&m.local;
+    const assisted=!manual||m.ride==='assist'&&usesHelm(m,p);
+    fly(p,stats,dt,path,assisted,!p.disturbance&&!p.atLimit&&!p.correction);
   }else{
     // The full waterline resists fore/aft rotation much more strongly
     // than the short span between the rails resists roll.

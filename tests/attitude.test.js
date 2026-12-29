@@ -50,14 +50,14 @@ test('Water resists trim more than roll, and diagonal inputs share the stick tra
   }
 });
 
-function flight({lean=0,trim=0,hold=500,counter=0,boost=false,ride='manual',tuning={}}={}){
+function flight({lean=0,trim=0,first=30,hold=500,counter=0,boost=false,ride='manual',tuning={}}={}){
   const {m,p,run,events}=setup({ride});
   m.driveStats={...m.driveStats,...tuning};
   p.vz=-15;
   let peak=0,risk=0,ticks=0;
   for(;ticks<480;ticks++){
     const stick=ticks<hold?1:ticks<hold+counter?-1:0;
-    run({jump:ticks<30,lean:stick*lean,trim:stick*trim,boost});
+    run({jump:ticks<first,lean:stick*lean,trim:stick*trim,boost});
     risk=Math.max(risk,attitude(p).risk);
     peak=Math.max(peak,p.y);
     if(!p.y||p.out)break;
@@ -69,8 +69,11 @@ function flight({lean=0,trim=0,hold=500,counter=0,boost=false,ride='manual',tuni
 test('A rider can aim, exceed the boundary and recover before water contact',()=>{
   for(const steer of [{lean:1},{lean:-1},{trim:1},{trim:-1},{lean:1,trim:-1}]){
     const held=flight(steer);
-    assert.ok(held.p.out>0&&held.risk>=1);
-    assert.deepEqual(held.events,['jump','capsize']);
+    assert.ok(!held.p.out&&held.risk>=1);
+    assert.deepEqual(held.events,['jump','splash']);
+    const partial=flight({...steer,first:12});
+    assert.ok(partial.p.out>0&&partial.risk>=1);
+    assert.deepEqual(partial.events,['jump','capsize']);
     const aim=flight({...steer,hold:30});
     assert.ok(aim.risk>.45&&!aim.p.out);
     for(const counter of [0,18]){
@@ -175,7 +178,7 @@ test('Classic uses aerial trim, jet steering and automatic recovery without ejec
     const {p,run,events}=setup({map:'classic'});
     run({jump:true,lean:side,trim:-1,boost:true},75);
     assert.ok(p.y>0&&p.x*side>.5&&p.pitch>.6&&p.bank*side>.7);
-    for(let i=0;i<240&&p.y>0;i++)run({lean:side,trim:-1});
+    for(let i=0;i<240&&p.y>0;i++)run({lean:side*.25,trim:-.25});
     assert.ok(!p.y&&attitude(p).risk>1);
     run({},120);
     assert.ok(!p.out&&p.y===0&&attitude(p).risk<.01);
