@@ -2,7 +2,7 @@ import {driveStats} from './craft-stats.js';
 import {propel,jumpHull,resetReverse,turnHelm,usesHelm} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
 import {OPEN} from './pitch.js';
-import {secondJump} from './aerial.js';
+import {deckNormal,endHullThrust,secondJump} from './aerial.js';
 import {classicAir,rideHull,resetBalance} from './balance.js';
 import {setupItems,stepItems,capsize} from './items.js';
 import {rideWave,crestDistance} from './swell.js';
@@ -219,7 +219,7 @@ export class Match {
     if(this.inertia)classicAir(p,a,stats,dt,this);
     if(p.vy||p.y>0){
       p.vy-=22*dt;p.y+=p.vy*dt;
-      if(p.y<=0){p.y=p.vy=0;p.canFlip=false;if(this.inertia){p.jumpLock=.1;p.lift=0;}this.emit('splash',id,p);}
+      if(p.y<=0){p.y=p.vy=0;p.canFlip=false;if(this.inertia){endHullThrust(p);p.jumpLock=.1;p.lift=0;}this.emit('splash',id,p);}
     }
     this.bound(p);
   }
@@ -234,6 +234,7 @@ export class Match {
     const b=this.b,s=p.id?1:-1;this.rally++;
     const smash=p.kick>0||p.boost;
     let x,z;
+    const deck=p.flip>.075&&p.dodgeStyle==='normal'&&p.y>0?deckNormal(p):null;
     if(p.id&&!this.local) {
       // The first exchange is readable, then the opponent starts finding corners.
       const k=this.rally<3&&this.round<2?.56:1;
@@ -246,10 +247,15 @@ export class Match {
     }else{
       const helm=usesHelm(this,p);
       const aiming=p.flip>.075&&p.dodgeStyle;
-      const aim=aiming?p.airX:helm?-Math.sin(p.angle):a.x;
+      let aim=aiming?p.airX:helm?-Math.sin(p.angle):a.x;
+      let depth=aiming?p.airZ:helm?-Math.cos(p.angle):a.z;
+      if(deck){
+        aim=mix(aim,deck.x,.8);
+        depth=mix(depth,deck.z,.8);
+      }
       const side=clamp(aim*1.08+(b.x-p.x)*.18,-1,1);
       x=clamp(side*11.7+(1-Math.abs(side))*(b.x*.48+Math.sin(this.time*1.7)*3.25),-11.75,11.75);
-      z=clamp(13.6+5.25*s*(aiming?p.airZ:helm?-Math.cos(p.angle):a.z),6.6,19.65);
+      z=clamp(13.6+5.25*s*depth,6.6,19.65);
     }
     if(this.open){
       x*=1.139;z*=1.08;b.fanReturn=0;
@@ -271,7 +277,8 @@ export class Match {
       duration*=1.17-.14*power;
       if(smash)duration=Math.max(duration,1.71-.44*power);
     }
-    if(p.flip>.075&&p.dodgeStyle)duration+=.29*p.scoop;
+    if(deck)duration+=.29*clamp(.8*Math.sin(p.pitch)*Math.cos(p.bank)+.2*p.scoop,0,1);
+    else if(p.flip>.075&&p.dodgeStyle)duration+=.29*p.scoop;
     // Raise the lob on close shots so that the ball can clear the tape.
     if(fraction>.035&&fraction<.97)
       duration=Math.max(duration,Math.min(2.35,Math.sqrt(Math.max(0,(NET+R+.26-low)*2/(G*fraction*(1-fraction))))));

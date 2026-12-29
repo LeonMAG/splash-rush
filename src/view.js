@@ -32,9 +32,39 @@ function sprayFX(scene){
   // sides of the material when the first spray particles appear.
   inst.setColorAt(0,color);
   inst.instanceMatrix.setUsage(T.DynamicDrawUsage);inst.frustumCulled=false;inst.renderOrder=1;scene.add(inst);
-  let head=0;
+  const up=new T.Vector3(0,1,0),normal=new T.Vector3(),aft=new T.Vector3(),rail=new T.Vector3();
+  let head=0,reduced=false;
   function put(x,y,z,vx,vy,vz,size,col,life,kind){
     const p=parts[head]||(parts[head]={});Object.assign(p,{x,y,z,vx,vy,vz,size,col,life,kind,age:0});head=(head+1)%max;
+    return p;
+  }
+  function hullThrust(m,p){
+    if(reduced)return;
+    // Use the physical deck normal at ignition. The stern stays tangent to
+    // the deck even upside down, so the spray cone never loses a side axis.
+    normal.set(p.airX,p.airLift,p.airZ);
+    aft.set(sin(p.angle)*cos(p.pitch),-sin(p.pitch),cos(p.angle)*cos(p.pitch));
+    rail.crossVectors(normal,aft);
+    // Match the rider's rotation pivot and the keel below the waterline.
+    const size=p.titan>0?1+.44*clamp(Math.min(6-p.titan,p.titan)*6,0,1):1;
+    const pivot=clamp(p.y/1.7,0,1)*.82;
+    const origin=pivot+.25*size,level=sea(m,p.x,p.z)+p.y+.012+pivot;
+    const vy=p.beforeKickY;
+    // Replace the usual dodge sparks in the same instance pool. A tight,
+    // fast white core separates from the wider fringe of aerated water.
+    for(let i=0;i<38;i++){
+      const core=i%3===0,a=i*2.39996,r=cos(a),s=sin(a);
+      const width=(core?.10:.27+random()*.12)*size;
+      const speed=core?10+8*random():3+10*random();
+      const spread=core?1.2*random():2.6+random()*3.2;
+      const x=r*rail.x+s*aft.x,y=r*rail.y+s*aft.y,z=r*rail.z+s*aft.z;
+      const dx=x*spread-normal.x*speed,dy=y*spread-normal.y*speed,dz=z*spread-normal.z*speed;
+      const drop=put(p.x-origin*normal.x+width*x,level-origin*normal.y+width*y,p.z-origin*normal.z+width*z,
+        p.beforeKickX+dx,vy+dy,p.beforeKickZ+dz,(core?.083:.034+random()*.038)*size,
+        core?0xffffff:i%2?0x8cf6ff:0x39dfff,.14+random()*.105,3);
+      // Stretch along the discharge relative to the moving hull.
+      drop.dx=dx;drop.dy=dy;drop.dz=dz;
+    }
   }
   function burst(name,team,p){
     if(!p)return;
@@ -56,7 +86,8 @@ function sprayFX(scene){
       put(p.x,p.y+(spark?.48:.12),p.z,sin(a)*r,h,cos(a)*r,.043+random()*(goal?.18:.10),col,goal?1.88:.26+random()*.33,goal?2:1);
     }
   }
-  function draw(dt,m){
+  function draw(dt,m,reduce){
+    reduced=reduce;
     for(const p of m.ps){
       if(p.id&&m.mode>=2||p.out>0||p.tumble>0)continue;
       const s=hypot(p.vx,p.vz),amt=clamp(s/13,0,1.35);
@@ -75,15 +106,22 @@ function sprayFX(scene){
       if(!p||p.age>=p.life)continue;
       p.age+=dt;const k=1-p.age/p.life;if(k<=0)continue;
       p.vy-=dt*(p.kind===2?16:13);p.y+=p.vy*dt;p.x+=p.vx*dt;p.z+=p.vz*dt;
-      if(p.y<-.9)continue;
       const r=p.size*Math.sqrt(k);
-      tmp.position.set(p.x,p.y,p.z);tmp.rotation.set(p.age*8,p.age*4,p.age*11);
-      tmp.scale.set(r,p.kind===2?r*1.72:r*1.37,p.kind===2?r*.13:r);tmp.updateMatrix();
+      if(p.kind===3){
+        if(reduce||p.y<sea(m,p.x,p.z)){p.age=p.life;continue;}
+        tmp.quaternion.setFromUnitVectors(up,v.set(p.dx,p.dy-13*p.age,p.dz).normalize());
+        tmp.scale.set(r,r*(1.3+3.4*k),r);
+      }else{
+        if(p.y<-.9)continue;
+        tmp.rotation.set(p.age*8,p.age*4,p.age*11);
+        tmp.scale.set(r,p.kind===2?r*1.72:r*1.37,p.kind===2?r*.13:r);
+      }
+      tmp.position.set(p.x,p.y,p.z);tmp.updateMatrix();
       inst.setMatrixAt(count,tmp.matrix);inst.setColorAt(count++,color.setHex(p.col));
     }
     inst.count=count;inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
   }
-  return {draw,burst,clear(){parts.fill(null);}};
+  return {draw,burst,hullThrust,clear(){parts.fill(null);}};
 }
 // Surface-following wake strips. Their history stays in the pool as the craft turns.
 function wake(scene,team){
@@ -157,7 +195,9 @@ export function createView(canvas){
   }
   resize();addEventListener('resize',resize);
   function event(name,id,p,strength=1,force){
-    if(prev?.open&&p&&Number.isFinite(p.x+p.z)){
+    if(prev&&name==='dodge'&&p?.dodgeStyle==='normal'){
+      particles.hullThrust(prev,p);
+    }else if(prev?.open&&p&&Number.isFinite(p.x+p.z)){
       const water=sea(prev,p.x,p.z);
       const y=p===prev.b&&prev.balance?ballAltitude(p.y,water):(p.y||0)+water;
       const pose={...p,y,force};
@@ -331,10 +371,13 @@ export function createView(canvas){
         jet.rotateOnAxis(v.set(-s.flipAhead,0,-s.flipRight),2*PI*u*u*(3-2*u));
       }
       jet.position.set(s.x,y+s.y+.012+tumble*.37,s.z);
-      // Roll around the wet mass of hull and pilot, not the waterline.
-      if(s.flip>0&&!reduce){
-        jet.position.y+=.82;
-        jet.position.add(v.set(0,-.82,0).applyQuaternion(jet.quaternion));
+      // In thrust mode the deck can stay tilted beyond the kick window.
+      // Ease into the center-of-mass pivot with clearance on both sides.
+      const pivot=m.inertia&&(s.dodgeStyle==='normal'||s.canFlip&&m.jumpStyle==='normal')
+        ?.82*air:s.flip>0?.82:0;
+      if(pivot&&!reduce){
+        jet.position.y+=pivot;
+        jet.position.add(v.set(0,-pivot,0).applyQuaternion(jet.quaternion));
       }
       const age=t-s.trickAt;
       const lift=age>0&&age<.76?Math.min(1,age/.21,(.76-age)/.33,air*2):0;
@@ -363,7 +406,7 @@ export function createView(canvas){
       conform(target,m);
     }
     for(const sh of shade)if(sh.visible)conform(sh,m);
-    power(m);streak(m,camera,change,ball.position);particles.draw(dt,m);
+    power(m);streak(m,camera,change,ball.position);particles.draw(dt,m,reduce);
     fx.update(m,dt,reduce,camera);
     if(adapt){
       const scale=adapt(dt);

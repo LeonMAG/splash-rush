@@ -6,6 +6,8 @@ This notebook records how a design choice affects play, what we measured and whi
 
 ## Aiming a second jump
 
+[Cutting across a pass](air-control.md#cutting-across-a-pass) compares two versions of Hull thrust with identical steering and a falling ball. It records how much the launch changes direction, when a counter input can save a landing and how the rail angle redirects a shot.
+
 [Try Directional flip](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) · [Air control and playtest](air-control.md)
 
 Keep the handlebars steady and use the right stick or **IJKL** to reach a high pass. The two jump styles ask you to aim at different moments. One reads the stick on the second press. The other reads the angle the hull has already reached. Crossed waves can change that angle on the way up and the time available to level out.

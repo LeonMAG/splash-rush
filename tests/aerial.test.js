@@ -32,7 +32,8 @@ test('Hull thrust follows the displayed deck normal, including a tilted or inver
       secondJump(m,p,{lean:-1,trim:1});
       const normal=new Vector3(0,1,0).applyEuler(new Euler(pitch,angle,-bank,'YXZ'));
       const actual=new Vector3(p.vx,p.vy,p.vz);
-      assert.ok(actual.distanceTo(normal.multiplyScalar(m.driveStats.doubleLift))<1e-10);
+      const speed=m.driveStats.hullThrust+m.driveStats.hullTiltGain*Math.hypot(normal.x,normal.z);
+      assert.ok(actual.distanceTo(normal.multiplyScalar(speed))<1e-10);
       assert.equal(p.flipAhead,0);assert.equal(p.flipRight,0);
     }
   }
@@ -156,7 +157,7 @@ test('Flight and landing resolve identically at 30, 60 and 120 rendering frames 
   function sample(hz,jumpStyle){
     const {p,step,events}=rig(t,{jumpStyle});
     const result=[];
-    for(let i=0;i<2*hz;i++){
+    for(let i=0;i<2.5*hz;i++){
       const time=i/hz;
       step({jump:time<.2||time>=1/3&&time<.4,lean:time<.4?.45:0,
         trim:time<.4?-.5:0,boost:time<.5},120/hz);
@@ -170,4 +171,82 @@ test('Flight and landing resolve identically at 30, 60 and 120 rendering frames 
     assert.deepEqual(sample(30,style),sample(60,style));
     assert.deepEqual(sample(60,style),sample(120,style));
   }
+});
+
+test('A fast deck cut carries sideways under boost and a counter input arrests the roll',t=>{
+  function launch(speed,counter){
+    const {m,p,step}=rig(t,{jumpStyle:'normal'});
+    Object.assign(p,{z:58,vz:-speed,bank:.8,pitch:0,y:2,vy:1,canFlip:true});
+    step({jump:true});
+    const impulse=p.vx;
+    assert.ok(p.bankRate>0);
+    for(let i=0;i<36;i++){
+      step({boost:true,lean:counter?-1:0});
+      assert.ok(Math.hypot(p.vx,p.vz)<=m.driveStats.boostSpeed*1.12+.0001);
+      if(!i&&counter)assert.ok(p.vx<impulse);
+    }
+    return {impulse,drift:p.vx,bank:p.bank};
+  }
+  const slow=launch(0,false),fast=launch(33,false),recover=launch(33,true);
+  assert.ok(fast.impulse>slow.impulse+1.5);
+  assert.ok(fast.drift>10&&fast.bank>.75);
+  assert.ok(recover.bank<.16&&recover.drift<fast.drift-2);
+});
+
+test('Countersteering can save a late deck strike and its effects clear on landing',t=>{
+  for(const sign of [-1,1])for(const counter of [false,true]){
+    const {p,step,events}=rig(t,{jumpStyle:'normal'});
+    step({jump:true},30);step({},130);
+    Object.assign(p,{bank:sign*70*Math.PI/180,bankRate:0,pitch:0,pitchRate:0,vz:-24});
+    for(let i=0;i<55&&p.y>0&&!p.out;i++){
+      step({jump:i===0,lean:counter?-sign:0});
+    }
+    assert.equal(p.y,0);
+    assert.equal(p.out>0,!counter);
+    assert.equal(p.flip,0);
+    assert.equal(p.dodgeStyle,null);
+    assert.equal(events.at(-1),counter?'splash':'capsize');
+  }
+});
+
+test('Volley responds to the deck at impact while the original thrust stays fixed',t=>{
+  for(const id of [0,1]){
+    const {m}=rig(t,{mode:0,local:true,jumpStyle:'normal'});
+    const p=m.ps[id],s=id?-1:1;
+    Object.assign(p,{y:.71,bank:.4});
+    secondJump(m,p,idle);
+    const launch=p.airX;
+    for(const direction of [1,-1]){
+      Object.assign(m.b,{x:0,z:s*8,y:4,last:-1});
+      p.bank=direction*.85;
+      m.strike(p,idle);
+      assert.ok(direction*s*m.b.vx>2&&s*m.b.vz<0);
+      assert.equal(p.airX,launch);
+    }
+  }
+});
+
+test('A diagonal hull thrust reaches a dropping pass without an enlarged contact radius',t=>{
+  const {m,p}=rig(t,{jumpStyle:'normal'});
+  m.cpu=()=>idle;m.time=7.5;
+  Object.assign(p,{z:58,vz:-11});
+  Object.assign(m.b,{x:6.65,z:28,y:7,vy:10.7,vz:0});
+  // Standard pad input (.84, .50) after the .19 per-axis deadzone.
+  for(let i=0;i<175;i++){
+    const aim=i>=54&&i<96;
+    m.step(DT,{...idle,throttle:1,jump:i>=54&&i<84||i>=90&&i<100,
+      boost:i>=54&&i<92,lean:aim?.65/.81:0,trim:aim?.31/.81:0});
+    if(i===89)assert.ok(p.canFlip&&p.y>0);
+    if(i===90){
+      const cut=Math.atan2(p.vx,-p.vz)*180/Math.PI;
+      assert.ok(cut>20&&cut<23);
+    }
+    if(m.b.last===0){
+      assert.ok(i>=128&&i<137&&p.y>6);
+      assert.ok(m.b.vx>19&&m.b.vz<0);
+      assert.ok(Math.hypot(m.b.vx,m.b.vy,m.b.vz)<=34.001);
+      return;
+    }
+  }
+  assert.fail('Missed the dropping pass');
 });

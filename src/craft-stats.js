@@ -20,6 +20,11 @@ export const SR18=Object.freeze({
   flipSpeed:11.2,         // full-stick roll, m/s
   maxAirSpeed:17,         // upward speed after a second press, m/s
   doubleLift:8.6,         // second jump impulse, m/s
+  hullThrust:11.4,        // upright deck impulse, m/s
+  hullTiltGain:3.8,       // additional m/s at a sideways deck normal
+  hullRunUp:4.4,          // additional m/s at full speed and tilt
+  hullTorque:.24,         // rad/s per m/s of off-axis thrust
+  hullJetDrag:.48,        // lateral damping per second under boost in flight
   reverseRatio:.50,       // full reverse relative to unboosted top speed
   reverseDelay:.16,       // seconds holding the brake near rest
   reverseRate:4.5,        // approach to requested reverse speed per second

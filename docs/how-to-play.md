@@ -22,7 +22,7 @@ Reduced motion keeps the flip impulse while removing the visible rotation, intro
 
 ## SR-18 trial controls
 
-[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare jump styles](air-control.md) · [Previous release](https://splashrush.vercel.app/sr18-v7/)
+[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare jump styles](air-control.md) · [Previous release](https://splashrush.vercel.app/sr18-v8/)
 
 Pause a solo match and select **Solo steering** to cycle between three options. The same choice is available in Settings. Press **V** during play to switch without pausing. The game remembers an explicit choice. These links let you try one option without changing that preference.
 
@@ -59,7 +59,7 @@ The controls below are for solo handlebars. Steering stays relative to the bow i
 **Aim a second jump.** Choose a style in **Settings → Double jump**. The left stick keeps steering. The right stick, **IJKL** or the touch oval controls your weight.
 
 - [Directional flip (default)](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) reads the direction you hold on the second press. Center for a vertical pop, push sideways for a save or pull back to scoop a low ball.
-- [Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) pushes perpendicular to the hull. Start leaning before you press jump again. A level craft gets an upward push. A banked craft gets a push toward its low side.
+- [Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) pushes perpendicular to the hull. Start leaning before you press jump again. A level craft gets an upward push. A banked craft gets a push toward its low side. Approach at speed to cut farther across the pass. On a hard cut, briefly lean the other way, then center the stick. The rail angle when you hit the ball changes the direction of your shot.
 
 **Land upright.** In open water, center the right stick early so the craft can level out. The dot in the oval shows your balance. You can recover while airborne, but touching down on the rim can throw you. Classic venues use simpler landing physics. [Practice both jump styles](air-control.md).
 

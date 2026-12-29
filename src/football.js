@@ -1,4 +1,5 @@
 import {ballRoll} from './balance.js';
+import {deckNormal} from './aerial.js';
 import {containBall} from './air-cushion.js';
 import {ballAltitude,crestDistance,swellY} from './swell.js';
 import {OPEN,openStep,openDrag,turboTransfer} from './open-ball.js';
@@ -196,7 +197,12 @@ function bowContact(m,p,b,d,dy,nx,nz,approach,cross,dodge,add){
   const speed=hypot(p.vx,p.vz),slip=abs(cross)/max(1,speed);
   const rim=dy-(p.titan>0?1.12:.98);
   const scoop=(m.balance?.31:.23)*slip**1.45*min(1,speed/15);
-  const trim=m.balance?deckPitch(p,nx,nz):0;
+  // The thrust has already changed the hull's velocity at takeoff. At
+  // contact the actual rail under the ball decides whether to lift or drive
+  // it down. Project onto the strike line, including off-centre contacts.
+  const deck=m.balance&&dodge&&p.dodgeStyle==='normal'?deckNormal(p):null;
+  const rake=deck?deck.x*nx+deck.z*nz:0;
+  const trim=deck?-.41*rake:m.balance?deckPitch(p,nx,nz):0;
   const pitch=limit(.045+.72*Math.atan2(rim,max(1.7,d))+scoop+bowPitch(m,p,speed)+trim,-.53,.76);
   const ny=sin(pitch),flat=cos(pitch);
   const closing=max(0,flat*approach+ny*(p.vy-b.vy));
@@ -218,13 +224,25 @@ function bowContact(m,p,b,d,dy,nx,nz,approach,cross,dodge,add){
   const fore=max(m.balance?.1:5.8,bow+flat*impulse);
   const lateral=b.vz*nx-b.vx*nz;
   const tangent=limit(m.balance?lateral*.62+.24*cross:lateral*.72+.35*cross,-fore*1.1,fore*1.1);
-  const flick=dodge&&p.dodgeStyle?kickLift(p,scoopFactor(p,dy,nx,nz)):0;
+  let side=tangent/fore,flick=0;
+  if(deck){
+    // The second projection runs across the contact. Keep a little of
+    // the launch direction but let the rider adjust the cut in flight.
+    // Redirect the available momentum while preserving the speed budget.
+    const tilt=.8*(deck.z*nx-deck.x*nz)+.2*(p.airZ*nx-p.airX*nz);
+    const authority=.14+.98*min(1,closing/26);
+    side=limit(side+tilt*(.68+.42*abs(tilt))*authority,-1.62,1.62);
+    // A nose-down strike sheds part of the rising hull's vertical carry.
+    // On an inverted hit, the closing velocity drives a downward spike.
+    flick=1.6*(.8*deck.y+.2*p.airLift)+min(0,deck.y)*.22*closing;
+    flick-=.38*max(0,p.vy)*max(0,rake);
+  }else if(dodge&&p.dodgeStyle)flick=kickLift(p,scoopFactor(p,dy,nx,nz));
   const rawLift=flick+ny*impulse*(m.balance?1.14:1)+.64*p.vy+(b.vy<0?-b.vy*.23:b.vy*.50);
   // A soft knee keeps a rising hit useful near the bar while allowing
   // a low diving strike. Water contact on the next step resolves the bounce.
   const lift=rawLift>17?17+6*Math.tanh((rawLift-17)/6):max(-16,rawLift);
   const power=min(hypot(fore,tangent),Math.sqrt(max(16,cap*cap-lift*lift)));
-  return {power,side:tangent/fore,lift};
+  return {power,side,lift};
 }
 
 function scoopFactor(p,dy,nx,nz){
@@ -257,7 +275,8 @@ function touches(m,ps){
       dy+=(separation-dy)*min(1,max(p.y,b.y-R)/R);
     }
     const d=hypot(dx,dz);
-    const dodge=p.flip>.075,air=p.kick>.24;
+    const landed=m.inertia&&p.dodgeStyle==='normal'&&p.y<=0;
+    const dodge=!landed&&p.flip>.075,air=!landed&&p.kick>.24;
     const reach=extra+(dodge?3.14:air?2.90:2.52)-max(0,abs(dy-1.28)-.65)*.32;
     if(d>reach+.62||dy>(dodge?3.45:3.1)+extra*.8||dy<-.86-extra*.29)continue;
     const nx=d>1e-5?dx/d:-sin(p.angle),nz=d>1e-5?dz/d:-cos(p.angle);
@@ -303,7 +322,13 @@ function touches(m,ps){
     // Resolve the kick in the contact plane, then combine all riders.
     // Pulling back trades forward travel for a scoop under the ball.
     const aimed=dodge&&p.dodgeStyle;
-    if(aimed){
+    if(aimed==='normal'&&!m.open){
+      // Classic retains its simpler speed and lob limits.
+      const deck=deckNormal(p);
+      const tilt=.8*(deck.z*nx-deck.x*nz)+.2*(p.airZ*nx-p.airX*nz);
+      side=limit(side+.92*tilt,-1.45,1.45);
+      lift=limit(lift+1.6*deck.y-4*(deck.x*nx+deck.z*nz),-16,16);
+    }else if(aimed&&aimed!=='normal'){
       side=limit(side+.58*(p.airZ*nx-p.airX*nz),-1.1,1.1);
       const scoop=scoopFactor(p,dy,nx,nz);
       if(!m.open)lift=limit(lift+kickLift(p,scoop),-16,16);
