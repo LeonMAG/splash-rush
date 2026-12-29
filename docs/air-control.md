@@ -1,6 +1,6 @@
 # Aiming a jump with the SR-18
 
-[Play the default flip](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) · [Previous trial](https://splashrush.vercel.app/sr18-v7/) · [All controls](how-to-play.md#sr-18-trial-controls)
+[Play the default flip](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) · [Previous trial](https://splashrush.vercel.app/sr18-v8/?ride=manual&jump=normal) · [All controls](how-to-play.md#sr-18-trial-controls)
 
 Start a solo Football match on Emerald Lake with **Handlebars**. Hold jump for a quarter second, release, then press again while the craft is rising. On the first attempt, leave the right stick centered. On the next, push it to the right as you press jump again. You can now reach a pass beside you while keeping the bow pointed upfield.
 
@@ -32,6 +32,24 @@ A centered flip adds a vertical pop and preserves horizontal momentum. More stic
 
 With Hull thrust, centering the stick just before the second press can still send you sideways. The deck takes time to level out. An inverted craft can even push itself toward the water. In both styles, steering after the second press changes the bow without rotating the impulse you already received.
 
+## Cutting across a pass
+
+[Current Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase&jump=normal) · [First Hull thrust](https://splashrush.vercel.app/sr18-v8/?ride=manual&camera=chase&jump=normal) · [Playtest #50](https://github.com/LeonMAG/splash-rush/issues/50)
+
+Accelerate into a pass on the right. Hold **A** and **LB**, bank right and release **A** after a quarter of a second. Press **A** again while the right rail is low. The spray points opposite the launch. The hull keeps rolling as it slides sideways, so start a short left correction before it reaches the limit. Center the stick when the dot returns toward the middle.
+
+The launch samples the deck normal once. Faster approaches and deeper banks increase the impulse. Gravity continues to act throughout the flight. Holding boost now retains more lateral velocity, and countersteering can redirect the jet while the hull is still rolling. Auto lean halves the angular kick. The directional flip remains the default.
+
+For the Football comparison we replayed identical inputs at 120 Hz, with the bow fixed and waves disabled. The right stick read 0.84 right and 0.50 forward before the dead zone. The second press came 0.30 s after takeoff, with the craft banked about 47.5°. The [dropping pass test](../tests/aerial.test.js) includes ball position, velocity and timing.
+
+| Measurement | First Hull thrust | Current Hull thrust |
+| --- | ---: | ---: |
+| Heading of motion relative to the bow just after the second press | 12.4° | 21.4° |
+| Heading of motion after another 0.5 s with boost held, in a clear lane | 5.9° | 16.6° |
+| Falling pass at x = 6.65 m and z = 28 m | Miss | Contact |
+
+In open-water Football the [contact solver](../src/football.js) uses the rail angle at impact for 80% of the directional tilt and retains 20% from the launch. Approach speed and the point of contact shape the final cut. Pitching the bow down can drive the ball down. Volley uses the same tilt blend to place the return across the net. The [contact tests](../tests/hull-contact.test.js) cover mirrored shots, glancing contacts, reach, speed limits and simultaneous challenges.
+
 ## Getting the landing right
 
 The oval shows the hull's current tilt. The center is level. The percentage tells you how close you are to the rim. The rim combines a **62° sideways** limit and a **78° fore-and-aft** limit. A diagonal landing can reach it before either angle reaches its individual limit. For example, 50° of bank and 50° of pitch together put the dot beyond the safe area.
@@ -58,7 +76,9 @@ These values come from the [craft profile](../src/craft-stats.js), [takeoff logi
 | Held jump | 56 m/s² of upward thrust for up to 0.25 s, with 22 m/s² of gravity |
 | Timed crest | 0.10 s window on either side of the crossing, with lower sustained thrust after a successful jump |
 | Super Jump | An extra 3.4 m/s at takeoff, once within eight seconds of activation |
-| Second press | 8.6 m/s of lift for a centered flip or the same impulse along the deck normal. Upward speed is capped at 17 m/s after the press. |
+| Second press | 8.6 m/s of lift for a centered flip. Both styles cap upward speed at 17 m/s after the press. |
+| Hull thrust | 11.4 m/s along the deck normal, plus up to 3.8 m/s from tilt and 4.4 m/s from carrying speed into a tilted launch. |
+| Jet under Hull thrust | Lateral damping of 0.48 per second under boost, compared with 1.95 in ordinary flight. The horizontal speed budget still applies. |
 | Full directional flip | 11.2 m/s horizontal impulse before speed limiting, with 12% more under boost |
 | Air rotation | Maximum commanded rates of 4.8 rad/s in roll and 4.1 rad/s in pitch |
 | Reverse | Hold the brake for 0.16 s near rest. Full pressure targets 50% of unboosted forward speed. |
@@ -79,7 +99,9 @@ On flat water in Football at 120 simulation steps per second, with no boost or s
 
 The [aerial tests](../tests/aerial.test.js) check the deck normal against the Three.js pose, the two types of contact, the one-use reward and matching trajectories at 30, 60 and 120 Hz. Run [the browser exercise](../qa/air-control.mjs) with `node qa/air-control.mjs` after building the lab page. It uses a simulated standard gamepad, switches the style through Pause and checks the moving dot.
 
-Two 30-second Chrome 159 runs at 1366 × 768 on an M1 Pro used [the maneuver script](../qa/performance.mjs) to brake into reverse, switch views, boost and use both jumps. Football on Coral Coast averaged 60.0 FPS (95th percentile frame time 18.6 ms, maximum 31.1 ms). Premier on Storm Cape averaged 59.9 FPS (17.8 ms, maximum 41.5 ms). One Premier frame exceeded 33 ms. Longer sessions and Windows hardware remain part of [frame pacing #28](https://github.com/LeonMAG/splash-rush/issues/28).
+In the first air-control trial, two 30-second Chrome 159 runs at 1366 × 768 on an M1 Pro used [the maneuver script](../qa/performance.mjs) to brake into reverse, switch views, boost and use both jumps. Football on Coral Coast averaged 60.0 FPS (95th percentile frame time 18.6 ms, maximum 31.1 ms). Premier on Storm Cape averaged 59.9 FPS (17.8 ms, maximum 41.5 ms). One Premier frame exceeded 33 ms. Longer sessions and Windows hardware remain part of [frame pacing #28](https://github.com/LeonMAG/splash-rush/issues/28).
+
+For the revised Hull thrust, the same two 30-second scenarios averaged 60.0 FPS each. Football recorded an 18.5 ms 95th percentile and a 30.1 ms maximum. Premier recorded 18.7 ms and 27.8 ms respectively. These short runs include both styles and camera switches. They cannot establish sustained frame pacing on other machines.
 
 ## Repeating the comparison
 

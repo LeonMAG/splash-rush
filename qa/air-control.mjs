@@ -77,6 +77,9 @@ try{
   assert.deepEqual(changed,['normal','normal']);
   await snap('settings');
   await page.evaluate(()=>{
+    // Settings rewrites the match preferences, including waves. Isolate
+    // the landing from random storm crests until the final scene.
+    if(lab.match.waves)document.getElementById('opt-waves').click();
     for(const id of ['ok','resume'])document.getElementById(id).click();
   });
   await sample(2);
@@ -85,11 +88,17 @@ try{
   const rocket=await sample(2,0,0,true);
   console.log('Thrust',rocket);
   assert.equal(rocket.used,'normal');
-  assert.ok(rocket.vx-bank.vx>5&&rocket.vy>bank.vy);
+  assert.ok(rocket.vx-bank.vx>10&&rocket.vy>bank.vy);
   assert.deepEqual(rocket.direction,[0,0]);
   assert.ok(rocket.percent>70);
   await snap('normal');
-  await sample(100);
+  const drift=await sample(12);
+  assert.ok(drift.roll>rocket.roll&&drift.vx>9);
+  const corrected=await sample(14,-1,0,false,true);
+  assert.ok(corrected.roll<drift.roll-.36&&corrected.vx<drift.vx);
+  const landing=await sample(100);
+  console.log('Landing',landing);
+  assert.ok(!landing.h&&!landing.out&&!landing.used);
   await page.evaluate(()=>{
     const m=lab.match;m.waves=true;m.time=12;m.wave=1;
     Object.assign(m.ps[0],{x:0,z:14,angle:0,vx:0,vz:0});

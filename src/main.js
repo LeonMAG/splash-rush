@@ -318,7 +318,8 @@ function emit(name,id=0,pos){
     }
     if(field.force!==undefined)field.volume*=.47+.62*field.force;
   }
-  if(name!=='loot'||human)sound.event(name,m.premier&&pos===m.ps[id]?id%2:id,field);
+  const soundName=name==='dodge'&&pos?.dodgeStyle==='normal'?'hullThrust':name;
+  if(name!=='loot'||human)sound.event(soundName,m.premier&&pos===m.ps[id]?id%2:id,field);
   view.event(name,id,pos,field?.volume??1,field?.force);
   if(m.open){
     const who=id===0||m.local&&id===1;

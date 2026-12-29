@@ -23,6 +23,7 @@ The game starts in English. Settings also offers Spanish, French, Portuguese, Ge
 
 ## Recent milestones
 
+- **[SR-18 Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball&jump=normal)** carries a banked jump across the flight path of the ball. Counter the roll to change the shot and land level. [See the same pass with the earlier controls](docs/air-control.md#cutting-across-a-pass).
 - **[SR-18 air control](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip)** lets you aim a second jump with the right stick or **IJKL**. Try a backward scoop in Volley, steer a boosted jump across a wave and level the hull before landing. [Compare both jump styles](docs/air-control.md).
 - **[SR-18 camera turns and reverse](https://splashrush.vercel.app/sr18-v7/?ride=manual&camera=ball)** let you watch a pass behind you and back up to intercept. Switch views with **Y** or **C**. Hold the brake through a stop to reverse. [Try the maneuver](docs/ball-camera.md#switching-views-and-backing-up).
 - **[SR-18 ball camera](https://splashrush.vercel.app/sr18-v6/?ride=manual&camera=ball)** follows passes over your shoulder in Football, Premier, Reef and Volley. Press **Y** on a standard gamepad or **C** on the keyboard to switch back to the rider. [Try both views](docs/ball-camera.md).

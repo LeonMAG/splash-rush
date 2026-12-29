@@ -100,8 +100,17 @@ export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
   }
   if(!p.reversing)next*=exp(-brakeDrag*dt);
   const waterDrag=helm?(thrust?6.6:4.7):(thrust?4.8:1.65);
-  const slip=side*exp(-dt*(brakeDrag+grip*(wet?waterDrag:p.boost?1.95:.18)));
+  // During a deck launch keep the tangential drift when the jet fires.
+  // Limit total speed, so rotating the bars cannot stack sideways thrust.
+  const drifting=p.dodgeStyle==='normal'&&p.y>0;
+  const jetDrag=drifting?stats.hullJetDrag:1.95;
+  const slip=side*exp(-dt*(brakeDrag+grip*(wet?waterDrag:p.boost?jetDrag:.18)));
   p.vx=u*next+v*slip;p.vz=v*next-u*slip;
+  if(drifting){
+    const limit=max(hypot(forward,side),(p.overdrive>0?stats.overdriveSpeed:stats.boostSpeed)*1.12);
+    const speed=hypot(next,slip);
+    if(speed>limit){p.vx*=limit/speed;p.vz*=limit/speed;}
+  }
   if(!thrust&&!p.reversing&&!p.kickTime&&hypot(next,slip)<.12)p.vx=p.vz=0;
 }
 

@@ -429,6 +429,14 @@ export function createSound() {
         tone(local(),t,'triangle',128*vary,43,.16,.17,.002);
         wash(fx,t,1900,420,.15,.155,.003);
         break;
+      case 'hullThrust': {
+        // A short pressure pulse followed by spray dispersing into air.
+        const out=local();
+        tone(out,t,'sine',156*vary,44,.235,.17,.002,.29);
+        wash(out,t,1280,260,.32,.115,.002,.68);
+        wash(out,t+.012,5200,1100,.22,.26,.022,.86);
+        break;
+      }
       case 'fan':
       case 'use':
       case 'dodge':
