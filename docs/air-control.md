@@ -1,6 +1,8 @@
 # Aiming a jump with the SR-18
 
-[Play the default flip](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) · [Previous trial](https://splashrush.vercel.app/sr18-v9/?ride=manual&jump=normal) · [All controls](how-to-play.md#sr-18-trial-controls)
+This exercise uses the [Classic controller layout](how-to-play.md#main-game-controls). The linked builds preserve its original inputs.
+
+[Play the default flip](https://splashrush.vercel.app/sr18-v10/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18-v10/?ride=manual&jump=normal) · [Previous trial](https://splashrush.vercel.app/sr18-v9/?ride=manual&jump=normal) · [All controls](how-to-play.md#sr-18-trial-controls)
 
 Start a solo Football match on Emerald Lake with **Handlebars**. Hold jump for a quarter second, release, then press again while the craft is rising. On the first attempt, leave the right stick centered. On the next, push it to the right as you press jump again. You can now reach a pass beside you while keeping the bow pointed upfield.
 
@@ -21,7 +23,7 @@ On open water, move your weight into a turn to carry speed. The hull resists tip
 
 ## One jump or two
 
-[Try the roll in chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase&jump=normal) · [Compare the previous controls](https://splashrush.vercel.app/sr18-v9/?ride=manual&camera=chase&jump=normal)
+[Try the roll in chase cam](https://splashrush.vercel.app/sr18-v10/?ride=manual&camera=chase&jump=normal) · [Compare the previous controls](https://splashrush.vercel.app/sr18-v9/?ride=manual&camera=chase&jump=normal)
 
 1. Hold the right stick partway to the right for half a second on calm water. The hull settles into a bank. Hold **A** for a quarter second and move the stick fully right. Release **A** while keeping the stick over. As the hull comes back around, center the stick just before it reaches level.
 2. Repeat that launch and tap **A** again just after releasing it. Keep the stick over until the deck comes back around. With Hull thrust, pressing while the deck is already upside down can shorten the flight sharply.

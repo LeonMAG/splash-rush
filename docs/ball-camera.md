@@ -1,6 +1,8 @@
 # Keeping a pass in sight
 
-[Ball cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball) · [Chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase) · [First ball cam](https://splashrush.vercel.app/sr18-v6/) · [First reverse trial](https://splashrush.vercel.app/sr18-v7/) · [Controls](how-to-play.md#sr-18-trial-controls)
+This exercise uses the [Classic controller layout](how-to-play.md#main-game-controls). The linked builds preserve its original inputs.
+
+[Ball cam](https://splashrush.vercel.app/sr18-v10/?ride=manual&camera=ball) · [Chase cam](https://splashrush.vercel.app/sr18-v10/?ride=manual&camera=chase) · [First ball cam](https://splashrush.vercel.app/sr18-v6/) · [First reverse trial](https://splashrush.vercel.app/sr18-v7/) · [Controls](how-to-play.md#sr-18-trial-controls)
 
 A pass can go over your shoulder before you have time to turn. In ball cam you can see it heading for your goal and decide when to brake, jump or start the turn. The handlebars keep the same reference throughout. If you see the rider coming toward you, the rider's left is screen right.
 

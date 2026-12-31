@@ -178,15 +178,23 @@ kbd{font:800 .85em Archivo;color:#fff;min-width:1.8em;padding:.32em .45em;margin
 @media(max-height:500px){#radar{width:3.85em}}
 #pads{position:relative}
 #padCount{position:absolute;right:-.26em;top:-.26em;min-width:1.55em;border-radius:1em;font-size:.62em;background:var(--acid);color:var(--navy);line-height:1.55}
+#modal:has(#opt-controller) .option{min-height:2.95em}
+#modal:has(#padFields){width:min(94vw,540px)}
+#padProfile{margin-bottom:.75em}
 #padName{font-weight:850;color:var(--ice);overflow-wrap:anywhere}
 #padLive:not(:empty){font:600 .79em/1.6 monospace;color:#d4fcff;background:#031437;border-radius:.65em;padding:.65em;margin-bottom:.9em}
-#padFields{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
+#padFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45em}
+#padFields button{min-width:0;overflow-wrap:anywhere}
+#padLive{overflow-wrap:anywhere}
+@media(min-width:800px){
+  #modal:has(#padProfile){width:min(94vw,800px)}
+  #modal:has(#padProfile) #padFields{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .padBind{flex-direction:column;align-items:flex-start;gap:.26em;background:#173880;padding:.62em .85em;border:1px solid #97cfff55;border-radius:.6em;font-size:.91em}
 .padBind b{color:var(--ice);font-size:.87em}
 .padBind.lit,.padBind.listen{background:var(--acid);color:var(--ink)}
 .padBind.lit b,.padBind.listen b{color:var(--ink)}
 .padActions{display:flex;gap:.6em}
-#modal:has(#padFields){width:min(94vw,540px)}
 #modal:has(#padFields) .sheet{padding:1.35em 1.65em}
 #modal:has(#padFields) h2{margin-bottom:.4em}
 #body #padHint{margin:.65em 0}

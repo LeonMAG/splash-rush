@@ -1,11 +1,12 @@
 import {t} from './i18n.js';
-import {brakeLabel,defaultDriveLabels} from './pads.js';
+import {controllerNames} from './controller-options.js';
+import {brakeLabel,defaultDriveLabels,labels} from './pads.js';
 import {attitude} from './balance.js';
 
 export const brakeKeys='<span>'+brakeLabel+'</span><span><kbd>B</kbd></span><span><kbd>N</kbd></span>';
 export const crestWin=t('Perfect crest!','¡Cresta perfecta!','Crête parfaite !','Crista perfeita!','Perfekter Absprung!','Точно на гребне!','完美踏浪！','波に乗った！','완벽한 파도 점프!','قفزة مثالية!');
 export const crestKick=t('Landing boost!','¡Turbo al caer!','Turbo à la réception !','Turbo na queda!','Landeboost!','Турбо при посадке!','落水加速！','着水ブースト！','착수 터보!','تسارع الهبوط!');
-export const padGuide=defaultDriveLabels+'<br>'+t(
+const jumpTip=t(
   'Hold jump to go higher. Boost in the air to fly farther.',
   'Mantén pulsado el salto para ganar altura. Usa el turbo en el aire para llegar más lejos.',
   'Maintiens le saut pour monter plus haut. Utilise le turbo en vol pour aller plus loin.',
@@ -17,6 +18,53 @@ export const padGuide=defaultDriveLabels+'<br>'+t(
   '점프를 길게 눌러 높이 뛰고 공중에서 터보로 더 멀리 날아가세요.',
   'اضغط مطولًا على زر القفز لقفزة أعلى واستخدم التوربو في الهواء لقطع مسافة أكبر.'
 );
+const classicSticks=t(
+  'Steer with the left stick and shift your weight with the right.',
+  'Dirige la moto con el stick izquierdo e inclínate con el derecho.',
+  'Dirige avec le stick gauche et penche-toi avec le droit.',
+  'Use o analógico esquerdo para dirigir e o direito para se inclinar.',
+  'Lenke mit dem linken Stick und verlagere dein Gewicht mit dem rechten.',
+  'Левый стик управляет рулём, правый — наклоном.',
+  '左摇杆转向，右摇杆控制倾斜。','左スティックで操縦し、右スティックで体重移動します。',
+  '왼쪽 스틱으로 조향하고 오른쪽 스틱으로 기울이세요.','وجّه بالعصا اليسرى ومِل بالعصا اليمنى.'
+);
+const speedStick=t(
+  'Push the right stick up to accelerate and down to brake. Keep holding down to reverse.',
+  'Stick derecho arriba para acelerar y abajo para frenar. Mantenlo abajo para dar marcha atrás.',
+  'Stick droit vers le haut pour accélérer, vers le bas pour freiner. Maintiens-le en bas pour reculer.',
+  'Analógico direito para cima para acelerar e para baixo para frear. Mantenha para baixo para dar ré.',
+  'Rechter Stick nach oben zum Gasgeben, nach unten zum Bremsen. Zum Rückwärtsfahren unten halten.',
+  'Правый стик вверх — газ, вниз — тормоз. Удерживай вниз для заднего хода.',
+  '右摇杆上推加速，下拉刹车。持续下拉可倒车。',
+  '右スティックを上に倒すと加速、下でブレーキ。下に倒し続けると後退します。',
+  '오른쪽 스틱을 위로 밀면 가속하고 아래로 당기면 제동해요. 아래로 계속 당기면 후진해요.',
+  'حرّك العصا اليمنى لأعلى للتسارع ولأسفل للفرملة. أبقها لأسفل للرجوع إلى الخلف.'
+);
+const leftStick=t(
+  'Steer with the left stick. Move it up or down to pitch the bow. In map steering or local play, use the D-pad for pitch.',
+  'Gira con el stick izquierdo. Muévelo arriba o abajo para inclinar la proa. En el modo Por mapa o en multijugador local, inclínala con la cruceta.',
+  'Dirige avec le stick gauche. Monte-le ou baisse-le pour incliner la proue. Sur la carte ou en multijoueur local, incline la proue avec la croix.',
+  'Vire com o analógico esquerdo. Mova-o para cima ou para baixo para inclinar a proa. No mapa ou no jogo local, incline a proa com o direcional.',
+  'Lenke mit dem linken Stick. Bewege ihn nach oben oder unten, um den Bug zu neigen. Bei Kartensteuerung oder im lokalen Mehrspielermodus neigst du den Bug mit dem Steuerkreuz.',
+  'Левый стик поворачивает руль и движением вверх или вниз наклоняет нос. При управлении по карте или игре вдвоём наклоняй нос крестовиной.',
+  '左摇杆转向，上下推可调节艇首俯仰。地图操控或本地双人模式下，使用方向键调节俯仰。',
+  '左スティックの左右で操縦し、上下で船首を傾けます。マップ基準や対戦時は方向ボタンの上下で船首を傾けます。',
+  '왼쪽 스틱으로 조향하고 위아래로 움직여 뱃머리를 기울이세요. 지도 기준 조작이나 로컬 대전에서는 방향 패드로 뱃머리를 기울이세요.',
+  'وجّه بالعصا اليسرى وحرّكها لأعلى أو لأسفل لإمالة المقدمة. في وضع الخريطة أو اللعب المحلي استخدم أزرار الاتجاهات لإمالة المقدمة.'
+);
+export function padGuide(profile='xbox'){
+  const title='<strong>'+controllerNames[profile]+'</strong> · ';
+  if(profile==='classic')return title+[defaultDriveLabels,classicSticks,jumpTip].join('<br>');
+  const pro=profile==='switch';
+  const actions=[
+    [pro?'ZL / ZR':'LT / RT',label],
+    [pro?'R / A':'RB / A',labels.jump.split(' / ')[0]],
+    [pro?'L':'LB',labels.boost],
+    ['X',labels.item]
+  ];
+  const buttons=actions.map(([key,name])=>'<kbd>'+key+'</kbd> '+name).join(' · ');
+  return title+[buttons,speedStick,leftStick,jumpTip].join('<br>');
+}
 const timing=t(
   'Jump at the crest for a burst of speed when you land.',
   'Salta justo en la cresta para ganar un impulso al caer.',
@@ -28,38 +76,39 @@ const timing=t(
 );
 const label=t('Balance','Equilibrio','Équilibre','Equilíbrio','Balance','Баланс','平衡','バランス','균형','التوازن');
 export const warning=t('Wave! Lean into it','¡Ola! Inclínate hacia ella','Vague ! Penche-toi vers elle','Onda! Incline-se contra ela','Welle! Gegenlehnen','Волна! Наклонись навстречу','来浪了！迎浪侧倾','波に向かって体を傾けよう','파도 쪽으로 기울이세요','موجة! مِل نحوها');
-const hint=t('Left stick to steer · Right stick to balance','Stick izquierdo para dirigir · Derecho para equilibrar','Dirige avec le stick gauche · Équilibre avec le droit','Esquerdo para dirigir · Direito para equilibrar','Links lenken · Rechts ausbalancieren','Левый стик — руль · Правый — баланс','左摇杆转向 · 右摇杆平衡','左スティックで操縦 · 右でバランス','왼쪽 스틱으로 조향 · 오른쪽으로 균형','اليسرى للتوجيه · اليمنى للتوازن');
+const hint=t('Lean into the wave','Inclínate hacia la ola','Penche-toi vers la vague','Incline-se na direção da onda','Lehne dich in die Welle','Наклонись навстречу волне','迎浪侧倾','波に向かって体を傾けよう','파도 쪽으로 기울이세요','مِل نحو الموجة');
 const mobile=t('Slide to lean against the wave','Desliza para contrarrestar la ola','Glisse pour contrer la vague','Deslize para equilibrar','Wischen zum Ausgleichen','Сдвинь ползунок навстречу волне','滑动抵消浪的冲击','スライドで波に対抗','밀어서 균형 잡기','حرّك المؤشر لمقاومة الموج');
-export function balanceHint(touch,local){
-  return touch?mobile:hint+' · Z / X'+(local?' · J / K':'');
+export function balanceHint(touch,local,a,b){
+  if(touch&&!a)return mobile;
+  return hint+' · '+(a||'Z / X')+(local?' · '+(b||'J / K'):'');
 }
 const carve=t('Carve','Trazada','Virage','Curva','Kurve','Вираж','压弯','旋回','선회','انعطاف');
 const exposed=t('Exposed','En riesgo','Exposé','Em risco','Offen','Риск','易翻','不安定','불안정','خطر');
 const recover=t('Lean','Inclínate','Penche','Incline','Lehnen','Наклон','倾斜','傾けて','기울이기','مِل');
 const saved=t('Recovered!','¡Salvada!','Rétabli !','Salvou!','Abgefangen!','Спасено!','稳住了！','復帰！','회복 성공!','استعدت التوازن!');
 const carving=t(
-  'Lean into a fast turn to keep speed. Amber means a side hit or wave can tip you. Follow the arrow with the right stick to recover.',
-  'Inclínate hacia dentro de la curva para conservar velocidad. En ámbar eres vulnerable a golpes y olas laterales. Mueve el stick derecho hacia la flecha para recuperarte.',
-  'Penche-toi dans le virage pour garder ta vitesse. En orange, les chocs et vagues de côté peuvent te renverser. Suis la flèche avec le stick droit.',
-  'Incline para dentro da curva para manter a velocidade. Em laranja, pancadas e ondas laterais podem virar o jet. Siga a seta com o analógico direito.',
-  'Lehne dich in die Kurve, um das Tempo zu halten. Bei Orange können Seitenstöße und Wellen dich kippen. Bewege den rechten Stick in Pfeilrichtung.',
-  'Наклоняйся внутрь поворота, чтобы не терять скорость. Оранжевый цвет предупреждает о риске боковых ударов и волн. Двигай правый стик по стрелке.',
-  '向弯道内侧倾斜以保持速度。橙色表示侧面撞击和海浪可能让你翻船。按箭头方向推动右摇杆来恢复平衡。',
-  'カーブの内側に傾くと速度を保てます。オレンジ色の時は横波や衝突で転覆しやすくなります。矢印の方向に右スティックを倒して立て直しましょう。',
-  '커브 안쪽으로 기울여 속도를 유지하세요. 주황색일 때는 옆에서 오는 파도나 충돌에 취약합니다. 화살표 방향으로 오른쪽 스틱을 밀어 균형을 잡으세요.',
-  'مِل نحو داخل المنعطف للحفاظ على سرعتك. يشير البرتقالي إلى خطر الصدمات والأمواج الجانبية. حرّك العصا اليمنى باتجاه السهم لاستعادة التوازن.'
+  'Lean into a fast turn to keep speed. Amber means a side hit or wave can tip you. Lean in the direction of the arrow to recover.',
+  'Inclínate hacia dentro de la curva para conservar velocidad. En ámbar eres vulnerable a golpes y olas laterales. Inclínate hacia donde apunta la flecha para recuperarte.',
+  'Penche-toi dans le virage pour garder ta vitesse. En orange, les chocs et vagues de côté peuvent te renverser. Penche-toi dans le sens de la flèche.',
+  'Incline para dentro da curva para manter a velocidade. Em laranja, pancadas e ondas laterais podem virar o jet. Incline-se na direção da seta.',
+  'Lehne dich in die Kurve, um das Tempo zu halten. Bei Orange können Seitenstöße und Wellen dich kippen. Lehne dich in Pfeilrichtung.',
+  'Наклоняйся внутрь поворота, чтобы не терять скорость. Оранжевый цвет предупреждает о риске боковых ударов и волн. Наклонись в сторону стрелки.',
+  '向弯道内侧倾斜以保持速度。橙色表示侧面撞击和海浪可能让你翻船。向箭头所指的方向倾斜来恢复平衡。',
+  'カーブの内側に傾くと速度を保てます。オレンジ色の時は横波や衝突で転覆しやすくなります。矢印の方向に体を傾けて立て直しましょう。',
+  '커브 안쪽으로 기울여 속도를 유지하세요. 주황색일 때는 옆에서 오는 파도나 충돌에 취약합니다. 화살표 방향으로 기울여 균형을 잡으세요.',
+  'مِل نحو داخل المنعطف للحفاظ على سرعتك. يشير البرتقالي إلى خطر الصدمات والأمواج الجانبية. مِل باتجاه السهم لاستعادة التوازن.'
 );
 const manual=t(
-  'Keep the dot near the center. Landing on the rim can throw you off. Release the stick early to level out.',
-  'Mantén el punto cerca del centro. Si aterrizas en el borde, puedes caer al agua. Suelta el stick con tiempo para nivelarte.',
-  'Garde le point au centre. Atterrir sur le bord peut te faire tomber. Relâche le stick assez tôt pour te stabiliser.',
-  'Mantenha o ponto no centro. Pousar na borda pode derrubar você. Solte o analógico com antecedência para se nivelar.',
-  'Halte den Punkt mittig. Landest du am Rand, kannst du stürzen. Lass den Stick rechtzeitig los.',
-  'Держи точку ближе к центру. При посадке на краю можно упасть. Заранее отпусти стик, чтобы выровняться.',
-  '让圆点靠近中心。落水时若在边缘可能翻船，提前松开摇杆以恢复平衡。',
-  '点を中央に保とう。端で着水すると転覆の危険。早めにスティックを離して水平に戻そう。',
-  '점을 중앙에 두세요. 가장자리에서 착수하면 전복될 수 있어요. 미리 스틱을 놓아 수평을 맞추세요.',
-  'أبق النقطة قرب الوسط. قد تسقط إذا هبطت عند الحافة. اترك العصا مبكرًا لاستعادة توازنك.'
+  'Keep the dot near the center. Landing on the rim can throw you off. Release the lean controls early to level out.',
+  'Mantén el punto cerca del centro. Si aterrizas en el borde, puedes caer al agua. Deja de inclinarte con tiempo para nivelarte.',
+  'Garde le point au centre. Atterrir sur le bord peut te faire tomber. Relâche les commandes d’inclinaison assez tôt pour te stabiliser.',
+  'Mantenha o ponto no centro. Pousar na borda pode derrubar você. Solte os controles de inclinação com antecedência para se nivelar.',
+  'Halte den Punkt mittig. Landest du am Rand, kannst du stürzen. Lass die Neigungssteuerung rechtzeitig los.',
+  'Держи точку ближе к центру. При посадке на краю можно упасть. Заранее отпусти управление наклоном, чтобы выровняться.',
+  '让圆点靠近中心。落水时若在边缘可能翻船，提前松开倾斜控制以恢复平衡。',
+  '点を中央に保とう。端で着水すると転覆の危険。早めに傾きの操作をやめて水平に戻そう。',
+  '점을 중앙에 두세요. 가장자리에서 착수하면 전복될 수 있어요. 미리 기울이기를 멈춰 수평을 맞추세요.',
+  'أبق النقطة قرب الوسط. قد تسقط إذا هبطت عند الحافة. اترك أدوات الميل مبكرًا لاستعادة توازنك.'
 );
 export const balanceGuide='<p><strong>'+label+'</strong> · '+hint+'<br>'+carving+'<br>'+manual+' '+timing+'</p>';
 export const leanKeys='<span>'+label+'</span><span><kbd>Z/X · T/G</kbd></span><span><kbd>J/K · U/H</kbd></span>';
@@ -80,7 +129,7 @@ export function balanceRules(rules,maps){
   maps.storm[2]=hint;
 }
 
-// The arrow always means the physical direction of the right stick. Anchor
+// The arrow always shows the direction to lean for recovery. Anchor
 // it below the craft so the player can still see the incoming ball.
 export function makeGauge(el){
   const readout=document.createElement('span');
@@ -106,10 +155,10 @@ export function makeGauge(el){
   el.after(badge);
   const dot=bar.querySelector('em');
   let lastLeft,lastTop,lastRisk,lastState,lastTime,lastAir,lastArrow,speed=-1,lastCue;
-  let lastInverted=false,lastOpacity=1;
-  return (p,m,view)=>{
+  let lastInverted=false,lastOpacity=1,lastKey='';
+  return (p,m,view,leanKey='')=>{
     const kmh=Math.round(3.6*Math.hypot(p.vx,p.vz));
-    const reverse=p.reversing&&m.ride!=='map'&&m.phase==='live'&&!view.replay&&!p.out;
+    const reverse=p.reversing&&m.phase==='live'&&!view.replay&&!p.out;
     if(gear.hidden===!!reverse)gear.hidden=!reverse;
     if(kmh!==speed){
       speed=kmh;number.textContent=kmh;
@@ -117,18 +166,20 @@ export function makeGauge(el){
     }
     const safe=p.shield>0||p.safe>0;
     const active=m.balance&&!p.out&&m.phase==='live'&&!view.replay&&!safe;
-    const cue=active&&!p.y&&m.ride!=='assist'?p.correction:0;
+    // A broadside wave can start and finish a rescue window in midair.
+    // Only forced imbalances set correction, so free rolls stay unobstructed.
+    const cue=active&&m.ride!=='assist'?p.correction:0;
     const save=active&&!cue&&p.saved>0;
     badge.hidden=!cue&&!save;
     if(!badge.hidden){
       const xy=view.riderScreen(p.id);
       badge.style.left=Math.max(16,Math.min(84,xy.x/innerWidth*100))+'%';
       badge.style.top=Math.max(16,Math.min(91,xy.y/innerHeight*100+(m.local?3:6)))+'%';
-      if(lastCue!==cue){
-        lastCue=cue;
+      if(lastCue!==cue||lastKey!==leanKey){
+        lastCue=cue;lastKey=leanKey;
         badge.classList.toggle('saved',!!save);
         badge.classList.toggle('left',cue<0);
-        badge.firstChild.textContent=(m.local?'P'+(p.id+1)+' · ':'')+(save?saved:recover);
+        badge.firstChild.textContent=(m.local?'P'+(p.id+1)+' · ':'')+(save?saved:leanKey||recover);
       }
     }
     const {x,y,risk}=attitude(p);

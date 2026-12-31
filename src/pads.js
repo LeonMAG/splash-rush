@@ -1,8 +1,9 @@
+import {controllerFamily,controllerLayout,controllerNames} from './controller-options.js';
 import {t} from './i18n.js';
 const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
 export const brakeLabel=balance?t("Brake","Freno","Frein","Freio","Bremse","Тормоз","刹车","ブレーキ","브레이크","فرامل"):'';
 // The browser reports logical controls, not the USB or Bluetooth transport.
-const labels={
+export const labels={
   left:t("Left", "Izquierda", "Gauche", "Esquerda", "Links", "Влево", "左", "左", "왼쪽", "يسار"),
   right:t("Right", "Derecha", "Droite", "Direita", "Rechts", "Вправо", "右", "右", "오른쪽", "يمين"),
   up:t("Up", "Arriba", "Haut", "Cima", "Oben", "Вверх", "上", "上", "위", "أعلى"),
@@ -84,15 +85,18 @@ const words={
   count: t("Connected controllers", "Mandos conectados", "Manettes connectées", "Controles conectados", "Verbundene Gamepads", "Подключено геймпадов", "已连接手柄", "接続中", "연결된 컨트롤러", "الأجهزة المتصلة"),
   configure: t("Configure controllers", "Configurar mandos", "Configurer les manettes", "Configurar controles", "Gamepads einrichten", "Настроить геймпады", "设置手柄", "コントローラー設定", "컨트롤러 설정", "إعداد يد التحكم")
 };
-const key=(p,drive=balance)=>(drive?'splash.pad.2.':'splash.pad.1.')+JSON.stringify([p.id,p.mapping,p.axes.length,p.buttons.length]);
+const deviceKey=p=>JSON.stringify([p.id,p.mapping,p.axes.length,p.buttons.length]);
+const key=(p,drive=balance)=>(drive?'splash.pad.2.':'splash.pad.1.')+deviceKey(p);
 const button=(p,i)=>Number(!!p.buttons[i]?.pressed||p.buttons[i]?.value>.45);
 const axis=(p,i)=>Number.isFinite(p.axes[i])?p.axes[i]:0;
-// RT can be the first control that wakes a raw pad. On known layouts,
-// the resting LT still identifies axes 2/5 as triggers and 3 as roll.
+// Either trigger can wake an interleaved raw pad. Keep the alternative
+// RX/RY/LT/RT order when the last two axes both rest at -1.
 function interleavedTriggers(p,type){
   const n=p.axes.length;
-  if(type==='standard'||n<6||axis(p,2)>=-.9)return false;
-  return axis(p,5)<-.9||((n===6||n===8)&&(type==='xbox'||/gamesir|nova lite/i.test(p.id)));
+  if(type==='standard'||n<6)return false;
+  const known=(n===6||n===8)&&(type==='xbox'||/gamesir|nova lite/i.test(p.id));
+  if(axis(p,2)<-.9)return axis(p,5)<-.9||known;
+  return known&&axis(p,5)<-.9&&axis(p,4)>-.9&&(type==='xbox'||axis(p,2)>.45);
 }
 // A six-axis raw Sony pad may connect with one trigger already held.
 // Other devices with RX/RY followed by LT/RT can connect with R held up.
@@ -143,9 +147,8 @@ function driveBindings(p,type,map){
   }
 }
 export function preset(p,drive=balance){
-  const standard=p.mapping==='standard',id=p.id||'';
-  const type=standard?'standard':/dualshock|dualsense|wireless controller|054c|playstation/i.test(id)?'ps':
-    /pro controller|switch|joy-con|057e/i.test(id)?'ns':/xinput|xbox|045e/i.test(id)?'xbox':'raw';
+  const standard=p.mapping==='standard';
+  const type=standard?'standard':controllerFamily(p);
   const sony=type==='ps',ns=type==='ns';
   const map={left:['-0'],right:['+0'],up:['-1'],down:['+1'],
     jump:[sony?'b1':'b0'],back:[sony?'b2':'b1'],pause:[p.buttons.length>9?'b9':'b7'],
@@ -173,6 +176,32 @@ export function preset(p,drive=balance){
   }
   return {type,map};
 }
+// The steering stick and trigger layout are independent of face lettering.
+// Reuse the detected raw axes, including signed Xbox triggers. Unidentified
+// or incomplete devices keep their learned Classic controls.
+export function controllerPreset(p,choice='auto'){
+  const base=preset(p),{map,type}=base;
+  const layout=balance?controllerLayout(p,choice):'classic';
+  const [,y]=balanceAxes(p,type);
+  if(layout==='classic'||y===undefined||p.buttons.length<8||
+      !map.throttle?.length||!map.brake?.length)return {...base,layout:'classic'};
+  const nintendo=layout==='switch';
+  map.jump=['b5',nintendo?'b1':'b0'];
+  map.back=[nintendo?'b0':'b1'];
+  map.item=[nintendo?'b3':'b2'];
+  map.camera=[nintendo?'b2':'b3'];
+  if(p.buttons.length===8&&map.pause.includes('b3'))map.pause=[];
+  const triggers=[map.brake[0],map.throttle[0]];
+  map.leanLeft=map.brake;
+  map.leanRight=map.throttle;
+  map.throttle=['-'+y];map.brake=['+'+y];
+  // In map steering the left stick points on the field. Reserve the
+  // vertical D-pad for pitch there. Each direction remains rebindable.
+  map.up=map.up.slice(1);map.down=map.down.slice(1);
+  map.leanForward=['-1'];map.leanBack=['+1'];
+  return {...base,layout,speedAxis:y,triggers};
+}
+
 function strength(p,s,analog=false){
   if(typeof s!=='string')return 0;
   if(s[0]==='b'){
@@ -202,17 +231,20 @@ function helmPressure(v){
 function balancePressure(v){
   return Math.abs(v)<=.19?0:Math.sign(v)*(Math.abs(v)-.19)/.81;
 }
-export function decode(p,map){
+export function decode(p,map,layout='classic'){
+  const split=layout!=='classic';
   function value(k,analog=false){
     let result=0;
     if(!map[k])return 0;
     for(const code of map[k])result=Math.max(result,strength(p,code,analog));
     return result;
   }
-  const x=value('right')-value('left'),z=value('down')-value('up');
+  const x=value('right')-value('left');
+  const z=split?value('leanBack')-value('leanForward'):value('down')-value('up');
   // Remap the dead zone continuously so a small correction never starts
   // with a sudden 19% shove. Keep the existing steering curve intact.
-  const lean=balance?balancePressure(value('leanRight',true)-value('leanLeft',true)):0;
+  const roll=balance?value('leanRight',true)-value('leanLeft',true):0;
+  const lean=split?Math.sign(roll)*helmPressure(Math.abs(roll)):balancePressure(roll);
   const cmd={x,z,lean,jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
   // Read calibrated travel before the legacy directional threshold. Keep
   // x/z unchanged for map steering and menu navigation.
@@ -223,11 +255,29 @@ export function decode(p,map){
   if(balance&&map.throttle&&map.brake){
     if(map.throttle.length)cmd.throttle=value('throttle',true);
     cmd.brake=value('brake',true);
+    if(split){
+      // A centered stick can drift. Never engage reverse on a resting pad.
+      // A deliberately unbound throttle must not fall back to bow pitch.
+      cmd.throttle=helmPressure(cmd.throttle||0);
+      cmd.brake=helmPressure(cmd.brake);
+      cmd.stickBrake=cmd.brake>0;
+      cmd.mapTrim=balancePressure(value('up',true)-value('down',true));
+    }
   }
   return cmd;
 }
-function profile(p){
-  const base=preset(p);
+function profile(p,choice){
+  const base=controllerPreset(p,choice);
+  const id=base.layout==='classic'?key(p):'splash.pad.3.'+base.layout+'.'+deviceKey(p);
+  if(base.layout!=='classic'){
+    try{
+      const saved=JSON.parse(localStorage.getItem(id));
+      for(const k of Object.keys(labels)){
+        if(Array.isArray(saved?.[k])&&saved[k].every(s=>typeof s==='string'))base.map[k]=saved[k];
+      }
+    }catch{}
+    return {...base,id,device:key(p),index:p.index};
+  }
   try{
     // Keep trial mappings separate so playing a previous release never
     // overwrites a custom layout. Earlier saves included *all* defaults.
@@ -274,7 +324,7 @@ function profile(p){
       if(!balance&&saved&&!saved.item&&Object.entries(saved).some(([k,v])=>k!=='item'&&v?.includes?.('b4')))base.map.item=[];
     }
   }catch{}
-  return {...base,id:key(p),index:p.index};
+  return {...base,id,device:key(p),index:p.index};
 }
 const faceLabels=balance?{
   ps:['□','×','○','△','L1','R1','L2','R2'],
@@ -283,10 +333,24 @@ const faceLabels=balance?{
   xbox:['A','B','X','Y','LB','RB','LT','RT']
 }:null;
 function describe(s,slot){
+  if(slot.layout!=='classic'){
+    const face=slot.layout==='switch'?faceLabels.ns:faceLabels.xbox;
+    const trigger=slot.triggers.indexOf(s);
+    if(trigger>=0)return face[6+trigger];
+    if(s[0]==='b'&&+s.slice(1)<8)return face[+s.slice(1)];
+    const code=s.split('/')[0],axis=+code.slice(1);
+    if(/^[+-]/.test(code)){
+      if(axis===slot.speedAxis)return code[0]==='-'?'RS ↑':'RS ↓';
+      if(axis===1)return code[0]==='-'?'LS ↑':'LS ↓';
+      if(axis===0)return code[0]==='-'?'LS ←':'LS →';
+    }
+    if(/^b1[2-5]$/.test(code))return words.dpad+' '+['↑','↓','←','→'][axis-12];
+    if(code==='b9')return slot.layout==='switch'?'+':'☰';
+  }
   if(s[0]==='b'){
     const i=+s.slice(1);
     if(balance&&i<8&&(slot.type==='standard'||i<6||slot.raw.buttons.length>9)){
-      const ps=slot.type==='standard'&&/dualshock|dualsense|wireless controller|054c|playstation/i.test(slot.raw.id);
+      const ps=slot.type==='standard'&&controllerFamily(slot.raw)==='ps';
       return (ps?faceLabels.psStandard:faceLabels[slot.type]||faceLabels.xbox)[i];
     }
     return 'B'+s.slice(1);
@@ -294,12 +358,18 @@ function describe(s,slot){
   if(s[0]==='h')return words.dpad;
   return words.axis+s.slice(1).split('/')[0]+s[0];
 }
-export function gamepads($,onKey,unlock){
+const mapLabel=t('Map','Mapa','Carte','Mapa','Karte','Карта','地图','マップ','맵','الخريطة');
+const leanLabel=t('Lean','Inclinar','Incliner','Inclinar','Neigen','Наклон','倾斜','傾き','기울기','ميل');
+const splitActions=['left','right','throttle','brake','leanLeft','leanRight','leanForward','leanBack',
+  'jump','boost','item','camera','pause','back','up','down'];
+export function gamepads($,onKey,unlock,choice='auto'){
   let slots=[],old={},reconnect=false,selected=0,learn=null,active=null,blocked=false;
   addEventListener('gamepaddisconnected',()=>{reconnect=true;});
   function save(slot){
     try{localStorage.setItem(slot.id,JSON.stringify(slot.map));}catch{}
-    for(const other of slots)if(other.id===slot.id)other.map=slot.map;
+    for(const other of slots)if(other.id===slot.id){
+      other.map=slot.map;other.tip=other.leanHint='';
+    }
   }
   function render(slot){
     active=slot;learn=null;
@@ -309,10 +379,12 @@ export function gamepads($,onKey,unlock){
     $('padNext').textContent=words.next+' · '+(selected+1)+'/'+slots.length;
     $('padReset').hidden=!slot;
     $('padLive').textContent='';
-    $('padName').textContent=slot?words.player+(selected+1)+' · '+slot.raw.id:words.disconnected;
+    $('padName').textContent=slot?words.player+(selected+1)+' · '+(balance?controllerNames[slot.layout]+' · ':'')+slot.raw.id:words.disconnected;
     $('padHint').textContent=!slot?(blocked?words.blocked:words.connect):words.bind;
     if(!slot)return;
-    for(const [k,name] of Object.entries(labels)){
+    for(const k of slot.layout==='classic'?Object.keys(labels):splitActions){
+      const name=slot.layout!=='classic'&&(k==='up'||k==='down')?
+        mapLabel+' · '+labels[k==='up'?'leanForward':'leanBack']:labels[k];
       const b=document.createElement('button');b.className='padBind';b.id='bind-'+k;
       const title=document.createElement('span'),value=document.createElement('b');
       title.textContent=name;value.textContent=slot.map[k].filter(s=>s[0]!=='b'||+s.slice(1)<slot.raw.buttons.length).map(s=>describe(s,slot)).join(' · ')||words.assign;
@@ -324,7 +396,7 @@ export function gamepads($,onKey,unlock){
         $('padHint').textContent=name+' · '+words.listen;
       };
     }
-    $('padReset').onclick=()=>{slot.map=preset(slot.raw).map;save(slot);render(slot);};
+    $('padReset').onclick=()=>{slot.map=controllerPreset(slot.raw,choice).map;save(slot);render(slot);};
     $('padNext').onclick=()=>{selected=(selected+1)%slots.length;render(slots[selected]);};
   }
   function panel(slot){
@@ -351,7 +423,7 @@ export function gamepads($,onKey,unlock){
         $('padHint').textContent=labels[k]+' · '+describe(input,slot)+' · '+words.assigned;
       }
     }
-    const raw=p.buttons.map((_,i)=>button(p,i)?'B'+i:'').filter(Boolean);
+    const raw=p.buttons.map((_,i)=>button(p,i)?describe('b'+i,slot):'').filter(Boolean);
     const pedals=balance?' · '+[labels.throttle+' '+Math.round((slot.cmd.throttle||0)*100)+'%',labels.brake+' '+Math.round(slot.cmd.brake*100)+'%'].join(' · '):'';
     const live=names[slot.type]+pedals+' · '+(raw.join(' ')||words.idle)+' · '+p.axes.map((n,i)=>words.axis+i+' '+n.toFixed(2)).join('  ');
     if($('padLive').textContent!==live)$('padLive').textContent=live;
@@ -361,8 +433,9 @@ export function gamepads($,onKey,unlock){
     let list=[];
     try{blocked=!navigator.getGamepads;list=Array.from(navigator.getGamepads?.()||[]).filter(p=>p&&p.connected!==false&&(p.buttons.length||p.axes.length));}catch{blocked=true;}
     const next=list.map(p=>{
-      const slot=slots.find(s=>s.index===p.index&&s.id===key(p))||profile(p);
-      const cmd=decode(p,slot.map);
+      const device=key(p);
+      const slot=slots.find(s=>s.index===p.index&&s.device===device)||profile(p,choice);
+      const cmd=decode(p,slot.map,slot.layout);
       if(balance){
         // High-refresh displays can observe a complete tap before the next
         // fixed step. Hold its edge for exactly one step, just like Space.
@@ -375,28 +448,42 @@ export function gamepads($,onKey,unlock){
     const badge=$('padCount'),n=slots.length;
     if(badge.textContent!==String(n)){badge.textContent=n;badge.hidden=!n;$('pads').setAttribute('aria-label',n?words.count+' · '+n:words.configure);}
     const p=slots[0]?.cmd||{};
-    const state={Enter:p.jump,Escape:p.back,KeyP:slots.some(s=>s.cmd.pause),KeyC:p.camera,KeyQ:p.item,KeyE:p.boost,ArrowLeft:p.x<-.62,ArrowRight:p.x>.62,ArrowUp:p.z<-.62,ArrowDown:p.z>.62};
+    const state={Enter:p.jump,Escape:p.back,KeyP:slots.some(s=>s.cmd.pause),KeyC:p.camera,KeyQ:p.item,KeyE:p.boost,ArrowLeft:p.x<-.62,ArrowRight:p.x>.62,ArrowUp:p.z<-.62||p.mapTrim>.62,ArrowDown:p.z>.62||p.mapTrim<-.62};
+    // A reconnected pad can return to neutral while the binding panel
+    // is open. Do not lose the player's first press when leaving it.
+    if(reconnect&&n&&!Object.values(state).some(Boolean)&&!slots.some(s=>s.cmd.jump||s.cmd.boost))reconnect=false;
     if($('modal').open&&$('padFields')){
       if(selected>=n)selected=0;
       const learning=!!learn;
       panel(slots[selected]);
-      if(!learning&&!learn&&state.Escape&&!old.Escape&&active)onKey('Escape',true);
+      if(!reconnect&&!learning&&!learn&&state.Escape&&!old.Escape&&active)onKey('Escape',true);
       old=state;return;
     }
     active=null;learn=null;
-    if(reconnect){
-      old=state;
-      if(n&&!Object.values(state).some(Boolean)&&!slots.some(s=>s.cmd.jump||s.cmd.boost))reconnect=false;
-      return;
-    }
+    if(reconnect){old=state;return;}
     for(const k in state)if(state[k]&&!old[k]){unlock();onKey(k,true);}
     old=state;
   }
   function driveHint(){
     const slot=slots[0];
     if(!balance||!slot||!slot.map.throttle.length)return '';
-    return ['throttle','brake','boost'].filter(k=>slot.map[k].length)
-      .map(k=>describe(slot.map[k][0],slot)+' '+labels[k]).join(' · ');
+    if(slot.tip)return slot.tip;
+    const first=k=>slot.map[k].length?describe(slot.map[k][0],slot):'';
+    const split=slot.layout!=='classic';
+    const speed=split&&first('throttle')==='RS ↑'&&first('brake')==='RS ↓'?'RS ↕':
+      ['throttle','brake'].filter(first).map(k=>first(k)+' '+labels[k]).join(' · ');
+    const tilt=split?[first('leanLeft'),first('leanRight')].filter(Boolean).join('/'):'RS';
+    slot.tip=[speed,tilt&&tilt+' '+leanLabel,first('jump')&&first('jump')+' '+labels.jump.split(' / ')[0],
+      first('boost')&&first('boost')+' '+labels.boost].filter(Boolean).join(' · ');
+    return slot.tip;
+  }
+  function leanKey(i,side,shared){
+    const slot=slots[shared&&slots[1]?1:i];
+    if(!slot)return '';
+    if(slot.layout==='classic')return side?'':'RS ↔';
+    if(!side)return slot.leanHint||=[leanKey(i,-1,shared),leanKey(i,1,shared)].filter(Boolean).join(' / ');
+    const code=slot.map[side<0?'leanLeft':'leanRight'][0];
+    return code?describe(code,slot):'';
   }
   function itemKey(i,shared){
     const slot=slots[i]||(shared?slots[0]:null);
@@ -411,5 +498,13 @@ export function gamepads($,onKey,unlock){
     return {...cmd,jump:cmd.jump||!!slot.jump,item:cmd.item||!!slot.item};
   }
   function endStep(){for(const slot of slots)slot.jump=slot.item=false;}
-  return {poll,itemKey,driveHint,read,endStep,open(){selected=0;render(slots[0]);}};
+  function setController(next){
+    choice=next;
+    slots=[];active=null;learn=null;
+    // A held confirm can become Back when switching face labels.
+    // Wait for release before interpreting any more menu commands.
+    reconnect=true;
+  }
+  const layout=()=>slots[0]?.layout||controllerLayout(null,choice);
+  return {poll,itemKey,leanKey,driveHint,read,endStep,layout,setController,open(){selected=0;render(slots[0]);}};
 }

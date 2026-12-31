@@ -4,15 +4,29 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Keeping both thumbs on the sticks
+
+[Try Xbox](https://splashrush.vercel.app/?pad=xbox&ride=manual&jump=normal&camera=chase) · [Try Switch Pro](https://splashrush.vercel.app/?pad=switch&ride=manual&jump=normal&camera=chase) · [Compare Classic](https://splashrush.vercel.app/?pad=classic&ride=manual&jump=normal&camera=chase) · [Button reference](how-to-play.md#main-game-controls)
+
+A rider using **A** to jump had to move a thumb back to the right stick to correct the landing. The Xbox and Switch Pro profiles put jump on the right shoulder, lean on the triggers and speed on the right stick. Steering and bow pitch share the left stick. On a shared screen, the left stick points the craft around the map and the D-pad controls pitch.
+
+To compare, hold the throttle through a right roll on calm water. Tap jump a second time during the roll, release the lean control just before level and land. Check whether you can correct the roll without letting off the throttle. Repeat with Classic. On a physical controller, check whether you can reach the right shoulder and trigger together. The automated checks use simulated inputs.
+
+[Issue #54](https://github.com/LeonMAG/splash-rush/issues/54) tracks the controls. Settings saves the profile choice under `splashrush.controller`. A `?pad=` link selects a profile for one visit. Classic keeps the previous SR-18 bindings available. Earlier notebook entries use the controls of the linked builds.
+
+The [standard gamepad mapping](https://w3c.github.io/gamepad/#remapping) describes the face buttons by position. The Xbox profile puts A at the bottom, while Switch Pro puts A on the right. A [GameSir Nova Lite](https://gamesir.com/support/manuals/gamesir-nova-lite) can appear as Pro Controller. Choose the profile that matches the button positions you want to use. Controller choice and steering mode are independent.
+
+[The controller exercise](../qa/controller-profiles.mjs) drives the same virtual device with both profiles, including a reconnect, a full turn at speed and a stop into reverse. The [wave test](../qa/balance-match.mjs) checks the recovery prompt during an airborne wobble. Run each with Node after building the SR-18 lab. The [input tests](../tests/controller-profiles.test.js) also cover signed triggers, remapping and two controllers with different layouts. These runs simulate the browser inputs. A physical pad can report different axes, buttons or trigger travel.
+
 ## Turning through 360 degrees
 
-[One jump or two](air-control.md#one-jump-or-two) follows a rightward roll from the waterline to touchdown. Try the [current controls](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase&jump=normal) and the [previous release](https://splashrush.vercel.app/sr18-v9/?ride=manual&camera=chase&jump=normal) with the same approach. [Issue #52](https://github.com/LeonMAG/splash-rush/issues/52) tracks the change.
+[One jump or two](air-control.md#one-jump-or-two) follows a rightward roll from the waterline to touchdown. Try the [free rotation build](https://splashrush.vercel.app/sr18-v10/?ride=manual&camera=chase&jump=normal) and the [previous release](https://splashrush.vercel.app/sr18-v9/?ride=manual&camera=chase&jump=normal) with the same approach. [Issue #52](https://github.com/LeonMAG/splash-rush/issues/52) tracks the change.
 
 ## Aiming a second jump
 
 [Cutting across a pass](air-control.md#cutting-across-a-pass) compares two versions of Hull thrust with identical steering and a falling ball. It records how much the launch changes direction, when a counter input can save a landing and how the rail angle redirects a shot.
 
-[Try Directional flip](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) · [Air control and playtest](air-control.md)
+[Try Directional flip](https://splashrush.vercel.app/sr18-v10/?ride=manual&jump=flip) · [Try Hull thrust](https://splashrush.vercel.app/sr18-v10/?ride=manual&jump=normal) · [Air control and playtest](air-control.md)
 
 Keep the handlebars steady and use the right stick or **IJKL** to reach a high pass. The two jump styles ask you to aim at different moments. One reads the stick on the second press. The other reads the angle the hull has already reached. Crossed waves can change that angle on the way up and the time available to level out.
 

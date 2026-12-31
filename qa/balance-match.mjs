@@ -27,7 +27,7 @@ async function crossing(correct){
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
   });
   const file='lab-SR18-Wake-Balance.html';
-  await page.goto(new URL('../dist/'+file+'?ride=map',import.meta.url).href);
+  await page.goto(new URL('../dist/'+file+'?pad=switch&ride=map',import.meta.url).href);
   await page.waitForFunction(()=>window.lab!==undefined,null,{polling:50});
   await page.evaluate(()=>{
     document.querySelector('#mapChoice').click();
@@ -46,17 +46,18 @@ async function crossing(correct){
     window.log=[];
     const send=m.emit;
     m.emit=(...args)=>{if(args[1]===0)log.push(args[0]);send(...args);};
-    axes[0]=-1;buttons[7]={pressed:true,value:1};
+    axes[0]=-1;axes[3]=-1;
   },6-crestDistance(0,0,6));
   const trace=[];
   for(let i=0;i<88;i++){
     const sample=await page.evaluate(correct=>{
       const p=lab.match.ps[0];
-      axes[2]=correct&&(Math.abs(p.bankRate)>1||Math.abs(p.bank)>.2)?-Math.sign(p.bank+p.bankRate*.17):0;
+      const lean=correct&&(Math.abs(p.bankRate)>1||Math.abs(p.bank)>.2)?-Math.sign(p.bank+p.bankRate*.17):0;
+      buttons[6].pressed=lean<0;buttons[7].pressed=lean>0;
       tick();
       const badge=document.querySelector('#turbo1 + .leanBadge');
       return [p.bank,p.lean,p.y,p.out,p.x,p.z,p.safe,p.correction,
-        !badge.hidden&&badge.classList.contains('saved'),badge.hidden||badge.lastChild.getBoundingClientRect().width===0?0:badge.classList.contains('left')?-1:1];
+        !badge.hidden&&badge.classList.contains('saved'),badge.hidden||badge.lastChild.getBoundingClientRect().width===0?0:badge.classList.contains('left')?-1:1,badge.firstChild.textContent];
     },correct);
     trace.push(sample);
     const label=(correct?{19:'save',30:'flight',45:'landing'}:{15:'risk',27:'ejection',43:'splash',85:'respawn'})[i];
@@ -74,7 +75,7 @@ async function crossing(correct){
       assert.ok(peak<55&&trace.every(row=>!row[3]));
       assert.ok(trace.some(row=>row[2]>2));
     }else{
-      assert.ok(trace.some(row=>row[7]===1&&row[9]===1));
+      assert.ok(trace.some(row=>row[2]>0&&row[7]===1&&row[9]===1&&row[10]==='ZR'));
       assert.ok(peak>=62&&events.includes('capsize')&&events.includes('respawn'));
       assert.ok(trace.at(-1)[6]>0&&trace.at(-1)[5]>70);
     }

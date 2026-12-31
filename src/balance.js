@@ -1,5 +1,5 @@
 // Fixed-step hull dynamics. Positive bank puts the rider's right rail down.
-// The right stick applies torque in the craft's frame, independently of yaw.
+// Weight transfer applies torque in the craft's frame, independently of yaw.
 import {deckScale,endHullThrust} from './aerial.js';
 import {CREST_WINDOW,perfectCrest,resetReverse,usesHelm} from './drive.js';
 import {crestDistance,crossing,swellY} from './swell.js';
@@ -28,7 +28,7 @@ export function resetBalance(p){
 }
 
 // The steering stick can load a rail, but only a real external impulse
-// can cause a fall. The right stick transfers weight on the ski's own axes.
+// can cause a fall. The rider transfers weight on the ski's own axes.
 export function rockHull(m,p,impulse){
   if(p.out>0||p.shield>0||p.safe>0)return;
   const roll=impulse*(1+.78*p.exposure-.26*p.carve)/(m.driveStats.stability??1);

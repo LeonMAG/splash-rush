@@ -16,6 +16,7 @@ for(const [engine,cfg] of browsers){
       Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
       window.press=(id,n)=>pad.buttons[id]={pressed:!!n,value:n};
       window.steer=x=>pad.axes[0]=x;
+      window.throttle=v=>pad.axes[3]=-v;
     });
     const set=(id,n)=>page.evaluate(([id,n])=>press(id,n),[id,n]);
     const tap=async id=>{await set(id,1);await page.waitForTimeout(140);await set(id,0);await page.waitForTimeout(110);};
@@ -35,12 +36,12 @@ for(const [engine,cfg] of browsers){
         assert.equal(await locked(),'true');
         await tap(3);assert.equal(await locked(),'false');
         await tap(3);assert.equal(await locked(),'true');
-        await set(7,1);
+        await page.evaluate(()=>throttle(1));
         await page.waitForFunction(()=>Number(document.querySelector('#turbo1 .skiSpeed strong').textContent)>79);
         await page.evaluate(()=>steer(-1));
         await page.waitForTimeout(290);
         await page.evaluate(()=>steer(0));
-        await set(7,0);
+        await page.evaluate(()=>throttle(0));
         await page.screenshot({path:'qa/helm-pad-'+engine.name()+'.jpg',quality:94});
       }
       await tap(9);

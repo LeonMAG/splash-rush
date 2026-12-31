@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
-const url=new URL('../dist/lab-SR18-Wake-Balance.html?camera=chase&ride=manual',import.meta.url);
+const url=new URL('../dist/lab-SR18-Wake-Balance.html?pad=classic&camera=chase&ride=manual',import.meta.url);
 const errors=[];
 const arc=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 const degrees=x=>Math.round(x*180/Math.PI*10)/10;

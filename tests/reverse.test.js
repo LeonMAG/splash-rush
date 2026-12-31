@@ -165,7 +165,7 @@ test('A hull collision clears the gear indicator in the contact tick',()=>{
   assert.ok(p.impact>0&&!p.reversing&&!p.reverseHold);
 });
 
-test('Bots, map controls, shared and legacy play have a brake only',()=>{
+test('Bots and legacy map and shared controls have a brake only',()=>{
   for(const [ride,options,id] of [
     ['manual',{},1],['assist',{premier:true},2],['map',{},0],
     ['manual',{local:true},0],['assist',{local:true},1],['manual',{balance:false},0]

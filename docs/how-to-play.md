@@ -4,80 +4,87 @@
 
 Choose a sport, destination and player count. On the home screen use left and right for sports, up and down for players and Q and E for destinations. Select the photo for the full list.
 
+<a id="sr-18-trial-controls"></a>
+
 ## Main game controls
 
-The [SR-18 trial](#sr-18-trial-controls) uses a separate gamepad layout.
+Open **Settings → Controller** to change the default **Auto** profile. Choose [Xbox](https://splashrush.vercel.app/?pad=xbox) or [Switch Pro](https://splashrush.vercel.app/?pad=switch) to keep both thumbs on the sticks while you jump. [Classic](https://splashrush.vercel.app/?pad=classic) restores the earlier SR-18 layout. These links apply for one visit. [Set up a controller or check the face buttons](#set-up-a-gamepad).
 
-| Action | Blue · P1 | Coral · P2 | Standard gamepad |
+| Action | Xbox | Switch Pro | Classic (Xbox labels) |
 | --- | --- | --- | --- |
-| Drive | WASD | Arrow keys | Left stick or D-pad |
-| Boost | Left Shift or E | Right Shift | Right trigger |
-| Jump or flip | Space | Enter | Bottom face button |
-| Use item or throw | Q | Period | Left bumper |
-| Pause | Esc or P | Esc or P | Menu |
+| Turn the handlebars | Left stick left / right | Left stick left / right | Left stick left / right |
+| Accelerate | Right stick up | Right stick up | RT |
+| Brake, then hold to reverse | Right stick down | Right stick down | LT |
+| Lean left / right | LT / RT | ZL / ZR | Right stick left / right |
+| Lower / raise the bow | Left stick up / down | Left stick up / down | Right stick up / down |
+| Jump or double jump | RB or A | R or A | A |
+| Boost | LB | L | LB |
+| Use item or throw | X | X | X |
+| Switch camera | Y | Y | Y |
+| Pause | Menu | + | Menu |
 
-Release jump, aim and press again in the air to flip. Boost recharges when released. Solo play also supports arrow keys and touch. **C** switches between chase and overhead views in solo play and saves your choice. Shared football zooms to fit the group. **F** toggles fullscreen, **M** mutes and **R** restarts. Losing focus or disconnecting a controller pauses play.
+In Xbox and Switch Pro, moving the right stick sideways has no effect. In Map steering and shared play, the left stick sets your direction on the map. Use D-pad up and down for bow pitch on Xbox and Switch Pro. Classic keeps pitch on the right stick. The right stick can engage reverse in shared play too. Classic, keyboard and touch support reverse with solo handlebars.
 
-Reduced motion keeps the flip impulse while removing the visible rotation, introductions, wipes, replays and camera shake. A stationary icon and progress bar replace the roulette.
-
-## SR-18 trial controls
-
-[Play the trial](https://splashrush.vercel.app/sr18/) · [Compare jump styles](air-control.md) · [Previous release](https://splashrush.vercel.app/sr18-v9/)
+## Steering and camera
 
 Pause a solo match and select **Solo steering** to cycle between three options. The same choice is available in Settings. Press **V** during play to switch without pausing. The game remembers an explicit choice. These links let you try one option without changing that preference.
 
 | Solo steering | How it works |
 | --- | --- |
-| [Handlebars](https://splashrush.vercel.app/sr18/?ride=manual) | Default. Hold left to turn left, including when heading home. Center the stick to keep your heading. |
-| [Auto lean](https://splashrush.vercel.app/sr18/?ride=assist) | Same handlebars and camera. The pilot helps you corner and recover from a wobble. You can still aim a second jump. Hard hits can throw you. |
-| [Map steering](https://splashrush.vercel.app/sr18/?ride=map) | Point at a direction on the map. The original follow camera widens to show a breakaway. This is also the shared-screen layout. |
+| [Handlebars](https://splashrush.vercel.app/?ride=manual) | Default. Hold left to turn left, including when heading home. Center the stick to keep your heading. |
+| [Auto lean](https://splashrush.vercel.app/?ride=assist) | Same handlebars and camera. The pilot helps you corner and recover from a wobble. You can still aim a second jump. Hard hits can throw you. |
+| [Map steering](https://splashrush.vercel.app/?ride=map) | Point at a direction on the map. The original follow camera widens to show a breakaway. This is also the shared-screen layout. |
 
-**Ball cam** tracks the ball in solo Football, Premier, Reef and Volley with either handlebar option. Press **Y** on a standard gamepad, press **C** or tap the camera button to switch between [ball cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=ball) and [chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase). The camera swings around your rider. Press again at any point to turn back. Reduced motion skips the swing. The ball icon lights up when tracking is on. For a panoramic view, cycle **Settings → Solo camera** to **Wide**.
+**Ball cam** tracks the ball in solo Football, Premier, Reef and Volley with either handlebar option. Press **Y** on a standard gamepad, press **C** or tap the camera button to switch between [ball cam](https://splashrush.vercel.app/?ride=manual&camera=ball) and [chase cam](https://splashrush.vercel.app/?ride=manual&camera=chase). The camera swings around your rider. Press again at any point to turn back. Reduced motion skips the swing. The ball icon lights up when tracking is on. For a panoramic view, cycle **Settings → Solo camera** to **Wide**.
 
-The controls below are for solo handlebars. Steering stays relative to the bow in every view. In map mode and on a shared screen, WASD and the arrow keys drive directly in the indicated direction.
+## Keyboard and touch
 
-| Action | Standard gamepad | Blue · P1 | Coral · P2 |
-| --- | --- | --- | --- |
-| Turn | Left stick or D-pad left/right | A / D | Left / right |
-| Accelerate | RT | W | Up |
-| Brake, then hold to reverse in solo handlebar modes | LT | S or B | Down or N |
-| Jump or double jump | A | Space | Enter |
-| Boost | LB | Left Shift or E | Right Shift |
-| Use item or throw | X | Q | Period |
-| Switch camera | Y | C | — |
-| Lean left / right | Right stick left / right | Z / X | J / K |
-| Lean forward / back | Right stick up / down | T / G | U / H |
+With solo handlebars, steering stays relative to the bow in every view. In Map steering and on a shared screen, WASD and the arrow keys drive directly in the indicated direction.
 
-**Solo keyboard.** Use **IJKL** as a right stick while steering with WASD. **I** lowers the bow, **K** raises it, **J** leans left and **L** leans right. Combine two keys for a diagonal. In a turn-based duel, use the player columns above.
+| Action | Blue · P1 | Coral · P2 |
+| --- | --- | --- |
+| Turn | A / D | Left / right |
+| Accelerate | W | Up |
+| Brake | S or B | Down or N |
+| Jump or double jump | Space | Enter |
+| Boost | Left Shift or E | Right Shift |
+| Use item or throw | Q | Period |
+| Switch camera | C | — |
+| Lean left / right | Z / X | J / K |
+| Lean forward / back | T / G | U / H |
+
+**Esc** or **P** pauses play. **F** toggles fullscreen, **M** mutes and **R** restarts. Losing focus or disconnecting a controller pauses play.
+
+Reduced motion skips the animated flip, introductions, wipes, replays and camera shake. The rider still follows the physical angle of the hull. A stationary icon and progress bar replace the roulette.
+
+**Solo keyboard.** Use **IJKL** to shift your weight while steering with WASD. **I** lowers the bow, **K** raises it, **J** leans left and **L** leans right. Combine two keys for a diagonal. In a turn-based duel, use the player columns above.
 
 **Touch.** Drag the left stick up to accelerate, left or right to steer and down to brake. Drag the right oval to shift your weight and aim in flight. Lift your finger to center it.
 
-**Back up.** In any solo sport using Handlebars or Auto lean, release the throttle and boost. Hold **LT**, **S**, **B**, the down arrow or the touch brake through a stop. A yellow **R** beside your speed means reverse thrust is engaged. Full reverse targets half your normal top speed. On a controller, squeeze LT lightly for a small correction. Release it to coast, then press RT to move forward. The handlebars always turn the bow. Map steering and shared play keep directional movement.
+## Practice a maneuver
+
+**Back up.** On Xbox or Switch Pro, release boost and pull back on the right stick. Keep holding through a stop. A yellow **R** beside your speed means reverse thrust is engaged. Pull back a little for a small correction or all the way for half your forward top speed. Center to coast and push forward to accelerate. The handlebars always turn the bow. With solo handlebars you can also use **LT** in Classic, **S**, **B** or the down arrow on a keyboard, or the touch brake.
 
 **Jump.** Tap for a short hop or hold for a quarter second for the highest arc. Release jump before pressing it again in the air. Boost to extend your reach. With the Magnet, face your target before releasing the ball.
 
-**Roll through a full turn.** Choose [Handlebars with chase cam](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase&jump=normal). Lean a little on the water to aim your first jump. Hold **A** for a quarter second and push the right stick farther to keep rotating. Release **A** and tap it again while holding the stick to turn faster. Center the stick to brake, or push the other way to reverse. A diagonal turns the hull around a single tilted axis. [Try the two practice runs](air-control.md#one-jump-or-two).
+**Roll through a full turn.** Choose [Handlebars with chase cam](https://splashrush.vercel.app/?ride=manual&camera=chase&jump=normal). Keep the right stick forward. Lean right with **RT** or **ZR**, then hold **RB** or **R** for a quarter second. Release the shoulder button and tap it again while holding the trigger to spin faster. Release the trigger just before upright to brake the roll. Use the opposite trigger to reverse it. [Try the original practice runs with Classic controls](air-control.md#one-jump-or-two).
 
-**Aim a second jump.** Choose a style in **Settings → Double jump**. The left stick keeps steering. The right stick, **IJKL** or the touch oval controls your weight.
+**Aim a second jump.** Choose **Settings → Double jump**. Combine the triggers with the vertical axis of the left stick for a diagonal. Classic uses the right stick. Keyboard and touch use **IJKL** and the right oval.
 
-- [Directional flip (default)](https://splashrush.vercel.app/sr18/?ride=manual&jump=flip) reads the direction you hold on the second press. Center for a vertical pop, push sideways for a save or pull back to scoop a low ball.
-- [Hull thrust](https://splashrush.vercel.app/sr18/?ride=manual&jump=normal) pushes perpendicular to the hull. Start leaning before you press jump again. A level craft gets an upward push. A banked craft gets a push toward its low side. Approach at speed to cut farther across the pass. On a hard cut, briefly lean the other way, then center the stick. The rail angle when you hit the ball changes the direction of your shot.
+- [Directional flip (default)](https://splashrush.vercel.app/?ride=manual&jump=flip) reads the direction you hold on the second press. Keep your weight centered for a vertical pop, lean sideways for a save or lean back to scoop a low ball.
+- [Hull thrust](https://splashrush.vercel.app/?ride=manual&jump=normal) pushes perpendicular to the hull. Start leaning before you press jump again. A level craft gets an upward push. A banked craft gets a push toward its low side. Approach at speed to cut farther across the pass. On a hard cut, briefly lean the other way, then release the lean controls. The rail angle when you hit the ball changes the direction of your shot.
 
-**Land upright.** In open water, center the right stick early so the craft can level out. The dot in the oval shows your balance. You can recover while airborne, but touching down on the rim can throw you. Classic venues use simpler landing physics. [Practice both jump styles](air-control.md).
+**Land upright.** In open water, release the lean controls early so the craft can level out. The dot in the oval shows your balance. You can recover while airborne, but touching down on the rim can throw you. Classic venues use simpler landing physics. [Practice both jump styles](air-control.md).
 
-**Try a fast corner in open water.** Hold RT on a straight. At three quarters of its travel you reach the previous top speed. Squeeze all the way to keep accelerating. In Football, the speedometer climbs toward 116 km/h. Boost still gets you there faster and takes you beyond it.
+**Try a fast corner in open water.** Push the right stick forward on a straight. In Football, the speedometer climbs toward 116 km/h. Boost gets you there faster. Start a right turn with the left stick and lean right with **RT** or **ZR**. The cyan gauge shows you are holding speed through the turn. Release the trigger as you straighten. To carve left, steer left and use **LT** or **ZL**.
 
-Start a right turn with the left stick and move the right stick right. The cyan gauge shows you are holding speed through the turn. Let the stick return to center as the craft straightens. To carve left, move both sticks left.
-
-**Recover after a hit.** An amber gauge means a wave or hard side impact could tip you. Steering alone is safe. If an arrow appears under the rider, move the right stick toward the arrow until you see the recovery message. In solo play the warning also sounds on that side. A square, high-speed turbo ram can still knock you off immediately. The stabilizer protects you.
+**Recover after a hit.** An amber gauge means a wave or hard side impact could tip you. Steering alone is safe. If an arrow appears under the rider, lean toward the arrow until you see the recovery message. In solo play the warning also sounds on that side. A square, high-speed turbo ram can still knock you off immediately. The stabilizer protects you.
 
 **Read a counterattack.** Ball cam can look back while you ride toward the other goal. In chase cam an offscreen marker shows where to turn and the distance in meters. The minimap shows your heading. With map steering, the follow camera brings both posts into view as a threat develops behind you. [See the steering examples](helm.md).
 
 On **Coral Coast** or **Storm Cape**, watch for crests arriving from the side. Two crests can build a bigger ramp and a trough can lower one. Press jump just as you cross the white lip. The rider raises a hand and the boost comes on landing. A straight, fast boost into the ball delivers the hardest shot. A glancing hit keeps more of the ball within reach. See [handling notes](crest-drive.md) and [balancing on waves](balance.md).
 
 **Super Jump.** Open-water crates start surfacing after 20 seconds of live play, with one slot per half. Collect one to shorten the next wait. A goal or point resets the timer. If you draw Super Jump, press **X** or **Q** to activate it, then jump within eight seconds. It gives one stronger takeoff. Demolition keeps its batteries.
-
-The remaining sections describe the main game.
 
 ## Read the water
 
@@ -120,6 +127,17 @@ In football modes, boost head-on into a rival at high speed for a takedown. They
 
 ## Set up a gamepad
 
-Connect your controller and press a button with the game in focus. The home icon counts visible devices. Open controller setup from Controls while paused to inspect live inputs. Let the controller rest, select an action with a mouse or touch, then press a button or move a stick. Repeat for each direction if needed. Reset restores automatic mapping. When local storage is available, the browser remembers bindings by model and input layout.
+Connect your controller and press a button with the game in focus. The home icon counts visible devices. Open **Settings → Controller**. **Auto** uses the name and layout provided by the browser to choose a profile. Choose a specific profile if the face buttons feel swapped. Select **Classic** to return to your earlier SR-18 bindings.
 
-The Gamepad API exposes standard and custom layouts. Profile names are estimates based on device identifiers and layout. If a device is missing, check pairing, press a button again or try another controller mode. The [GameSir Nova Lite manual](https://gamesir.com/support/manuals/gamesir-nova-lite) describes B + Home for Bluetooth Wireless Controller and X + Home for the receiver. The automated checks use simulated inputs.
+| Face button position | Xbox | Switch Pro |
+| --- | --- | --- |
+| Bottom | A · Confirm | B · Back |
+| Right | B · Back | A · Confirm |
+| Left | X · Use item | Y · Camera |
+| Top | Y · Camera | X · Use item |
+
+**GameSir Nova Lite on Mac.** If the controller connects as a Pro Controller, try [Switch Pro with chase cam](https://splashrush.vercel.app/?pad=switch&ride=manual&jump=normal&camera=chase). If you prefer the bottom button for A and the left button for X, try [Xbox with the same camera](https://splashrush.vercel.app/?pad=xbox&ride=manual&jump=normal&camera=chase). Save your choice in Settings. You can jump with the right shoulder button in either profile.
+
+**Custom bindings.** Open controller setup from Controls while paused to inspect live inputs. Let the controller rest, select an action with a mouse or touch, then press a button or move a stick. Repeat for each direction if needed. Reset restores the active profile’s defaults. When local storage is available, the browser remembers bindings separately for each controller layout and profile.
+
+If a device is missing, check pairing, press a button again or try another controller mode. See the [GameSir Nova Lite manual](https://gamesir.com/support/manuals/gamesir-nova-lite) for pairing instructions.

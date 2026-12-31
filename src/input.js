@@ -39,7 +39,7 @@ function balanceStick(container,touch){
   return reset;
 }
 
-export function createInputs($,onKey,unlock){
+export function createInputs($,onKey,unlock,controller='auto'){
   const down=new Set(),pressed=new Set();
   const touch={x:0,z:0,lean:0,trim:0,brake:false,jump:false,boost:false,item:false};
   const resetTilt=balance?balanceStick($('touch'),touch):null;
@@ -73,7 +73,7 @@ export function createInputs($,onKey,unlock){
     const el=$(id);el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);touch[key]=true;if(key==='jump')pressed.add('Space');if(key==='item')pressed.add('KeyQ');};
     el.onpointercancel=el.onlostpointercapture=()=>{touch[key]=false;};
   }
-  const pads=gamepads($,onKey,unlock);
+  const pads=gamepads($,onKey,unlock,controller);
   function read(id,local,shared=false,helm=false){
     const a=down,p=pads.read(shared&&pads.read(1)?1:id),arrows=id||!local;
     const flag=(k)=>a.has(k)?1:0;
@@ -90,7 +90,7 @@ export function createInputs($,onKey,unlock){
     const item=id?hit('Period'):hit('KeyQ')||touch.item||(shared&&hit('Period'));
     const cmd={lean:0,item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
     if(balance){
-      let lean=p?.lean||0,trim=p?.trim||0;
+      let lean=p?.lean||0,trim=(!helm?p?.mapTrim:undefined)??p?.trim??0;
       if(!id){
         lean+=flag('KeyX')-flag('KeyZ')+touch.lean;
         trim+=flag('KeyT')-flag('KeyG')+touch.trim;
@@ -109,8 +109,11 @@ export function createInputs($,onKey,unlock){
       if(!manualDrive||p?.throttle)cmd.throttle=p?.throttle;
       const brake=id?a.has('KeyN'):a.has('KeyB')||touch.brake||(shared&&a.has('KeyN'));
       cmd.brake=brake?1:p?.brake||0;
+      // Map steering shares directions with the keyboard. Only an explicit
+      // reverse-capable controller brake should back up a shared-screen rider.
+      if(!helm&&p?.stickBrake&&!brake)cmd.stickBrake=true;
       if(helm){
-        // Keep the left stick independent of the two balance axes.
+        // A rider can steer, lean and throttle on the same step.
         // On keyboards and touch, up is the throttle and down brakes.
         const fallback=p&&p.throttle===undefined?-p.z:0;
         cmd.helmX=clamp(bars+(p?.helmX??p?.x??0),-1,1);
@@ -121,5 +124,5 @@ export function createInputs($,onKey,unlock){
     return cmd;
   }
   function endStep(){pressed.clear();if(balance)pads.endStep();}
-  return {clear,read,driveHint:pads.driveHint,itemKey:pads.itemKey,poll:pads.poll,openPads:pads.open,endStep};
+  return {clear,read,layout:pads.layout,setController:pads.setController,driveHint:pads.driveHint,itemKey:pads.itemKey,leanKey:pads.leanKey,poll:pads.poll,openPads:pads.open,endStep};
 }
