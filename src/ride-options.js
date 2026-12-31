@@ -46,18 +46,17 @@ const reverseHelp=t(
 );
 const lean=t('Balance','Equilibrio','Équilibre','Equilíbrio','Balance','Баланс','平衡','バランス','균형','التوازن');
 const aim=t('Aim jump','Dirigir salto','Orienter le saut','Direcionar salto','Sprungrichtung','Направление прыжка','跳跃方向','ジャンプ方向','점프 방향','توجيه القفزة');
-const stick=t('Right stick','Stick derecho','Stick droit','Analógico direito','Rechter Stick','Правый стик','右摇杆','右スティック','오른쪽 스틱','العصا اليمنى');
 const oval=t('Right oval','Óvalo derecho','Ovale droit','Oval direito','Rechtes Oval','Овал справа','右侧椭圆','右の楕円','오른쪽 타원','البيضاوي الأيمن');
 const pitch=t(
-  'Lean into turns. Push forward to lower the bow or pull back to raise it.',
-  'Inclínate hacia el interior de la curva. Hacia delante bajas la proa y hacia atrás la levantas.',
-  'Penche-toi vers l’intérieur du virage. Pousse en avant pour baisser la proue et tire vers toi pour la relever.',
-  'Incline-se para dentro da curva. Empurre para a frente para baixar a proa ou puxe para trás para levantá-la.',
-  'Lehne dich in die Kurve. Drücke nach vorn, um den Bug zu senken, oder ziehe zurück, um ihn anzuheben.',
+  'Lean into turns. Lean forward to lower the bow or back to raise it.',
+  'Inclínate hacia el interior de la curva. Lleva el peso hacia delante para bajar la proa o hacia atrás para levantarla.',
+  'Penche-toi vers l’intérieur du virage. Penche-toi en avant pour baisser la proue ou en arrière pour la relever.',
+  'Incline-se para dentro da curva. Desloque o peso para a frente para baixar a proa ou para trás para levantá-la.',
+  'Lehne dich in die Kurve. Verlagere dein Gewicht nach vorne, um den Bug zu senken, oder nach hinten, um ihn anzuheben.',
   'Наклоняйся внутрь поворота. Наклон вперёд опускает нос, а назад поднимает.',
-  '过弯时向内侧倾斜。前推压低艇首，后拉抬高艇首。','カーブの内側に傾けよう。前に倒すと船首が下がり、後ろに倒すと上がります。',
+  '过弯时向内侧倾斜。前倾压低艇首，后仰抬高艇首。','カーブの内側に傾けよう。前に体重をかけると船首が下がり、後ろにかけると上がります。',
   '커브 안쪽으로 기울이세요. 앞으로 밀면 뱃머리가 내려가고 뒤로 당기면 올라가요.',
-  'مِل إلى داخل المنعطف. ادفع للأمام لخفض مقدمة الدراجة أو اسحب للخلف لرفعها.'
+  'مِل نحو داخل المنعطف. انقل وزنك للأمام لخفض مقدمة الدراجة أو للخلف لرفعها.'
 );
 const airAim=t(
   'In the air, lean in any direction and tap jump again to launch that way.',
@@ -76,16 +75,16 @@ const touchDrive=t('Drag up to accelerate, down to brake.','Desliza arriba para 
   '上滑加速，下滑刹车。','上で加速、下でブレーキ。','위로 가속하고 아래로 제동해요.','اسحب لأعلى للتسارع ولأسفل للفرملة.');
 export function rideHelp(mode,open,touch,pad=''){
   const device=pad||(touch?touchDrive:gas+' W · '+stop+' S · '+turn+' A/D');
-  const control=pad?stick:touch?oval:'IJKL (J/L ↔ · I/K ↕)';
-  const driving=mode==='map'?map:helm+' '+reverseHelp+' '+device;
+  const control=pad?'':touch?oval:'IJKL (J/L ↔ · I/K ↕)';
+  const driving=mode==='map'?map:helm+' '+reverseHelp;
   const water=open?' '+(mode==='assist'?auto:pitch):'';
-  return driving+water+' · '+control+' · '+airAim;
+  return [driving+water,mode==='map'&&!pad?'':device,control,airAim].filter(Boolean).join(' · ');
 }
 export function rideHint(mode,open,touch,pad){
   const cue=open&&mode!=='assist'?lean:aim;
-  if(touch&&!pad)return touchDrive+' · '+oval+' · '+cue;
-  return rideName[mode]+' · '+turn+' '+(pad?'L':'A/D')+' · '+(pad||gas+' W · '+stop+' S')+
-    ' · '+cue+' '+(pad?'R':'IJKL');
+  if(pad)return rideName[mode]+' · '+turn+' LS ↔ · '+pad;
+  if(touch)return touchDrive+' · '+oval+' · '+cue;
+  return rideName[mode]+' · '+turn+' A/D · '+gas+' W · '+stop+' S · '+cue+' IJKL';
 }
 
 // A link starts a one-off comparison. Only an explicit change updates

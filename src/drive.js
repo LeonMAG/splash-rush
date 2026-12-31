@@ -69,9 +69,9 @@ export function propel(p,a,dt,speed,stats,mag,yaw,helm=false){
   const forward=p.vx*u+p.vz*v,side=p.vx*v-p.vz*u;
   // A held boost request still blocks reverse when the tank is empty
   // or hard braking has suppressed the boost itself.
-  if(helm&&brake>=.08&&!thrust&&!a.boost)reverseGear(p,dt,stats,forward,side);
+  if((helm||a.stickBrake)&&brake>=.08&&!thrust&&!a.boost)reverseGear(p,dt,stats,forward,side);
   else if(p.reverseHold)resetReverse(p);
-  // With the throttle closed the hull glides. Squeezing the other trigger
+  // With the throttle closed the hull glides. Braking
   // brakes both components of the slide, even while the bars are turned.
   const coast=wet?stats.coastDrag:.105;
   const brakeDrag=brake*(wet?stats.brakeDrag:.22);

@@ -66,7 +66,7 @@ async function measure(ride){
         function pose(speed){
           m.begin();m.phase='live';m.wave=0;
           m.ps[0].vz=-speed;
-          testPad.buttons[7]={pressed:speed>0,value:Number(speed>0)};
+          testPad.axes[3]=speed>0?-1:0;
         }
         function sample(name,x,z=0){
           testPad.axes[0]=x;testPad.axes[1]=z;
@@ -89,7 +89,7 @@ async function measure(ride){
           sample('reverse',-1);
           for(let i=1;i<hz/10;i++)sample('reverseHold'+i,-1);
           sample('release',0);
-          pose(m.driveStats.topSpeed);sample('fineRT',.14);
+          pose(m.driveStats.topSpeed);sample('fineThrottle',.14);
           return trace;
         }finally{m.step=step;view.draw=draw;}
       },hz);
@@ -102,7 +102,7 @@ async function measure(ride){
         near(r.displayed,r.last.angle+r.last.yaw,frame+' rendered angle');
         if(name.startsWith('still'))near(r.last.speed,0,frame+' throttle closed');
       }
-      const {still,stillReverse,stillRelease,vertical,drift,fine,fineReverse,diagonal,straight,steer,reverse,release,fineRT}=runs;
+      const {still,stillReverse,stillRelease,vertical,drift,fine,fineReverse,diagonal,straight,steer,reverse,release,fineThrottle}=runs;
       for(const [r,sign] of [[still,-1],[stillReverse,1],[steer,-1],[reverse,1]]){
         assert.ok(sign*r.first.yaw>0&&sign*(r.displayed-r.first.angle)>0,label+' turn');
       }
@@ -110,14 +110,14 @@ async function measure(ride){
         near(r.first.yaw,0,label+' no residual yaw');
         near(r.displayed,r.first.angle,label+' heading held');
       }
-      for(const r of [steer,reverse,release,fineRT])assert.equal(r.first.throttle,1,label+' full RT');
+      for(const r of [steer,reverse,release,fineThrottle])assert.equal(r.first.throttle,1,label+' full throttle');
       if(ride==='map'){
         assert.ok(Math.abs(vertical.first.yaw)>0,label+' absolute heading');
-        for(const r of [fine,fineReverse,fineRT])near(r.first.yaw,0,label+' map dead zone');
+        for(const r of [fine,fineReverse,fineThrottle])near(r.first.yaw,0,label+' map dead zone');
       }else{
         near(vertical.first.yaw,0,label+' isolated vertical axis');
         near(fine.first.yaw,diagonal.first.yaw,label+' no Y coupling');
-        assert.ok(fine.first.yaw<0&&fineReverse.first.yaw>0&&fineRT.first.yaw<0,label+' fine steering');
+        assert.ok(fine.first.yaw<0&&fineReverse.first.yaw>0&&fineThrottle.first.yaw<0,label+' fine steering');
         near(steer.first.bar,1,label+' initial command');
         near(reverse.first.bar,-1,label+' reverse command');
         near(release.first.bar,0,label+' release');
@@ -129,7 +129,7 @@ async function measure(ride){
       const measurement={reverseBar:round(reverse.first.bar),releaseBar:round(release.first.bar),
         firstYawDeg:round(steer.first.yaw*180/Math.PI),
         reverseYawDeg:round(reverse.first.yaw*180/Math.PI),releaseYawDeg:round(release.first.yaw*180/Math.PI),
-        fineYawDeg:round(fineRT.first.yaw*180/Math.PI),reverseDeltaVx:round(reverse.first.dvx),
+        fineYawDeg:round(fineThrottle.first.yaw*180/Math.PI),reverseDeltaVx:round(reverse.first.dvx),
         retainedVx:round(reverse.first.vx)};
       const baseline=results.find(r=>r.ride===ride);
       if(baseline)for(const key of Object.keys(measurement)){

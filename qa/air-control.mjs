@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
-const url=new URL('../dist/lab-SR18-Wake-Balance.html?camera=ball&ride=manual&jump=flip',import.meta.url);
+const url=new URL('../dist/lab-SR18-Wake-Balance.html?pad=classic&camera=ball&ride=manual&jump=flip',import.meta.url);
 const errors=[];
 const browser=await chromium.launch({channel:'chrome'});
 try{

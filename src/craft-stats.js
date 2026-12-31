@@ -14,7 +14,7 @@ export const SR18=Object.freeze({
   secondSpin:1.75,        // full-stick angular rate after the second jump
   spinHold:.15,           // seconds to hold a braked angle before leveling
   jumpTilt:.60,           // share of lateral thrust at the waterline
-  airRighting:4.6,        // leveling rate with the right stick centered
+  airRighting:4.6,        // leveling rate with weight controls released
   airLift:8,              // vertical and lateral boost authority, m/s²
   airStrafe:16,
   jumpSpeed:3,            // initial vertical speed, m/s

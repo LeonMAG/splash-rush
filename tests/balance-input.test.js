@@ -73,7 +73,8 @@ function inputs(t,pads=[],saved=null){
     Object.defineProperty(globalThis,name,{value,configurable:true});
     t.after(()=>before?Object.defineProperty(globalThis,name,before):delete globalThis[name]);
   }
-  const input=createInputs($,code=>commands.push(code),()=>{});
+  // Replay SR-18 trigger-throttle bindings and their migration in Classic.
+  const input=createInputs($,code=>commands.push(code),()=>{},'classic');
   return {input,$,commands,key:(code,down=true)=>events[down?'keydown':'keyup']({code,target:{matches:()=>false},preventDefault(){}})};
 }
 test('Keyboard lean is independent for both players and released on pause',t=>{

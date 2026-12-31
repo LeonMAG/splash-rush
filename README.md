@@ -17,13 +17,14 @@ Splash Rush is an arcade jet ski game for one or two players on the same screen.
 | Circuit | Race through narrowing rings. Aim for the center to keep your score climbing. |
 | Demolition | Spend limited charges to break armored forts before the clock runs out. |
 
-**First ride** — Open the game in a desktop browser with WebGL 2 and hardware acceleration. Use **WASD** to steer, **Shift** to boost, **Space** to jump and **Q** to use an item. A second player can join on the keyboard or a gamepad. [See all controls and scoring rules](docs/how-to-play.md).
+**First ride** — Open the game in a desktop browser with WebGL 2 and hardware acceleration. Steer the SR-18 with **A/D**, accelerate with **W** and brake with **S**. Use **Shift** to boost, **Space** to jump and **Q** to use an item. A second player can join on the keyboard or a gamepad. [See all controls and scoring rules](docs/how-to-play.md).
 
 The game starts in English. Settings also offers Spanish, French, Portuguese, German, Russian, Chinese, Japanese, Korean and Arabic.
 
 ## Recent milestones
 
-- **[SR-18 free rotation](https://splashrush.vercel.app/sr18/?ride=manual&camera=chase&jump=normal)** lets you lean into the first jump, roll all the way around and brake the rotation before landing. A second press speeds up a held turn. [Try a complete roll](docs/air-control.md#one-jump-or-two).
+- **[Xbox](https://splashrush.vercel.app/?pad=xbox) and [Switch Pro](https://splashrush.vercel.app/?pad=switch)** let you keep both thumbs on the sticks through a double jump. Set speed with the right stick, lean with the triggers and jump with the right shoulder button. [Choose a controller profile](docs/how-to-play.md#set-up-a-gamepad).
+- **[SR-18 free rotation](https://splashrush.vercel.app/sr18-v10/?ride=manual&camera=chase&jump=normal)** lets you lean into the first jump, roll all the way around and brake the rotation before landing. A second press speeds up a held turn. [Try a complete roll](docs/air-control.md#one-jump-or-two).
 - **[SR-18 Hull thrust](https://splashrush.vercel.app/sr18-v9/?ride=manual&camera=ball&jump=normal)** carries a banked jump across the flight path of the ball. Counter the roll to change the shot and land level. [See the same pass with the earlier controls](docs/air-control.md#cutting-across-a-pass).
 - **[SR-18 air control](https://splashrush.vercel.app/sr18-v8/?ride=manual&jump=flip)** lets you aim a second jump with the right stick or **IJKL**. Try a backward scoop in Volley, steer a boosted jump across a wave and level the hull before landing. [Compare both jump styles](docs/air-control.md).
 - **[SR-18 camera turns and reverse](https://splashrush.vercel.app/sr18-v7/?ride=manual&camera=ball)** let you watch a pass behind you and back up to intercept. Switch views with **Y** or **C**. Hold the brake through a stop to reverse. [Try the maneuver](docs/ball-camera.md#switching-views-and-backing-up).
@@ -47,7 +48,7 @@ npm test
 npm run build
 ```
 
-Open `dist/Splash-Rush.html` in Chrome or Edge. The file includes the game, artwork, fonts, sound, physics and third-party notices. Once built, it runs offline.
+Open `dist/Splash-Rush.html` in Chrome or Edge for the original game. To build the current SR-18 with controller profiles, [generate the rider model in Blender](docs/sr18.md#reproduce-the-comparison) and run `node build.mjs --sr18 --wake --balance`. Open `dist/Splash-Rush-SR18-Wake-Balance.html`. Each standalone file includes the game, artwork, fonts, sound, physics and third-party notices.
 
 ## Credits
 
