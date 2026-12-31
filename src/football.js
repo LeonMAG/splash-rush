@@ -1,10 +1,12 @@
+import {directShot} from './shot-control.js';
 import {ballRoll} from './balance.js';
 import {deckNormal,deckScale} from './aerial.js';
 import {containBall} from './air-cushion.js';
 import {ballAltitude,crestDistance,swellY} from './swell.js';
-import {OPEN,openStep,openDrag,turboTransfer} from './open-ball.js';
+import {openStep,openDrag,turboTransfer} from './open-ball.js';
+import {LONG} from './pitch.js';
 import {attach,carryBall,ramContact} from './items.js';
-export {OPEN};
+export {OPEN} from './pitch.js';
 import {collideReef,steerReef} from './navigation.js';
 
 // The rink is described in metres. Only the new stadium has curved corners.
@@ -14,7 +16,7 @@ const {hypot,abs,min,max,sign,sin,cos}=Math;
 const limit=(v,minV,maxV)=>max(minV,min(maxV,v));
 const R=1.18, G=17.6;
 const team=p=>p.id%2;
-const arena=m=>m.open?OPEN:m.premier?PREMIER:CLASSIC;
+const arena=m=>m.open?m.pitch:m.premier?PREMIER:CLASSIC;
 const disabled=p=>p.out>0||p.tumble>0;
 const forward=p=>team(p)?1:-1;
 const pairOrder=(a,b)=>a.id-b.id;
@@ -23,8 +25,10 @@ export function setupPremier(m,pilot){
   const side=m.round%2?1:-1;
   const [a,b]=m.ps, c=pilot(2), d=pilot(3);
   m.ps.push(c,d);
+  // Give the sweeper more depth without delaying the first challenge.
   a.z=m.open?52:22;b.z=-a.z;
-  c.x=side*(m.open?28:12);c.z=m.open?73:28;d.x=-c.x;d.z=-c.z;
+  c.x=side*(m.pitch===LONG?35:m.open?28:12);
+  c.z=m.pitch===LONG?96:m.open?73:28;d.x=-c.x;d.z=-c.z;
   if(!m.local)b.x=side*(1.9+m.random()*2.9);
   // Keep the offset inside the first bow's reach. The variable angle still
   // changes the shot, without both racers passing an untouched ball.
@@ -259,7 +263,7 @@ function touches(m,ps){
   let sx=0,sz=0,sy=0,spin=0,total=0,n=0,red=0,blue=0,bursts=0,flip=false;
   // Collect the entire contact manifold before changing the ball. A 50:50
   // challenge sends its cancelled horizontal impulse into a playable pop-up.
-  let contacts,confirmed=false;
+  let contacts,confirmed=false,control;
   for(const p of ps){
     const dx=b.x-p.x,dz=b.z-p.z;
     const extra=p.titan>0?1.2:p.pulse>0?2.45:p.magnet>0?.75:0;
@@ -343,6 +347,10 @@ function touches(m,ps){
       ax=ax*(1-bias)-b.x/toward*bias;
       az=az*(1-bias)+s*dist/toward*bias;
     }
+    if(m.balance&&contacts.length===1){
+      control=directShot(m,p,nx,nz,ax,az,approach);
+      if(control){ax=control.x;az=control.z;}
+    }
     const a=power/(hypot(ax,az)||1);
     sx+=ax*a;sz+=az*a;sy+=lift;
     spin+=limit((cross-tangential*.24)*(m.open?.012:.027),-.43,.43);
@@ -362,10 +370,11 @@ function touches(m,ps){
   const loss=limit(1-net/total,0,1);
   const k=net>1e-6?energy*(1-.83*loss)/net:0;
   b.vx=sx*k;b.vz=sz*k;b.vy=min(m.open?23:16,sy/n+loss*(contested?10.6:6.7));
-  b.curve=spin/n;b.hot=contested?1.32:flip?1.15:bursts?.82:.22;
+  b.curve=spin/n*(1-(control?.weight||0));b.hot=contested?1.32:flip?1.15:bursts?.82:.22;
   b.last=abs(red-blue)<.001?-1:red>blue?1:0;
   m.rally++;
   m.emit(contested?'clash':bursts?'smash':'hit',contested?-1:b.last,b);
+  if(control?.weight>.26)m.emit('directed',contacts[0].p.id,control);
 }
 
 export function footballStep(m,dt){
@@ -417,11 +426,11 @@ export function footballStep(m,dt){
   touches(m,sorted);
 }
 
-function prediction(b,t,open,balance){
-  const drag=balance?openDrag(b):open?(b.y>R+.03?.054:.215):.28;
+function prediction(b,t,field,balance){
+  const drag=balance?openDrag(b):field?(b.y>R+.03?.054:.215):.28;
   const d=(1-Math.exp(-drag*t))/drag;
   const x=b.x+b.vx*d,z=b.z+b.vz*d;
-  const w=open?OPEN.x-2.3:21.7,h=open?OPEN.z-2.3:35.7;
+  const w=field?field.x-2.3:21.7,h=field?field.z-2.3:35.7;
   return {x:limit(x,-w,w),z:limit(z,-h,h)};
 }
 function interceptCost(p,b,s){
@@ -448,7 +457,8 @@ export function planPremier(m,dt,player,other){
     if(m.strikers[i]===i)ca-=3.9;else cc-=3.9;
     if(human){
       ca-=2.2;
-      if(m.inactive[i]>m.reserveDelay[i])ca+=m.open?90:42;
+      // On the long field the reserve might be an entire pitch away.
+      if(m.inactive[i]>m.reserveDelay[i])ca+=m.pitch===LONG?2*(m.halfX+m.halfZ):m.open?90:42;
     }
     m.strikers[i]=ca<=cc?i:i+2;
     if(!human)m.botInputs[i]=bot(m,a,m.strikers[i]===i,m.level);
@@ -461,23 +471,23 @@ export function planPremier(m,dt,player,other){
 export function planDuel(m){return openBot(m,m.ps[1],true,m.level);}
 
 function openBot(m,p,attack,level){
-  const b=m.b,s=forward(p),own=p.z*s;
+  const b=m.b,s=forward(p),own=p.z*s,field=m.pitch;
   const distance=hypot(b.x-p.x,b.z-p.z);
   const close=distance/max(1,hypot(p.vx-b.vx,p.vz-b.vz));
   const lead=min([.27,.53,.78][level],distance/32,close);
-  const q=prediction(b,lead,true,m.balance),zBall=q.z*s;
-  let x,z,boost=false,jump=false;
+  const q=prediction(b,lead,field,m.balance),zBall=q.z*s;
+  let x,z,boost=false,jump=false,regroup=false;
   if(b.owner===p.id){
-    x=0;z=OPEN.z;boost=p.tank>10;
+    x=0;z=field.z;boost=p.tank>10;
   }else if(attack){
     const rel=zBall-own;
-    const goalDistance=max(6,OPEN.z-zBall);
+    const goalDistance=max(6,field.z-zBall);
     const line=limit(q.x/goalDistance,-1,1);
     // Approach from the side facing away from the target goal.
     x=q.x+1.9*line;
     z=zBall;
-    if(rel<.34&&zBall>-OPEN.z+4.4){
-      const side=abs(q.x)>OPEN.x-9?-sign(q.x):p.x>q.x?1:-1;
+    if(rel<.34&&zBall>-field.z+4.4){
+      const side=abs(q.x)>field.x-9?-sign(q.x):p.x>q.x?1:-1;
       x=q.x+side*4.25;
       z=zBall+(rel< -1.6&&abs(p.x-q.x)<3.5?.7:-4.6);
     }else if(distance>9&&abs(q.x)>5){
@@ -486,10 +496,10 @@ function openBot(m,p,attack,level){
     if(distance<6.2&&rel>0){
       x=q.x+1.27*line;z=zBall+.6;
     }
-    const emergency=b.vz*s< -10||zBall< -OPEN.z*.41;
+    const emergency=b.vz*s< -10||zBall< -field.z*.41;
     boost=distance>2.65&&p.tank>5&&(
       emergency&&level>0||level===2&&rel>0||level===1&&rel>0&&distance<33||
-      level===0&&zBall< -OPEN.z*.51&&rel>0||
+      level===0&&zBall< -field.z*.51&&rel>0||
       level>0&&distance>54&&p.tank>38);
     // Track the descending arc. Jumping at every high ball leaves a pilot
     // helpless on landing, so commit only if its projected height is reachable.
@@ -498,16 +508,21 @@ function openBot(m,p,attack,level){
     if(level>0&&p.y<.03&&distance<8&&distance>5.6&&rel>3.1&&
        (level===2||zBall>26)&&b.y<1.6)jump=true;
     if(p.canFlip&&p.y>.34&&distance<7.8&&rel>0&&b.y<p.y+2.35&&level>0&&p.hitLock<=0)jump=!p.held;
+    // Shed speed to get behind the ball after a long chase. A full-power
+    // turn here tends to send the bot into a second pass around the ball.
+    regroup=field===LONG&&distance<18&&rel<abs(q.x-p.x)*.85;
+    if(regroup)boost=jump=false;
   }else{
     // Keep an outlet near the centre, but retreat to guard an early shot.
     const danger=b.vz*s< -7||zBall< -24;
-    const guard=OPEN.z-12;
-    const intercept=prediction(b,limit((-guard-b.z*s)/(b.vz*s||1),0,1.3),true,m.balance);
+    const guard=field.z-12;
+    const intercept=prediction(b,limit((-guard-b.z*s)/(b.vz*s||1),0,1.3),field,m.balance);
     if(m.rally===0){
-      x=q.x*.36;z=-guard;
+      // Leave space behind the sweeper to pursue a lofted first pass.
+      x=q.x*.36;z=-min(guard,100);
     }else if(danger){
-      x=limit(intercept.x*.91,-OPEN.mouth-4,OPEN.mouth+4);
-      z=limit(zBall-24,-OPEN.z+5,-45);
+      x=limit(intercept.x*.91,-field.mouth-4,field.mouth+4);
+      z=limit(zBall-24,-field.z+5,-45);
     }else{
       x=limit(q.x*.38+(q.x>0?-10:10),-20,20);
       z=limit(zBall-49,-70,11);
@@ -519,15 +534,15 @@ function openBot(m,p,attack,level){
     const crest=crestDistance(p.x,p.z,m.time);
     if(crest>0&&crest<max(1.6,(11.6-p.vz)*.27))jump=true;
   }
-  x=limit(x,-OPEN.x+1.7,OPEN.x-1.7);
-  z=limit(z,-OPEN.z+1.7,OPEN.z-1.7)*s;
+  x=limit(x,-field.x+1.7,field.x-1.7);
+  z=limit(z,-field.z+1.7,field.z-1.7)*s;
   if(m.reef){
     const target=steerReef(p,x,z,b,level,true);
     x=target.x;z=target.z;
     if(target.detour)boost=false;
   }
   const dx=x-p.x,dz=z-p.z,d=hypot(dx,dz)||.001;
-  const speed=[.66,.86,.98][level]*min(1,d/(attack?1.95:4.7));
+  const speed=min(regroup?.5:1,[.66,.86,.98][level]*min(1,d/(attack?1.95:4.7)));
   // Avoid repeated one-tick bursts as a depleted tank crosses the AI's
   // cut-off. The rider can finish a burst before waiting to restart.
   const ready=!m.balance||p.boost||p.tank>=m.driveStats.boostRestart;

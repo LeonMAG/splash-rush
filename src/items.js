@@ -54,7 +54,7 @@ function place(m,drop,index){
   for(let i=0;i<48;i++){
     let x,z;
     if(i>=24){
-      x=(m.random()-.5)*(volley?25:m.mode===1?OPEN.x*1.76:54);z=5+m.random()*(volley?14:m.mode===1?OPEN.z-14:40);
+      x=(m.random()-.5)*(volley?25:m.mode===1?m.halfX*1.76:54);z=5+m.random()*(volley?14:m.mode===1?m.halfZ-14:40);
     }else if(volley){
       x=slot===0?(m.random()-.5)*8:(slot===1?-1:1)*(7+m.random()*5.5);
       z=slot===0?7+m.random()*6:5+m.random()*15;
@@ -70,8 +70,8 @@ function place(m,drop,index){
       // Five lanes by four rows on each half. The central slot in row
       // two is the opening pickup above, not a second overlapping crate.
       const cell=slot===7?0:slot;
-      x=((cell%5-2)*.38+(m.random()-.5)*.24)*OPEN.x;
-      z=(.065+Math.floor(cell/5)*.245+m.random()*.142)*OPEN.z;
+      x=((cell%5-2)*.38+(m.random()-.5)*.24)*m.halfX;
+      z=(.065+Math.floor(cell/5)*.245+m.random()*.142)*m.halfZ;
     }
     drop.x=x;drop.z=z*s;
     if(!clearWater(m,drop,x,drop.z,gates))continue;
@@ -254,10 +254,10 @@ export function ramContact(m,p,q,nx,nz,closing){
 function respawn(m,p){
   const s=p.id%2?-1:1;
   let gap=-Infinity,x=0;
-  const z=s*(m.balance?m.halfZ*.84:OPEN.z*.7);
+  const z=s*(m.balance?m.halfZ*.84:m.pitch.z*.7);
   const choices=m.balance?[-.82,.82]:[0,-.36,.36,-.67,.67];
   for(const scale of choices){
-    const start=scale*(m.balance?m.halfX:OPEN.x);
+    const start=scale*(m.balance?m.halfX:m.pitch.x);
     if(m.reef&&OPEN_REEFS.some(r=>hypot(r.x-start,r.z-z)<r.r+1.6))continue;
     let d=hypot(start-m.b.x,z-m.b.z);
     for(const q of m.ps)if(p!==q&&!q.out)d=min(d,hypot(start-q.x,z-q.z));
@@ -293,7 +293,7 @@ export function attach(m,p){
 }
 export function carryBall(m,p){
   const b=m.b;
-  b.x=clip(p.x+p.aimX*2.35,OPEN.x-1.6);b.z=clip(p.z+p.aimZ*2.35,OPEN.z-2.05);
+  b.x=clip(p.x+p.aimX*2.35,m.pitch.x-1.6);b.z=clip(p.z+p.aimZ*2.35,m.pitch.z-2.05);
   b.y=p.y+1.78;b.vx=p.vx;b.vz=p.vz;b.vy=p.vy;b.curve=0;
   if(m.reef)for(const o of OPEN_REEFS){
     // Carry over a buoy rather than teleporting the released sphere inside it.

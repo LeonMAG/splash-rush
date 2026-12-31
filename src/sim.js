@@ -1,7 +1,7 @@
 import {driveStats} from './craft-stats.js';
 import {propel,jumpHull,resetReverse,turnHelm,usesHelm} from './drive.js';
 import {volleyBanks} from './volley-banks.js';
-import {OPEN} from './pitch.js';
+import {LONG,OPEN} from './pitch.js';
 import {deckNormal,deckScale,endHullThrust,secondJump} from './aerial.js';
 import {classicAir,rideHull,resetBalance} from './balance.js';
 import {setupItems,stepItems,capsize} from './items.js';
@@ -45,15 +45,17 @@ function volleyFlight(b,dt,match){
   b.x+=b.vx*dt;b.z+=b.vz*dt;
 }
 export class Match {
-  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,demolition=null,balance=false,ride='map',jumpStyle='flip',seed=45253}={}){
+  constructor({mode=0,map='classic',open=map!=='classic',local=false,level=1,waves=true,emit=()=>{},circuit=null,reef=false,premier=false,longPitch=false,demolition=null,balance=false,ride='map',jumpStyle='flip',shotStyle='free',seed=45253}={}){
     this.ride=ride;
     this.jumpStyle=jumpStyle==='normal'?'normal':'flip';
     this.inertia=balance;this.balance=!!(open&&balance);this.open=open;this.map=open?(map==='classic'?'coast':map):'classic';
-    this.halfX=open?(mode===0?16:mode===1?OPEN.x:32):premier?24:14;
-    this.halfZ=open?(mode===0?24:mode===1?OPEN.z:52):premier?38:22;
+    this.pitch=longPitch&&open&&mode===1&&!reef?LONG:OPEN;
+    this.halfX=open?(mode===0?16:mode===1?this.pitch.x:32):premier?24:14;
+    this.halfZ=open?(mode===0?24:mode===1?this.pitch.z:52):premier?38:22;
     this.reefs=open&&reef?OPEN_REEFS:null;
     this.premier=mode===1&&premier;this.remaining=120;this.overtime=false;
     this.mode=mode; this.local=local&&mode<2;this.reef=mode===1&&reef&&!this.premier;this.demolition=demolition; this.level=level;this.waves=waves;this.emit=emit;this.circuit=circuit;
+    this.shotStyle=this.balance&&mode===1&&!this.reef&&(shotStyle==='rail'||shotStyle==='combo')?shotStyle:'free';
     this.driveStats=driveStats(this);
     this.seed=seed;this.time=0;this.playTime=0;this.wave=+(open&&waves);this.waveClock=0;this.score=[0,0];this.goal=mode===0?5:3;
     this.round=0; this.serve=0;this.winner=-1;this.circuitState={time:45,score:0,combo:0};this.begin();

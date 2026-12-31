@@ -474,7 +474,7 @@ function goalSightlines(main){
 
 function makeGoal(scene,side,flare,netMap,tick,field=null){
   const width=field?.mouth??7.5,height=field?.bar??6.8,post=field?.post??.24;
-  const line=field?.z??38,z=line*side,d=(field?5.4:3.5)*side,edge=trim(side),color=teamColor(side);
+  const z=(field?.z??38)*side,d=(field?5.4:3.5)*side,edge=trim(side),color=teamColor(side);
   const frame=new Layer(),net=new Layer();
   for(const s of [-1,1]){
     const x=width*s;
@@ -516,6 +516,7 @@ function makeGoal(scene,side,flare,netMap,tick,field=null){
   const fabric=net.bake(scene,mat,'Goal net');
   const visibility=netVisibility([posts,fabric]);
   return (m,camera,reduce)=>{
+    const line=field?m.pitch?.z??field.z:38;
     const goal=m.phase==='point'&&m.winner===(side<0?0:1);
     const impact=goal&&m.b?T.MathUtils.smoothstep(abs(m.b.z),line-1.15,line+.52):0;
     amplitude.value=reduce?0:impact*(m.timer>2?max(.15,m.timer-1.91)*2.65:1.55);

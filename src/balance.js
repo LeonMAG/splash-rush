@@ -19,7 +19,7 @@ export function resetBalance(p){
   resetReverse(p);
   endHullThrust(p);
   Object.assign(p,{bank:0,bankRate:0,pitch:0,pitchRate:0,landing:0,lean:0,trim:0,
-    spinBrake:0,manualSpin:false,secondSpin:false,launchAxis:null,
+    spinBrake:0,manualSpin:false,secondSpin:false,launchAxis:null,shot:null,
     jumpAt:-Infinity,crestAt:-Infinity,trickAt:-Infinity,lift:0,kickTime:0,
     fallSide:1,fallForce:0,fallHeight:0,bankHit:0,crest:undefined,surf:0,
     crossCrest:undefined,lastVx:undefined,lastVz:undefined,
