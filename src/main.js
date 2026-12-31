@@ -178,8 +178,8 @@ function padPanel(){
   returnTo=state==='paused'?'pause':'home';
   const choice=balance?`<button id="padProfile" class="option"><span>${controllerTitle}</span><b>${controllerNames[controller]} ›</b></button>`:'';
   modalOpen('pads',copy.controllers,`${choice}<div id="padName"></div><p id="padHint"></p><div id="padLive"></div>
-  <div id="padFields"></div><div class="padActions"><button id="padNext" class="action">${copy.nextController}</button>
-  <button id="padReset" class="action">${copy.reset}</button></div><button id="padDone" class="primary">${copy.done}</button>`);
+  <div id="padControls"><div id="padFields"></div><div class="padActions"><button id="padNext" class="action">${copy.nextController}</button>
+  <button id="padReset" class="action">${copy.reset}</button></div></div><button id="padDone" class="primary">${copy.done}</button>`);
   if(balance)bind('padProfile',()=>{
     cycleController();
     $('padProfile').lastChild.textContent=controllerNames[controller]+' ›';
@@ -198,10 +198,10 @@ function guide(){
   <span>${copy.jump}</span><span><kbd>${copy.space}</kbd></span><span><kbd>${copy.enter}</kbd></span></div>
   ${canSelectRide()?`<p><b>${rideName[ride]}</b> · <kbd>V</kbd> ${rideTitle}<br>${rideHelp(ride,openSea(),isTouch,inputs.driveHint())}</p>`:''}
   ${ballSport()?`<p><kbd>C</kbd> / <kbd>Y</kbd> · ${ballView} ↔ ${chaseView}</p>`:''}
-  <p>${balance?padGuide(inputs.layout()):copy.soloGuide}</p>
+  <p>${balance?padGuide(inputs.layout(),inputs.hasStickClick()):copy.soloGuide}</p>
   ${openSea()&&[1,4,5].includes(mode)?`<p><strong>${copy.shotHeight}</strong> · ${copy.angleGuide}</p>`:''}
   ${balance?(openSea()?balanceGuide:'')+jumpHelp:''}
-  ${openSea()?fieldGuide(mode,prefs.map,prefs.waves):''}
+  ${openSea()?fieldGuide(mode,prefs.map,prefs.waves,inputs.itemKey(second()?1:0,second())):''}
   ${timed()&&openSea()?`<p>${copy.duelGuide}</p>`:''}
   <p>${copy.mapGuide}</p>
   <p><kbd>Esc</kbd> ${copy.pause} &nbsp; <kbd>C</kbd> ${copy.camera} &nbsp; <kbd>F</kbd> ${copy.fullscreen}</p>

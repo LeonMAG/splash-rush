@@ -23,7 +23,7 @@ The game starts in English. Settings also offers Spanish, French, Portuguese, Ge
 
 ## Recent milestones
 
-- **[Xbox](https://splashrush.vercel.app/?pad=xbox) and [Switch Pro](https://splashrush.vercel.app/?pad=switch)** let you keep both thumbs on the sticks through a double jump. Set speed with the right stick, lean with the triggers and jump with the right shoulder button. [Choose a controller profile](docs/how-to-play.md#set-up-a-gamepad).
+- **[Xbox](https://splashrush.vercel.app/?pad=xbox) and [Switch Pro](https://splashrush.vercel.app/?pad=switch)** use the triggers for speed and the right stick for balance. Press the stick in to jump, then click again while leaning to redirect your flight. Use **RB** or **R** for an item and **Y** for ball cam. [Choose a controller profile](docs/how-to-play.md#set-up-a-gamepad).
 - **[SR-18 free rotation](https://splashrush.vercel.app/sr18-v10/?ride=manual&camera=chase&jump=normal)** lets you lean into the first jump, roll all the way around and brake the rotation before landing. A second press speeds up a held turn. [Try a complete roll](docs/air-control.md#one-jump-or-two).
 - **[SR-18 Hull thrust](https://splashrush.vercel.app/sr18-v9/?ride=manual&camera=ball&jump=normal)** carries a banked jump across the flight path of the ball. Counter the roll to change the shot and land level. [See the same pass with the earlier controls](docs/air-control.md#cutting-across-a-pass).
 - **[SR-18 air control](https://splashrush.vercel.app/sr18-v8/?ride=manual&jump=flip)** lets you aim a second jump with the right stick or **IJKL**. Try a backward scoop in Volley, steer a boosted jump across a wave and level the hull before landing. [Compare both jump styles](docs/air-control.md).
