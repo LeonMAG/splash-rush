@@ -74,7 +74,7 @@ function waterAtlas() {
 }
 
 export const waterContact=/* glsl */`
-  ${wakeLab?'uniform sampler2D wakeField;':''}
+  ${wakeLab?'uniform sampler2D wakeField; uniform float wakeScale;':''}
   uniform float t, wave;
   uniform vec4 actors[5]; // x, z, vx, vz; the final slot belongs to the ball
   uniform vec2 wet[5];    // immersion and team
@@ -85,7 +85,7 @@ export const waterContact=/* glsl */`
   void interact(vec2 p,inout vec2 deriv) {
     contact=vec4(0.);
     ${wakeLab?`
-      vec2 uvWake=p/vec2(${WIDTH}.,${DEPTH}.)+.5;
+      vec2 uvWake=p*wakeScale/vec2(${WIDTH}.,${DEPTH}.)+.5;
       vec3 trace=texture2D(wakeField,uvWake).rgb;
       deriv+=(trace.rg-128./255.)*.82;
       contact.x+=trace.b*.84;
@@ -297,7 +297,10 @@ export function createWater(scene,premier=false,offshore=null) {
     defines:premier?{PREMIER:1}:{},
     vertexShader:offshore?.vertex??vertexShader,fragmentShader:commonFragment+(offshore?.fragment??(premier?bayShape+bayFragment:dayFragment)),toneMapped:false
   });
-  if(texture)material.uniforms.wakeField={value:texture};
+  if(texture){
+    material.uniforms.wakeField={value:texture};
+    material.uniforms.wakeScale={value:1};
+  }
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name=offshore?'Open water':premier?'Water · bay stadium':'Water · competition pool';
   scene.add(mesh);
@@ -329,7 +332,8 @@ export function createWater(scene,premier=false,offshore=null) {
     const matchKey=wakeLab?(m?.score??m):m;
     if(matchKey!==lastMatch||dt<0||m?.phase==='count'){
       if(field&&(dt<0||matchKey!==lastMatch||!counting)){
-        field.reset();texture.needsUpdate=true;
+        material.uniforms.wakeScale.value=field.reset(m?.halfX,m?.halfZ);
+        texture.needsUpdate=true;
       }
       impacts.fill(0);airborne.fill(0);lastMatch=matchKey;
     }else if(dt>0){

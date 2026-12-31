@@ -3,8 +3,8 @@ import {createBallPhysics} from './ball-physics.js';
 import {OPEN_REEFS} from './navigation.js';
 import {crestDistance,crossing,swellY} from './swell.js';
 
-import {OPEN} from './pitch.js';
-export {OPEN};
+import {fanLane} from './pitch.js';
+export {OPEN} from './pitch.js';
 const {abs,min,max,sign,hypot,sin,cos}=Math;
 const R=1.18;
 
@@ -23,12 +23,13 @@ export function turboTransfer(p,nx,nz,speed=hypot(p.vx,p.vz)){
 // rotor has its own centreline. Off-centre shots pick up spin and a cross
 // current, while a head-on strike banks back along the same channel.
 function airflow(m,b,dt){
+  const field=m.pitch;
   const x=abs(b.x),z=abs(b.z);
   b.fanCooldown=max(0,(b.fanCooldown||0)-dt);
   const sx=sign(b.x),sz=sign(b.z);
-  const airBand=OPEN.x-12.5;
+  const airBand=field.x-12.5;
   if(x>airBand){
-    const lane=max(-72,min(72,48*Math.floor(b.z/48)+24)),offset=b.z-lane;
+    const lane=fanLane(field,b.z),offset=(b.z-lane)*24/field.fan;
     const spread=1/(1+offset*offset/600);
     const swirl=abs(offset)>24?0:sin(offset*Math.PI/24);
     const outward=b.vx*sx;
@@ -40,17 +41,17 @@ function airflow(m,b,dt){
       b.fanCooldown=.53;
       b.curve=max(-.38,min(.38,b.curve*-.47+sx*.18*swirl));
       if(b.y<4)b.vy=max(b.vy,min(7.7,1.55+push*.011));
-      b.fanX=sx*(OPEN.x+2);b.fanZ=lane;
+      b.fanX=sx*(field.x+2);b.fanZ=lane;
       m.emit('fan',-1,b);
     }
     // Only an exceptional external impulse or teleport can cross the
     // catchment. Bring it back into the pressure field before the next tick.
-    if(x>OPEN.x+1.75){b.x=sx*(OPEN.x+1.75);b.vx=-sx*max(9,abs(b.vx)*.82);}
+    if(x>field.x+1.75){b.x=sx*(field.x+1.75);b.vx=-sx*max(9,abs(b.vx)*.82);}
   }
   // Buoy jets at the baseline leave the posts and the scoring lane open.
   // An over-the-bar lob must be returned even if it drops behind the frame.
-  const beyond=x>OPEN.mouth+R+OPEN.post||b.y>OPEN.bar+R+OPEN.post;
-  const endBand=OPEN.z-10;
+  const beyond=x>field.mouth+R+field.post||b.y>field.bar+R+field.post;
+  const endBand=field.z-10;
   if(z>endBand&&beyond){
     const push=min(960,12*(z-endBand)**2);
     b.vz-=sz*dt*push*(b.vz*sz>0?1:.78);
@@ -98,13 +99,13 @@ function waves(m,b,dt){
 // the initial contact, ball velocity and match clock remain untouched.
 export function warmBallWorld(m){
   if(m.open&&m.mode===1&&!m.ballPhysics)
-    m.ballPhysics=createBallPhysics(OPEN,m.reef?OPEN_REEFS:[]);
+    m.ballPhysics=createBallPhysics(m.pitch,m.reef?OPEN_REEFS:[]);
 }
 // Shared by the solver and the CPU's short-term intercept prediction.
 export function openDrag(b){return b.y<=R+.01?.28:.074;}
 
 export function openStep(m,dt){
-  const b=m.b;
+  const b=m.b,field=m.pitch;
   // Headless callers can enter a match without the browser's loading screen.
   if(!m.ballPhysics)warmBallWorld(m);
   b.wallLock-=dt;
@@ -133,7 +134,7 @@ export function openStep(m,dt){
     }
     else if(b.wallLock<=0&&(horizontal>.5||oldHeight>R+.55)){
       b.curve*=-.59;b.wallLock=.09;
-      if(m.reef&&abs(b.z)<OPEN.z-10){
+      if(m.reef&&abs(b.z)<field.z-10){
         b.vy=max(b.vy,min(5,impulse*.13));
         b.hot=max(b.hot,.38);m.emit('bumper',-1,b);
       }else m.emit('hit',-1,b);
@@ -143,13 +144,13 @@ export function openStep(m,dt){
   // crossbar strike. Bound exceptional launches without altering flat shots.
   if(b.vy>21)b.vy=21+2*Math.tanh((b.vy-21)*.5);
   if(m.balance)containBall(m);
-  if(abs(b.z)>=OPEN.z){
+  if(abs(b.z)>=field.z){
     const s=sign(b.z);
-    if(abs(b.x)<OPEN.mouth&&b.y<OPEN.bar&&b.vz*s>0){
-      if(m.balance)b.z=s*OPEN.z;
+    if(abs(b.x)<field.mouth&&b.y<field.bar&&b.vz*s>0){
+      if(m.balance)b.z=s*field.z;
       m.point(s<0?0:1);return true;
     }
-    b.z=s*(OPEN.z-.015);b.vz=-s*max(4,abs(b.vz)*.79);b.curve*=-.42;
+    b.z=s*(field.z-.015);b.vz=-s*max(4,abs(b.vz)*.79);b.curve*=-.42;
   }
   return false;
 }

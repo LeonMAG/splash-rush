@@ -4,6 +4,10 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
+## Placing a shot
+
+The [long-pitch trial](shot-trial.md) compares a pass off a loaded rail with a second-jump strike. Try switching sides on the same feed. The notebook includes measured angle spread and a repeatable controller test.
+
 ## Jumping with the right stick
 
 [Try Xbox](https://splashrush.vercel.app/?pad=xbox&ride=manual&jump=normal&camera=chase) · [Try Switch Pro](https://splashrush.vercel.app/?pad=switch&ride=manual&jump=normal&camera=chase) · [Compare Classic](https://splashrush.vercel.app/?pad=classic&ride=manual&jump=normal&camera=chase) · [Button reference](how-to-play.md#main-game-controls)

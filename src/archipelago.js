@@ -1,4 +1,4 @@
-import {OPEN} from './pitch.js';
+import {OPEN,LONG} from './pitch.js';
 import {netVisibility} from './net-visibility.js';
 import * as T from 'three';
 import {Layer,basic,paint,flareSheet,fanSheet,makeGoal,scoreboard} from './bay.js';
@@ -168,7 +168,8 @@ function turbines(scene){
     const compact=m.mode===0,large=m.mode===1;
     for(const row of rows){
       const {group,side,end,index,fan,mat,air}=row;
-      const x=side*(compact?18.25:large?OPEN.x+2:34),z=end*(index?3:1)*(compact?6:large?24:12),scale=compact?.65:large?1.52:1;
+      const x=side*(compact?18.25:large?m.halfX+2:34),scale=compact?.65:large?1.52:1;
+      const z=end*(index?3:1)*(compact?6:large?m.pitch.fan:12);
       const t=reduce?0:m.time;
       const h=openWaterY(x,z,m.time,m.wave,m.map);
       group.scale.setScalar(scale);group.position.set(x,4.32*scale+h*.79,z);
@@ -212,11 +213,13 @@ function goalStations(scene,clock){
     const net=makeGoal(goal,side,fx,netMap,clock,OPEN);
     if(flares.length)flareSheet(goal,flares);
     panel.scale.set(OPEN.mouth/7.5,OPEN.bar/6.8,1.58);
-    panel.position.z=side*(OPEN.z+3.45-40.33*panel.scale.z);
     panel.rotation.y=side>0?PI:0;
     const display=scoreboard(panel,()=>{},side);
     return (m,camera,reduce)=>{
-      const show=camera.userData.helm?side*camera.position.z<OPEN.z-10:side<0||camera.position.z<OPEN.z-14;
+      // Share the frame and net geometry across pitches of different lengths.
+      goal.position.z=side*(m.halfZ-OPEN.z);
+      panel.position.z=side*(m.halfZ+3.45-40.33*panel.scale.z);
+      const show=camera.userData.helm?side*camera.position.z<m.halfZ-10:side<0||camera.position.z<m.halfZ-14;
       panel.visible=show;
       if(show)display(m);
       net(m,camera,reduce);
@@ -261,12 +264,14 @@ function buoyLine(scene){
   }
   const geo=body.bake(holder,basic(),'Buoy').geometry;
   const rows=[];
-  for(const kind of [0,1,2]){
+  for(const [kind,field] of [[0],[1,OPEN],[1,LONG],[2]]){
     const short=kind===0,large=kind===1;
-    const x=short?16:large?OPEN.x:32,z=short?24:large?OPEN.z:52,r=short?.65:large?OPEN.corner:8;
+    const x=short?16:large?field.x:32,z=short?24:large?field.z:52,r=short?.65:large?field.corner:8;
     const list=[];
     for(const side of [-1,1]){
-      const n=short?11:large?33:21,count=short?7:large?19:11;
+      // Keep roughly 5.6 metres between markers and a buoy at halfway.
+      const n=short?11:large?2*Math.round((z-r)/5.6)+1:21;
+      const count=short?7:large?2*Math.round((x-r)/5.6)+1:11;
       for(let j=0;j<n;j++)list.push([x*side,(-1+2*j/(n-1))*(z-r),false]);
       for(let j=0;j<count;j++)list.push([(-1+2*j/(count-1))*(x-r),side*z,true]);
       if(!short)for(const end of [-1,1])for(let j=1;j<=3;j++)list.push([side*(x-r+r*cos(PI*j/8)),end*(z-r+r*sin(PI*j/8)),false]);
@@ -274,12 +279,13 @@ function buoyLine(scene){
     const model=new T.InstancedMesh(geo,basic(),list.length);scene.add(model);model.frustumCulled=false;
     model.name='Playing area markers';model.instanceMatrix.setUsage(T.DynamicDrawUsage);
     list.forEach(([x,z],i)=>model.setColorAt(i,new T.Color(i%3===0?0xf9ffff:abs(z)<.1?lemon:i%2?team(z):trim(z))));
-    rows.push({kind,model,list});
+    rows.push({kind,field,model,list});
   }
   const matrix=new T.Matrix4();
   return m=>{
-    for(const {kind,model,list} of rows){
-      model.visible=min(2,m.mode)===kind;if(!model.visible)continue;
+    for(const {kind,field,model,list} of rows){
+      model.visible=min(2,m.mode)===kind&&(!field||field.z===m.halfZ);
+      if(!model.visible)continue;
       for(let j=0;j<list.length;j++){
         const [x,z,end]=list[j],gate=m.mode===1&&end&&abs(x)<OPEN.mouth+.8;
         const s=gate?.00001:kind===0?.89:kind===1?1.38:1.04;
@@ -303,7 +309,7 @@ export function createArchipelago(scene,map){
   const fans=turbines(scene),gates=goalStations(scene,uniforms.clock),poles=volleyball(scene),buoys=buoyLine(scene);
   return (m,dt,camera,reduce=false)=>{
     light.update(m,camera,reduce);
-    shore.scale.setScalar(m.mode===1?2:1);
+    shore.scale.setScalar(m.mode===1?m.halfZ/52:1);
     cheer.value=m.phase==='point'&&!reduce?min(1,m.timer*1.65):0;
     panorama();
     sea(m,reduce);

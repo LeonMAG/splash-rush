@@ -1,3 +1,5 @@
+import {setAirShot} from './shot-control.js';
+
 const {cos,sin,hypot,min,max}=Math;
 
 // Bank and pitch form a single rotation about (pitch, 0, -bank).
@@ -23,6 +25,7 @@ export function endHullThrust(p){
 // angle presented to the ball at impact.
 export function secondJump(m,p,a){
   const stats=m.driveStats;
+  setAirShot(m,p,a);
   const normal=m.jumpStyle==='normal';
   let impulse;
   const speed=hypot(p.vx,p.vz);

@@ -108,7 +108,7 @@ export function seaLighting(scene,map){
     const flash=i===2&&!reduce?.47*Math.exp(-((j-.53)**2)/.011)+.32*Math.exp(-((j-.91)**2)/.019):0;
     uniforms.flash.value=flash;
     hemisphere.intensity=ambient+flash*1.68;
-    const scale=m.mode===1?2:1,altitude=camera.position.y;
+    const scale=m.mode===1?m.halfZ/52:1,altitude=camera.position.y;
     scene.fog.near=Math.hypot(69*scale,altitude);
     scene.fog.far=Math.hypot((i===2?232:245)*scale,altitude);
   }};

@@ -4,6 +4,8 @@
 
 Choose a sport, destination and player count. On the home screen use left and right for sports, up and down for players and Q and E for destinations. Select the photo for the full list.
 
+[Try the optional shooting drill](shot-trial.md) for a repeatable pass in front of goal, then try the longer Football and Premier pitches.
+
 <a id="sr-18-trial-controls"></a>
 
 ## Main game controls

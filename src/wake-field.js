@@ -1,5 +1,5 @@
 // An optional optical response, independent of the authoritative wave heights.
-// One metre per cell covers the largest pitch plus an absorbing border.
+// The optical grid has a fixed simulation cost, even on the longest pitch.
 export const WIDTH=160, DEPTH=240, STEP=1/30;
 const count=WIDTH*DEPTH, damping=.92, propagation=.09;
 
@@ -7,9 +7,16 @@ export function createWakeField(){
   const pixels=new Uint8Array(count*4);
   let current=new Float32Array(count),previous=new Float32Array(count);
   const foam=new Float32Array(count);
-  let remainder=0,life=0;
+  let remainder=0,life=0,scale=1;
 
-  function reset(){
+  function reset(halfX=0,halfZ=0){
+    // Leave room for the absorbing border. A single scale keeps rings round.
+    scale=Math.min(1,(WIDTH/2-16)/Math.max(1,halfX),(DEPTH/2-16)/Math.max(1,halfZ));
+    clear();
+    return scale;
+  }
+
+  function clear(){
     current.fill(0);previous.fill(0);foam.fill(0);
     for(let i=0;i<pixels.length;i+=4){
       pixels[i]=pixels[i+1]=128;
@@ -20,7 +27,7 @@ export function createWakeField(){
   reset();
 
   function disturb(x,z,strength){
-    const cx=x+(WIDTH-1)*.5,cz=z+(DEPTH-1)*.5;
+    const cx=x*scale+(WIDTH-1)*.5,cz=z*scale+(DEPTH-1)*.5;
     if(cx<3||cz<3||cx>WIDTH-4||cz>DEPTH-4||!(strength>0))return;
     life=4;
     // A pressure depression and a counteracting rim. Fractional centres
@@ -80,7 +87,7 @@ export function createWakeField(){
       if(life<=0)continue;
       changed=true;
       life-=STEP;
-      if(life<=0){reset();return true;}
+      if(life<=0){clear();return true;}
       tick();
     }
     if(changed)encode();

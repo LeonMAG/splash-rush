@@ -25,14 +25,27 @@ function scene(aspect,options={}){
   function checkGoal(edge){
     for(const side of [-1,1]){
       const x=side*OPEN.mouth;
-      framed(x,OPEN.bar,OPEN.z,edge);
-      const foot=framed(x,0,OPEN.z,edge);
+      framed(x,OPEN.bar,m.halfZ,edge);
+      const foot=framed(x,0,m.halfZ,edge);
       assert.ok(foot.y<-.4,'home goal must stay in the lower part of the screen');
     }
     assert.equal(camera.rotation.y,0);
   }
   return {m,p:m.ps[0],b:m.b,q:m.ps.at(-1),camera,draw,checkGoal,framed};
 }
+
+test('A long pitch waits for danger near the new home goal and frames both posts',()=>{
+  for(const aspect of screens){
+    const {m,p,b,q,draw,checkGoal}=scene(aspect,{longPitch:true});
+    Object.assign(p,{z:65});
+    Object.assign(b,{z:84,vz:12});
+    Object.assign(q,{z:80});
+    assert.equal(draw({reset:true}),0);
+    for(const body of [p,b,q])body.z+=m.halfZ-OPEN.z;
+    assert.equal(draw({reset:true}),1);
+    checkGoal();
+  }
+});
 
 test('Defensive framing holds both home posts, the ball and both riders in a fixed orientation',()=>{
   for(const sport of [{},{reef:true},{premier:true}])for(const aspect of screens){

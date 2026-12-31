@@ -33,10 +33,11 @@ function grid(){
 
 const vertex=waterContact+swellGLSL+/* glsl */`
 uniform float venue,mode;
+uniform vec2 pitchHalf;
 uniform vec3 sun;
 varying float shade;
 void main(){
-  float scale=mode>.5&&mode<1.5?2.:1.;
+  vec2 scale=mode>.5&&mode<1.5?pitchHalf/vec2(32.,52.):vec2(1.);
   vec2 p=position.xz*scale;
   vec4 kx=vec4(.50,-1.15,1.75,.30);
   vec4 kz=vec4(.92,.43,.90,-2.36);
@@ -45,7 +46,7 @@ void main(){
   vec2 k5=vec2(3.20,.33);
   float phi5=dot(k5,p)-2.5*t;
   float smallFactor=venue<.5?.73:venue<1.5?1.:1.26;
-  smallFactor*=1.-smoothstep(66.,158.,length(p)/scale);
+  smallFactor*=1.-smoothstep(66.,158.,length(position.xz));
   float y=(dot(ampl,sin(phases))+.018*sin(phi5))*smallFactor;
   vec4 d=ampl*cos(phases);
   slope=(vec2(dot(d,kx),dot(d,kz))+.018*k5*cos(phi5))*smallFactor;
@@ -56,7 +57,7 @@ void main(){
   vec3 crossing=crossSurface(p,t,wave,venue);
   height+=crossing.x;
   gradient+=crossing.yz;`:''}
-  float decay=1.-smoothstep(56.,110.,max(abs(p.x),abs(p.y))/scale);
+  float decay=1.-smoothstep(56.,110.,max(abs(position.x),abs(position.z)));
   y+=height*decay;
   slope+=gradient*decay;
   interact(p,slope);
@@ -79,7 +80,8 @@ const fragment=/* glsl */`
 uniform float venue,mode,flash;
 uniform sampler2D radiance;
 varying float shade;
-const vec2 pitchHalf=vec2(${OPEN.x.toFixed(1)},${OPEN.z.toFixed(1)});
+uniform vec2 pitchHalf;
+uniform float fanSpacing;
 const float mouth=${OPEN.mouth.toFixed(1)},bar=${OPEN.bar.toFixed(1)};
 uniform vec3 sun,skyHigh,haze,deeps,shallows,sunlight;
 float blip(float x,float r){float f=x/r;return 1./(1.+f*f);}
@@ -106,7 +108,7 @@ vec3 markings(vec2 p,float edge){
     float sideline=rule(edge-1.3,.19)*(1.-smoothstep(pitchHalf.y-3.,pitchHalf.y,q.y)*(1.-smoothstep(mouth-.25,mouth,q.x)));
     float spot=1.-smoothstep(.57,.74,min(ring,length(vec2(p.x,q.y-pitchHalf.y+18.5))));
     // Short, broken tactical lines make the far half legible at speed.
-    float wing=rule(q.y-48.,.116)*smoothstep(16.,34.,q.x)*(1.-smoothstep(2.2,2.4,mod(q.x,4.6)));
+    float wing=rule(q.y-fanSpacing,.116)*smoothstep(16.,34.,q.x)*(1.-smoothstep(2.2,2.4,mod(q.x,4.6)));
     markings+=line*(midway*.75+spot*.95)+(.3+accent*.48)*max(zone,sideline)+accent*.33*wing;
     markings+=accent*(.105*blip(box-18.5,1.26)+.035*blip(ring-16.5,1.35));
   }
@@ -115,7 +117,7 @@ vec3 markings(vec2 p,float edge){
 
 void main(){
   bool football=mode>.5&&mode<1.5;
-  float scale=football?2.:1.;
+  float scale=football?pitchHalf.y/52.:1.;
   vec2 p=surface.xz,extent=mode<.5?vec2(16.,24.):football?pitchHalf:vec2(32.,52.);
   float wall=edgeAt(p,extent);
   vec3 eye=normalize(cameraPosition-surface);
@@ -158,7 +160,7 @@ void main(){
   float width=mix(extent.x*.125,extent.y*.125,side);
   float hotspot=blip(abs(fract(span/width+.5)-.5),.084);
   vec3 tape=team(rail.z)*blip(rail.y-.3,.5)*(.14+.94*hotspot);
-  float spacing=mode<.5?12.:football?48.:24.;
+  float spacing=mode<.5?12.:football?fanSpacing:24.;
   float radius=mode<.5?2.56:football?5.95:3.88;
   vec2 wheel=vec2(mod(rail.z,spacing)-spacing*.5,rail.y-radius);
   float turbines=blip(length(wheel)-radius,.83)*side;
@@ -211,10 +213,15 @@ void main(){
 
 export function makeSea(scene,uniforms){
   const fronts=mixedSeas?bindFronts(uniforms):null;
+  uniforms.pitchHalf={value:new T.Vector2()};
+  uniforms.fanSpacing={value:0};
   const cfg={uniforms,grid:grid(),vertex,fragment};
   const draw=createWater(scene,false,cfg);
   const spray=uniforms.venue.value>0?breakerMist(scene,uniforms):null;
   return (m,reduce)=>{
+    const pitch=m.pitch||OPEN;
+    uniforms.pitchHalf.value.set(pitch.x,pitch.z);
+    uniforms.fanSpacing.value=2*pitch.fan;
     uniforms.mode.value=m.mode;
     fronts?.(m.time);
     if(spray)spray.visible=!reduce&&m.wave>0;
@@ -237,15 +244,17 @@ function breakerMist(scene,uniforms){
     transparent:true,depthWrite:false,uniforms,
     vertexShader:swellGLSL+/* glsl */`
       uniform float clock,venue,mode;
+      uniform vec2 pitchHalf;
       varying float strength;
       void main(){
         float x=position.x,seed=position.y,power=position.z;
         float age=fract(clock*(1.9+seed*.9)+seed*15.3);
         float birth=clock-age*(.4+.22*power);
-        float z=-crestDistance(vec2(x,0.),birth);
-        // A 208 m field can contain both the breaking wave and its successor.
         bool big=mode>.5&&mode<1.5;
-        if(big&&abs(z)>49.&&mod(float(gl_VertexID),2.)>.5)z-=172.*sign(z);
+        if(big)x*=(pitchHalf.x+14.)/78.;
+        float z=-crestDistance(vec2(x,0.),birth);
+        // Split the spray between successive crests when both are visible.
+        if(big&&172.-abs(z)<pitchHalf.y+19.&&mod(float(gl_VertexID),2.)>.5)z-=172.*sign(z);
         vec2 drift=vec2(.55*sin(115.*seed),2.1+3.*seed);
         float energy=1.;
         ${mixedSeas?`
@@ -268,9 +277,9 @@ function breakerMist(scene,uniforms){
         vec4 v=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(scale*(87.+79.*power)/max(2.,-v.z),1.,21.);
-        float fade=1.-smoothstep(big?105.:54.,big?123.:70.,abs(z));
+        float fade=1.-smoothstep(big?pitchHalf.y+1.:54.,big?pitchHalf.y+19.:70.,abs(z));
         ${mixedSeas?'energy*=smoothstep(.15,scale*1.6,y);':''}
-        strength=energy*sin(age*3.141592)*(.29+.45*seed)*fade*(1.-smoothstep(big?65.:32.,big?75.:43.,abs(x)));
+        strength=energy*sin(age*3.141592)*(.29+.45*seed)*fade*(1.-smoothstep(big?pitchHalf.x+1.:32.,big?pitchHalf.x+11.:43.,abs(x)));
       }`,
     fragmentShader:/* glsl */`
       varying float strength;

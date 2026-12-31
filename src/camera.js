@@ -20,7 +20,7 @@ function homePressure(m,p,b,frame){
     if(d<nearest){attacker=q;nearest=d;}
   }
   frame.attack=attacker;
-  const depth=OPEN.z-b.z;
+  const depth=m.halfZ-b.z;
   const lead=clamp(depth/max(10,b.vz),0,.72);
   const lane=min(abs(b.x),abs(b.x+b.vx*lead));
   const approach=1-ramp(depth-max(0,b.vz)*.5,35,71);
@@ -36,7 +36,7 @@ function homePressure(m,p,b,frame){
 // Solve a minimum dolly at a fixed field of view, including both posts,
 // the ball, the rider and the attacker. The nearest post has the least
 // clearance across the screen, especially on a portrait phone.
-function goalFrame(frame,p,b,aspect,fov,altitudeAt,touch){
+function goalFrame(frame,p,b,aspect,fov,altitudeAt,touch,goalZ){
   const narrow=clamp(1.38-aspect,0,1);
   const pitch=.79+.11*narrow;
   const c=cos(pitch),s=sin(pitch);
@@ -47,7 +47,7 @@ function goalFrame(frame,p,b,aspect,fov,altitudeAt,touch){
   let lower=OPEN.mouth+.65+width*(OPEN.bar+1)*s,upper=-lower;
   let range=0;
   function fit(x,y,z,r){
-    const dz=OPEN.z-z,h=y+1;
+    const dz=goalZ-z,h=y+1;
     const depth=dz*c-h*s,up=dz*s+h*c;
     lower=max(lower,x+r-width*depth);
     upper=min(upper,x-r+width*depth);
@@ -59,7 +59,7 @@ function goalFrame(frame,p,b,aspect,fov,altitudeAt,touch){
   if(q)fit(q.x,q.y+altitudeAt(q)+(q.titan>0?4.4:3),q.z,2);
   range=max(range,(lower-upper)/(2*width));
   frame.x=(lower+upper)*.5;
-  frame.z=OPEN.z+range*(c-line*s);
+  frame.z=goalZ+range*(c-line*s);
   frame.y=-1+range*(s+line*c);
   frame.pitch=pitch;
 }
@@ -266,7 +266,7 @@ export function createRig(camera){
         cover=clamp(spring('cover',threat,threat>(axes.cover?.x??0)?13:5),0,1);
         if(cover<.001)cover=0;
         camera.userData.homeGoal=cover;
-        if(cover)goalFrame(defense,p,b,aspect,lens,altitudeAt,camera.userData.touch);
+        if(cover)goalFrame(defense,p,b,aspect,lens,altitudeAt,camera.userData.touch,m.halfZ);
       }
       const aimX=cover?mix(x,defense.x,cover):x;
       const aimY=cover?mix(y,defense.y,cover):y;

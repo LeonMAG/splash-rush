@@ -1,3 +1,6 @@
+import {OPEN,LONG} from './pitch.js';
+import {ShotPractice} from './shot-practice.js';
+import {readTrial,drillHint,drillName,aimLabel,fieldLabel,shotNames,airShot,railHint,airHint} from './shot-options.js';
 import {controllerTitle,controllerNames,readController,nextController} from './controller-options.js';
 import {jumpName,jumpTitle,jumpHelp,readJump} from './jump-options.js';
 import {setSeaSeed} from './cross-seas.js';
@@ -24,6 +27,10 @@ import {createSound} from './sound.js';
 import {createInputs} from './input.js';
 
 const balance=typeof __BALANCE__!=='undefined'&&__BALANCE__;
+const trial=readTrial(balance?location.search:'');
+const trialSport=()=>trial.active&&openSea()&&(mode===1||mode===5);
+const practice=()=>trialSport()&&trial.practice&&mode===1&&!local;
+const pitchSize=()=>{const f=trialSport()&&trial.longPitch?LONG:OPEN;return 2*f.x+' × '+2*f.z+' m';};
 const $=id=>document.getElementById(id);
 translateMenu();
 if(balance)balanceRules(rules,maps);
@@ -43,8 +50,13 @@ let prefs={...defaults};
 try{const saved=JSON.parse(localStorage.getItem('splashrush.v1'));for(const k in defaults)if(typeof saved?.[k]===typeof defaults[k])prefs[k]=saved[k];}catch{}
 if(!Object.hasOwn(maps,prefs.map))prefs.map='coast';
 prefs.level=clamp(prefs.level|0,0,2);prefs.lapBest=Math.max(0,prefs.lapBest|0);prefs.survivalBest=Math.max(0,prefs.survivalBest|0);prefs.light=clamp(prefs.light|0,0,2);
-function save(){try{localStorage.setItem('splashrush.v1',JSON.stringify(prefs));}catch{}}
-let lastLap=1,view=null,m=null,mode=5,local=false,state='home',modal='',returnTo='',last=0,acc=0,notice='',expiry=0,goUntil=0,booting=false;
+// A visit to the open-water trial must not overwrite a saved Classic venue.
+let temporaryCoast=trial.active&&prefs.map==='classic';
+if(temporaryCoast)prefs.map='coast';
+function save(){
+  try{localStorage.setItem('splashrush.v1',JSON.stringify(temporaryCoast?{...prefs,map:'classic'}:prefs));}catch{}
+}
+let lastLap=1,view=null,m=null,mode=trial.practice?1:5,local=false,state='home',modal='',returnTo='',last=0,acc=0,notice='',expiry=0,goUntil=0,booting=false;
 const telecast=makeTelecast(),sound=createSound(),dialog=$('modal'),inputs=createInputs($,onKey,()=>sound.unlock(),controller);
 const broadcast=makeBroadcast($,sound);
 const isTouch=matchMedia('(pointer:coarse)').matches;
@@ -102,7 +114,7 @@ function cycleRide(){
 }
 function sunset(){return !openSea()&&mode!==5&&(prefs.light===2||(prefs.light===0&&(mode===4||mode===2)));}
 function chooseMap(map){
-  prefs.map=map;save();homeMode();
+  temporaryCoast=false;prefs.map=map;save();homeMode();
 }
 function moveMap(delta){
   const list=Object.keys(maps);chooseMap(list[(list.indexOf(prefs.map)+delta+list.length)%list.length]);
@@ -121,7 +133,7 @@ function homeMode(next=mode){
   mode=next;const def=modes[mode];
   const [name,condition]=maps[prefs.map];
   $('location').className=prefs.map;
-  say('mapName',name);say('mood',(openSea()&&!prefs.waves?copy.calmWater:condition)+(openSea()?(mode===0?' · 32 × 48 m':timed()?' · 64 × 104 m':' · 128 × 208 m'):'')+(timed()&&openSea()?' · '+copy.best+' '+prefs[recordKey()]+' pts':''));
+  say('mapName',name);say('mood',(openSea()&&(!prefs.waves||practice())?copy.calmWater:condition)+(openSea()?(mode===0?' · 32 × 48 m':timed()?' · 64 × 104 m':' · '+pitchSize()):'')+(timed()&&openSea()?' · '+copy.best+' '+prefs[recordKey()]+' pts':''));
   $('mapChoice').setAttribute('aria-label',name+' · '+copy.chooseVenue);
   for(const i of lineup)$('sport-'+i).title=openSea()?rules[i]:modes[i].rule;
   document.body.classList.toggle('openSea',openSea());
@@ -132,8 +144,9 @@ function homeMode(next=mode){
   document.body.classList.toggle('premier',mode===5);
   show('players',!timed());show('record',timed());say('best',prefs[recordKey()]+' pts');say('limit',def.goal);
   for(const [id,active] of [['cpu',!local],['local',local],['solo',!turns],['duel',turns]]){$(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active));}
-  $('play').setAttribute('aria-label',copy.play+' · '+def.name);
-  say('playName',copy.play);
+  const action=practice()?drillName:copy.play;
+  $('play').setAttribute('aria-label',action+' · '+def.name);
+  say('playName',action);
 }
 function setFrame(inGame){
   document.body.classList.toggle('playing',inGame);
@@ -148,7 +161,7 @@ function setFrame(inGame){
   show('turnGoal',duel());
   if(duel())say('turnGoal',second()?player+'2 · '+copy.beat+' '+firstScore+' pts':player+'1 · '+copy.firstTurn);
   show('scoreboard',!timed());show('timing',timed());show('stage',mode===3);
-  say('p1Name',m.premier?copy.blue:m.local?player+'1':copy.you);say('p2Name',m.premier?copy.coral:m.local?player+'2':'CPU');
+  say('p1Name',m.premier?copy.blue:m.local?player+'1':copy.you);say('p2Name',m.practice?'✕':m.premier?copy.coral:m.local?player+'2':'CPU');
   $('radar').setAttribute('aria-label',modes[mode].name+' · Radar');
   say('goal',modes[mode].goal);icon('scoreIcon',modes[mode].icon);
   show('turbo2',m.local);say('tName',m.local?player+'1':'Turbo');
@@ -190,6 +203,7 @@ function padPanel(){
 function guide(){
   returnTo=state==='paused'?'pause':'home';
   modalOpen('help',copy.controls,`<p><strong>${modes[mode].name}</strong> · ${detail()}</p>
+    ${!trialSport()||trial.shotStyle==='free'?'':'<p>'+railHint+(trial.shotStyle==='combo'?' '+airHint:'')+'</p>'}
   <div class="cells"><span></span><b>${player}1 · ${copy.blue}</b><b>${player}2 · ${copy.coral}</b>
   <span>${copy.steer}</span><span><kbd>WASD</kbd></span><span><kbd>← ↑ ↓ →</kbd></span>
   ${balance?brakeKeys:''}
@@ -223,10 +237,20 @@ function languageMenu(){
   bind('ok',()=>settings());
   $('lang-'+lang).focus();
 }
-function settings(focus=0){
+function settings(focus){
   returnTo=state==='paused'?'pause':'home';
   const options=[['level',copy.cpuDifficulty,[copy.easy,copy.normal,copy.hard][prefs.level]],['light',copy.arenaLighting,[copy.byMode,copy.noon,copy.sunset][prefs.light]],['waves',copy.specialWaves],['music',copy.music],['mute',copy.sound,prefs.mute?copy.off:copy.on],['wide',copy.soloCamera,cameraName()],['reduce',copy.reduceMotion]];
   if(mode===5||openSea())options.splice(1,1);
+  if(trialSport()){
+    if(state==='home'){
+      options.push(['pitch',fieldLabel,pitchSize()]);
+      if(mode===1&&!local)options.push(['drill',drillName,trial.practice?copy.on:copy.off]);
+    }
+    if(practice()){
+      for(const key of ['level','waves'])options.splice(options.findIndex(o=>o[0]===key),1);
+    }
+    options.push(['shot',aimLabel,shotNames[trial.shotStyle]]);
+  }
   if(balance)options.push(['jump',jumpTitle,jumpName[jumpStyle]]);
   if(balance)options.unshift(['controller',controllerTitle,controllerNames[controller]]);
   if(canSelectRide())options.unshift(['ride',rideTitle,rideName[ride]]);
@@ -235,9 +259,16 @@ function settings(focus=0){
   const language=state==='home'?`<button class="option" id="opt-lang"><span>◎ ${languageLabel}</span><b>${languages[lang]} ›</b></button>`:'';
   modalOpen('settings',copy.settings,language+options.map(([id,label,val])=>`<button class="option" id="opt-${id}"><span>${label}</span><b>${val||(prefs[id]?copy.on:copy.off)} &nbsp;›</b></button>`).join('')+`<button class="action" id="ok">${copy.done}</button>`);
   if(language)bind('opt-lang',languageMenu);
-  options.forEach(([key],i)=>bind('opt-'+key,()=>{
+  options.forEach(([key])=>bind('opt-'+key,()=>{
     if(key==='ride')cycleRide();
     else if(key==='controller')cycleController();
+    else if(key==='pitch')trial.longPitch=!trial.longPitch;
+    else if(key==='drill')trial.practice=!trial.practice;
+    else if(key==='shot'){
+      const choices=Object.keys(shotNames);
+      trial.shotStyle=choices[(choices.indexOf(trial.shotStyle)+1)%choices.length];
+      if(m)m.shotStyle=trial.shotStyle;
+    }
     else if(key==='jump'){
       jumpStyle=jumpStyle==='flip'?'normal':'flip';
       try{localStorage.setItem('splashrush.jump',jumpStyle);}catch{}
@@ -245,10 +276,10 @@ function settings(focus=0){
     }
     else if(key==='wide')changeCamera(true);
     else prefs[key]=(key==='level'||key==='light')?(prefs[key]+1)%3:!prefs[key];
-    if(m){m.waves=prefs.waves;m.level=prefs.level;m.sunset=sunset();}
-    config();if(state==='home')homeMode();settings(i);
+    if(m){m.waves=!m.practice&&prefs.waves;m.level=prefs.level;m.sunset=sunset();}
+    config();if(state==='home')homeMode();settings(key);
   }));
-  bind('ok',back);$('opt-'+options[focus][0]).focus({preventScroll:true});
+  bind('ok',back);$('opt-'+(focus||options[0][0])).focus({preventScroll:true});
 }
 function pauseMenu(){
   if(!m||m.phase==='over')return;
@@ -280,6 +311,10 @@ function finish(){
     title=m.winner?copy.coralWins:copy.blueWins;
     summary='Premier · '+(openSea()?maps[prefs.map][0]:'Neon Bay')+(m.overtime?' · '+copy.goldenGoal:'');
   }
+  if(m.practice){
+    summary=drillName+' · '+shotNames[m.shotStyle];
+    points=m.score[0]+' / '+(m.score[0]+m.score[1]);
+  }
   if(timed()){
     const s=m.score[0],k=recordKey(),record=s>prefs[k];title=record?copy.newRecord:copy.timesUp;
     prefs[k]=Math.max(prefs[k],s);save();points=s+' pts';
@@ -301,6 +336,10 @@ function finish(){
 function noticeFor(text,duration=1){notice=text;expiry=m.time+duration;}
 function emit(name,id=0,pos){
   const human=id===0||m?.local&&id===1;
+  if(name==='directed'){
+    if(human)noticeFor(pos.style==='air'?airShot:shotNames.rail,.7);
+    return;
+  }
   if(name==='spring'){
     if(human){noticeFor(ITEMS.spring.name,.74);sound.event('perfect',id);}
     return;
@@ -376,7 +415,8 @@ function start(pass=false){
       await Promise.all([resortReady,mode===3?prepareDemolition():mode===4?prepareReef(openSea()):null,openSea()&&[1,4,5].includes(mode)?prepareBall():null]);
       view??=createView($('world'));
       if(balance)setSeaSeed(duelSeed);
-      m=new Match({balance,jumpStyle,ride:soloRide(),map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
+      const Game=practice()?ShotPractice:Match;
+      m=new Game({balance,jumpStyle,longPitch:trial.longPitch,shotStyle:trial.shotStyle,ride:soloRide(),map:prefs.map,mode:mode===4||mode===5?1:mode,premier:mode===5,reef:mode===4,demolition:mode===3?createDemolition(emit,openSea()):null,local,level:prefs.level,waves:prefs.waves,emit,circuit:view.circuit,seed:duelSeed});
       warmBallWorld(m);
       lastLap=1;m.sunset=sunset();notice='';goUntil=expiry=0;
       setFrame(true);view.resize();view.draw(m,0,wide(),prefs.reduce);hud();
@@ -414,7 +454,7 @@ function radar(){
   c.strokeStyle='#042c60';c.lineWidth=6;c.stroke();c.fillStyle='#fff';c.fill();
 }
 function hud(){
-  broadcast(m,prefs.reduce,modes[mode].name,maps[prefs.map][0],prefs.waves?maps[prefs.map][1]:copy.calmWater);
+  broadcast(m,prefs.reduce,m.practice?drillName:modes[mode].name,maps[prefs.map][0],m.waves?maps[prefs.map][1]:copy.calmWater);
   radar();telecast(m,view,wide());equipment(m,isTouch&&!m.local,inputs.itemKey,second(),prefs.reduce);
   if(timed()){
     const c=mode===3?m.demolition:m.circuitState;
@@ -428,14 +468,18 @@ function hud(){
   if(m.phase==='count')title=String(Math.ceil(m.timer));
   else if(m.phase==='point'&&!view.replay)title=(mode===0?copy.point:copy.goal)+' · '+(m.winner===0?copy.blue:copy.coral);
   else if(m.time<goUntil)title=copy.go;
+  else if(m.practice&&m.phase==='live'&&m.feedAt!==null&&!m.rally&&m.time-m.feedAt>=.44&&m.time-m.feedAt<.8)title=copy.jump+' ×2';
   $('hud').classList.toggle('starting',m.phase==='count'&&m.round===0&&m.open&&!prefs.reduce);
   const pop=$('callout');
-  pop.classList.toggle('ballStart',!!view.ballCam&&(m.phase==='count'||m.phase==='live'));
+  pop.classList.toggle('ballStart',(!!view.ballCam||m.practice)&&(m.phase==='count'||m.phase==='live'));
   show('callout',!!title);
   if(title!==pop.textContent){pop.textContent=title;pop.classList.remove('bump');void pop.offsetWidth;pop.classList.add('bump');}
   show('message',m.time<expiry&&!title&&m.phase==='live');say('message',notice);
   const tip=usesHelm(m,m.ps[0])?rideHint(m.ride,m.open,isTouch,inputs.driveHint()):balance&&m.phase==='count'&&inputs.driveHint()||(m.balance?balanceHint(isTouch&&!m.local,m.local,inputs.leanKey(0,0,second()),m.local&&inputs.leanKey(1,0)):m.open?(m.local&&m.mode===1?copy.attackDirections:tips[mode]):mode===3&&isTouch?copy.boostIntoTowerBases:m.local&&m.mode===1?copy.attackDirections:modes[mode].hint);
-  show('hint',!(m.balance&&m.ps[0].out>0)&&m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]));say('hint',tip);
+  const opening=m.round===0&&(m.phase==='count'||m.playTime<2.1)&&(mode!==3||!m.score[0]);
+  show('hint',m.practice?m.feedAt===null:opening&&!(m.balance&&m.ps[0].out>0));
+  const shotTip=m.shotStyle==='combo'?airHint:railHint;
+  say('hint',m.practice?drillHint:m.phase==='live'&&m.shotStyle!=='free'?shotTip:tip);
   if(view.ballCam){show('direction',false);return;}
   const o=mode===3?m.demolition.target:mode===2?m.circuitState.target:mode===0&&m.showLanding()?m.landing():m.b;
   let arrow=false;
