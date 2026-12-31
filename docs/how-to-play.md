@@ -13,17 +13,17 @@ Open **Settings → Controller** to change the default **Auto** profile. Choose 
 | Action | Xbox | Switch Pro | Classic (Xbox labels) |
 | --- | --- | --- | --- |
 | Turn the handlebars | Left stick left / right | Left stick left / right | Left stick left / right |
-| Accelerate | Right stick up | Right stick up | RT |
-| Brake, then hold to reverse | Right stick down | Right stick down | LT |
-| Lean left / right | LT / RT | ZL / ZR | Right stick left / right |
-| Lower / raise the bow | Left stick up / down | Left stick up / down | Right stick up / down |
-| Jump or double jump | RB or A | R or A | A |
+| Accelerate | RT | ZR | RT |
+| Brake, then hold to reverse | LT | ZL | LT |
+| Lean left / right | Right stick left / right | Right stick left / right | Right stick left / right |
+| Lower / raise the bow | Right stick up / down | Right stick up / down | Right stick up / down |
+| Jump or double jump | Press the right stick (RS / R3) | Press the right stick (R3) | A |
 | Boost | LB | L | LB |
-| Use item or throw | X | X | X |
+| Use item or throw | RB | R | X |
 | Switch camera | Y | Y | Y |
 | Pause | Menu | + | Menu |
 
-In Xbox and Switch Pro, moving the right stick sideways has no effect. In Map steering and shared play, the left stick sets your direction on the map. Use D-pad up and down for bow pitch on Xbox and Switch Pro. Classic keeps pitch on the right stick. The right stick can engage reverse in shared play too. Classic, keyboard and touch support reverse with solo handlebars.
+Steer with the left stick or D-pad. In Map steering and shared play, point in the direction you want to go. The right stick controls balance in every view. Push it sideways to bank, or forward and back to pitch the bow. Press it inward until it clicks to jump on Xbox and Switch Pro. If the controller has no right stick button, use **A** instead. The Xbox and Switch Pro profiles also support reverse in shared play. Classic, keyboard and touch support reverse with solo handlebars.
 
 ## Steering and camera
 
@@ -63,20 +63,20 @@ Reduced motion skips the animated flip, introductions, wipes, replays and camera
 
 ## Practice a maneuver
 
-**Back up.** On Xbox or Switch Pro, release boost and pull back on the right stick. Keep holding through a stop. A yellow **R** beside your speed means reverse thrust is engaged. Pull back a little for a small correction or all the way for half your forward top speed. Center to coast and push forward to accelerate. The handlebars always turn the bow. With solo handlebars you can also use **LT** in Classic, **S**, **B** or the down arrow on a keyboard, or the touch brake.
+**Back up.** Release the throttle and boost, then hold **LT** on Xbox or **ZL** on Switch Pro through a stop. A yellow **R** beside your speed means reverse thrust is engaged. On analog triggers, squeeze lightly for a small correction or fully for half your forward top speed. Release to coast and use **RT** or **ZR** to accelerate. With solo handlebars you can also use **LT** in Classic, **S**, **B** or the down arrow on a keyboard, or the touch brake.
 
-**Jump.** Tap for a short hop or hold for a quarter second for the highest arc. Release jump before pressing it again in the air. Boost to extend your reach. With the Magnet, face your target before releasing the ball.
+**Jump.** Press the right stick inward for a short hop. Hold the click for a quarter second for the highest arc. You can keep the stick tilted while releasing the click and pressing it again in the air. Boost to extend your reach.
 
-**Roll through a full turn.** Choose [Handlebars with chase cam](https://splashrush.vercel.app/?ride=manual&camera=chase&jump=normal). Keep the right stick forward. Lean right with **RT** or **ZR**, then hold **RB** or **R** for a quarter second. Release the shoulder button and tap it again while holding the trigger to spin faster. Release the trigger just before upright to brake the roll. Use the opposite trigger to reverse it. [Try the original practice runs with Classic controls](air-control.md#one-jump-or-two).
+**Roll through a full turn.** Choose [Handlebars with chase cam](https://splashrush.vercel.app/?ride=manual&camera=chase&jump=normal). Keep accelerating with **RT** or **ZR**. Tilt the right stick to the right, press it in and hold for a quarter second. Keep the tilt as you release the click and press again to spin faster. Center the stick just before upright to brake the roll. Tilt left to reverse it. [Try the original practice runs with Classic controls](air-control.md#one-jump-or-two).
 
-**Aim a second jump.** Choose **Settings → Double jump**. Combine the triggers with the vertical axis of the left stick for a diagonal. Classic uses the right stick. Keyboard and touch use **IJKL** and the right oval.
+**Aim a second jump.** Choose **Settings → Double jump**. Tilt the right stick diagonally to combine bank and pitch. Keyboard and touch use **IJKL** and the right oval.
 
 - [Directional flip (default)](https://splashrush.vercel.app/?ride=manual&jump=flip) reads the direction you hold on the second press. Keep your weight centered for a vertical pop, lean sideways for a save or lean back to scoop a low ball.
 - [Hull thrust](https://splashrush.vercel.app/?ride=manual&jump=normal) pushes perpendicular to the hull. Start leaning before you press jump again. A level craft gets an upward push. A banked craft gets a push toward its low side. Approach at speed to cut farther across the pass. On a hard cut, briefly lean the other way, then release the lean controls. The rail angle when you hit the ball changes the direction of your shot.
 
 **Land upright.** In open water, release the lean controls early so the craft can level out. The dot in the oval shows your balance. You can recover while airborne, but touching down on the rim can throw you. Classic venues use simpler landing physics. [Practice both jump styles](air-control.md).
 
-**Try a fast corner in open water.** Push the right stick forward on a straight. In Football, the speedometer climbs toward 116 km/h. Boost gets you there faster. Start a right turn with the left stick and lean right with **RT** or **ZR**. The cyan gauge shows you are holding speed through the turn. Release the trigger as you straighten. To carve left, steer left and use **LT** or **ZL**.
+**Try a fast corner in open water.** Hold **RT** or **ZR** on a straight. In Football, the speedometer climbs toward 116 km/h. Boost gets you there faster. Steer right with the left stick and lean right with the right stick. The cyan gauge shows you are holding speed through the turn. Center both sticks as you straighten. To carve left, tilt both sticks left.
 
 **Recover after a hit.** An amber gauge means a wave or hard side impact could tip you. Steering alone is safe. If an arrow appears under the rider, lean toward the arrow until you see the recovery message. In solo play the warning also sounds on that side. A square, high-speed turbo ram can still knock you off immediately. The stabilizer protects you.
 
@@ -84,7 +84,7 @@ Reduced motion skips the animated flip, introductions, wipes, replays and camera
 
 On **Coral Coast** or **Storm Cape**, watch for crests arriving from the side. Two crests can build a bigger ramp and a trough can lower one. Press jump just as you cross the white lip. The rider raises a hand and the boost comes on landing. A straight, fast boost into the ball delivers the hardest shot. A glancing hit keeps more of the ball within reach. See [handling notes](crest-drive.md) and [balancing on waves](balance.md).
 
-**Super Jump.** Open-water crates start surfacing after 20 seconds of live play, with one slot per half. Collect one to shorten the next wait. A goal or point resets the timer. If you draw Super Jump, press **X** or **Q** to activate it, then jump within eight seconds. It gives one stronger takeoff. Demolition keeps its batteries.
+**Super Jump.** Open-water crates start surfacing after 20 seconds of live play, with one slot per half. Collect one to shorten the next wait. A goal or point resets the timer. If you draw Super Jump, press **RB** on Xbox, **R** on Switch Pro, **X** in Classic or **Q** on the keyboard. Jump within eight seconds for one stronger takeoff. Demolition keeps its batteries.
 
 ## Read the water
 
@@ -112,7 +112,7 @@ Score 100 for damage or 300 for a takedown, plus 100 for an airborne hit. Chain 
 
 ## Items and takedowns
 
-Drive through a crate. Press use during the one-second spin to activate the reward immediately on reveal, or wait to save it. You can hold one item until use, a takedown or the end of the point. Crates respawn in different places.
+Drive through a crate. Press **RB** on Xbox or **R** on Switch Pro during the one-second spin to activate the reward immediately on reveal, or wait to save it. You can hold one item until use, a takedown or the end of the point. Crates respawn in different places.
 
 | Power | Effect |
 | --- | --- |
@@ -121,7 +121,7 @@ Drive through a crate. Press use during the one-second spin to activate the rewa
 | Titan | Grow in size and reach for 6 seconds. Resist waves and ordinary takedowns. |
 | Ram | Take down opponents at lower speed for 6 seconds, even against Titan. |
 | Pulse | Extend your hit radius for 5 seconds. |
-| Magnet | Activate before contact. Steer to aim and press again to throw. Catch within 6 seconds and hold for up to 2.4 seconds. |
+| Magnet | Activate before contact. Face your target and press the item button again to throw. Catch within 6 seconds and hold for up to 2.4 seconds. |
 
 In football modes, boost head-on into a rival at high speed for a takedown. They return after 2.15 seconds with 1.55 seconds of protection. Volley offers super boost, Titan and Pulse. Circuit offers super boost. Both add Shield when breakers are enabled. Demolition uses batteries and charges.
 
@@ -133,11 +133,11 @@ Connect your controller and press a button with the game in focus. The home icon
 | --- | --- | --- |
 | Bottom | A · Confirm | B · Back |
 | Right | B · Back | A · Confirm |
-| Left | X · Use item | Y · Camera |
-| Top | Y · Camera | X · Use item |
+| Left | X · Unassigned | Y · Camera |
+| Top | Y · Camera | X · Unassigned |
 
-**GameSir Nova Lite on Mac.** If the controller connects as a Pro Controller, try [Switch Pro with chase cam](https://splashrush.vercel.app/?pad=switch&ride=manual&jump=normal&camera=chase). If you prefer the bottom button for A and the left button for X, try [Xbox with the same camera](https://splashrush.vercel.app/?pad=xbox&ride=manual&jump=normal&camera=chase). Save your choice in Settings. You can jump with the right shoulder button in either profile.
+**GameSir Nova Lite on Mac.** If the controller connects as a Pro Controller, try [Switch Pro with chase cam](https://splashrush.vercel.app/?pad=switch&ride=manual&jump=normal&camera=chase). If you prefer **A** at the bottom and **Y** at the top, try [Xbox with the same camera](https://splashrush.vercel.app/?pad=xbox&ride=manual&jump=normal&camera=chase). Save your choice in Settings. On both profiles **A** confirms menu choices and **B** goes back. Pressing the right stick jumps during play.
 
-**Custom bindings.** Open controller setup from Controls while paused to inspect live inputs. Let the controller rest, select an action with a mouse or touch, then press a button or move a stick. Repeat for each direction if needed. Reset restores the active profile’s defaults. When local storage is available, the browser remembers bindings separately for each controller layout and profile.
+**Custom bindings.** Open controller setup from Controls while paused to inspect live inputs. Let the controller rest, select an action with a mouse or touch, then press a button or move a stick. Repeat for each direction if needed. Reset restores the active profile’s defaults. When local storage is available, the browser remembers bindings separately for each controller layout and profile. The [previous build](https://splashrush.vercel.app/sr18-v11/) still reads your earlier Xbox and Switch Pro bindings. Classic keeps its existing bindings.
 
 If a device is missing, check pairing, press a button again or try another controller mode. See the [GameSir Nova Lite manual](https://gamesir.com/support/manuals/gamesir-nova-lite) for pairing instructions.

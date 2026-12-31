@@ -90,7 +90,7 @@ export function createInputs($,onKey,unlock,controller='auto'){
     const item=id?hit('Period'):hit('KeyQ')||touch.item||(shared&&hit('Period'));
     const cmd={lean:0,item:!!item||!!p?.item,x:clamp(x,-1,1),z:clamp(z,-1,1),jump:!!jump||!!p?.jump,boost:!!boost||!!p?.boost};
     if(balance){
-      let lean=p?.lean||0,trim=(!helm?p?.mapTrim:undefined)??p?.trim??0;
+      let lean=p?.lean||0,trim=p?.trim??0;
       if(!id){
         lean+=flag('KeyX')-flag('KeyZ')+touch.lean;
         trim+=flag('KeyT')-flag('KeyG')+touch.trim;
@@ -111,7 +111,7 @@ export function createInputs($,onKey,unlock,controller='auto'){
       cmd.brake=brake?1:p?.brake||0;
       // Map steering shares directions with the keyboard. Only an explicit
       // reverse-capable controller brake should back up a shared-screen rider.
-      if(!helm&&p?.stickBrake&&!brake)cmd.stickBrake=true;
+      if(!helm&&p?.controllerBrake&&!brake)cmd.controllerBrake=true;
       if(helm){
         // A rider can steer, lean and throttle on the same step.
         // On keyboards and touch, up is the throttle and down brakes.
@@ -124,5 +124,5 @@ export function createInputs($,onKey,unlock,controller='auto'){
     return cmd;
   }
   function endStep(){pressed.clear();if(balance)pads.endStep();}
-  return {clear,read,layout:pads.layout,setController:pads.setController,driveHint:pads.driveHint,itemKey:pads.itemKey,leanKey:pads.leanKey,poll:pads.poll,openPads:pads.open,endStep};
+  return {clear,read,layout:pads.layout,hasStickClick:pads.hasStickClick,setController:pads.setController,driveHint:pads.driveHint,itemKey:pads.itemKey,leanKey:pads.leanKey,poll:pads.poll,openPads:pads.open,endStep};
 }

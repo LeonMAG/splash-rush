@@ -55,7 +55,8 @@ async function measure(ride){
           const p=this.ps[0],angle=p.angle,vx=p.vx;
           step.call(this,dt,input,other);
           const data={angle,yaw:p.angle-angle,bar:p.turn,vx:p.vx,dvx:p.vx-vx,
-            speed:Math.hypot(p.vx,p.vz),throttle:input.throttle};
+            speed:Math.hypot(p.vx,p.vz),throttle:input.throttle,brake:input.brake,
+            lean:input.lean,trim:input.trim,jump:input.jump,item:input.item};
           if(!row.steps)row.first=data;
           row.last=data;row.steps++;
         };
@@ -66,7 +67,7 @@ async function measure(ride){
         function pose(speed){
           m.begin();m.phase='live';m.wave=0;
           m.ps[0].vz=-speed;
-          testPad.axes[3]=speed>0?-1:0;
+          testPad.buttons[7]={pressed:speed>0,value:Number(speed>0)};
         }
         function sample(name,x,z=0){
           testPad.axes[0]=x;testPad.axes[1]=z;
@@ -90,6 +91,21 @@ async function measure(ride){
           for(let i=1;i<hz/10;i++)sample('reverseHold'+i,-1);
           sample('release',0);
           pose(m.driveStats.topSpeed);sample('fineThrottle',.14);
+          // Keep the stick deflected through both clicks. At every render
+          // rate the very first physics step must see the complete command.
+          pose(0);
+          testPad.axes[2]=1;testPad.axes[3]=-.5;
+          testPad.buttons[7]={pressed:true,value:.75};
+          testPad.buttons[11].pressed=true;sample('jump',0);
+          testPad.buttons[11].pressed=false;sample('letGo',0);
+          testPad.buttons[11].pressed=true;sample('jumpAgain',0);
+          testPad.buttons[11].pressed=false;
+          testPad.axes[2]=testPad.axes[3]=0;
+          testPad.buttons[7]={pressed:false,value:0};
+          testPad.buttons[6]={pressed:true,value:.5};
+          testPad.buttons[5].pressed=true;sample('item',0);
+          testPad.buttons[5].pressed=false;
+          testPad.buttons[6]={pressed:false,value:0};
           return trace;
         }finally{m.step=step;view.draw=draw;}
       },hz);
@@ -111,6 +127,16 @@ async function measure(ride){
         near(r.displayed,r.first.angle,label+' heading held');
       }
       for(const r of [steer,reverse,release,fineThrottle])assert.equal(r.first.throttle,1,label+' full throttle');
+      for(const name of ['jump','letGo','jumpAgain']){
+        const input=runs[name].first;
+        assert.equal(input.jump,name!=='letGo',label+' '+name);
+        assert.ok(input.lean>.8&&input.trim>.2&&!input.item,label+' independent roll, pitch and jump');
+        near(input.throttle,.75,label+' analog throttle');
+        near(input.brake,0,label+' brake released');
+      }
+      const item=runs.item.first;
+      assert.ok(item.item&&!item.jump&&!item.throttle&&!item.lean&&!item.trim,label+' independent item');
+      near(item.brake,.5,label+' analog brake');
       if(ride==='map'){
         assert.ok(Math.abs(vertical.first.yaw)>0,label+' absolute heading');
         for(const r of [fine,fineReverse,fineThrottle])near(r.first.yaw,0,label+' map dead zone');

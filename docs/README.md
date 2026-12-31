@@ -4,19 +4,25 @@
 
 This notebook records how a design choice affects play, what we measured and which questions still need a human playtest. Use [issues](https://github.com/LeonMAG/splash-rush/issues) for the backlog and [pull requests](https://github.com/LeonMAG/splash-rush/pulls) for implementation history.
 
-## Keeping both thumbs on the sticks
+## Jumping with the right stick
 
 [Try Xbox](https://splashrush.vercel.app/?pad=xbox&ride=manual&jump=normal&camera=chase) · [Try Switch Pro](https://splashrush.vercel.app/?pad=switch&ride=manual&jump=normal&camera=chase) · [Compare Classic](https://splashrush.vercel.app/?pad=classic&ride=manual&jump=normal&camera=chase) · [Button reference](how-to-play.md#main-game-controls)
 
-A rider using **A** to jump had to move a thumb back to the right stick to correct the landing. The Xbox and Switch Pro profiles put jump on the right shoulder, lean on the triggers and speed on the right stick. Steering and bow pitch share the left stick. On a shared screen, the left stick points the craft around the map and the D-pad controls pitch.
+After a playtest of [the shoulder jump](https://splashrush.vercel.app/sr18-v11/), the rider found it awkward to accelerate with the stick and reach for the shoulder button to jump. The [new layout](https://github.com/LeonMAG/splash-rush/issues/56) puts speed back on the triggers. Right stick tilt controls the angle of the hull and the stick button controls jump timing. Press **RB** on Xbox or **R** on Switch Pro to use an item and **Y** to toggle ball cam.
 
-To compare, hold the throttle through a right roll on calm water. Tap jump a second time during the roll, release the lean control just before level and land. Check whether you can correct the roll without letting off the throttle. Repeat with Classic. On a physical controller, check whether you can reach the right shoulder and trigger together. The automated checks use simulated inputs.
-
-[Issue #54](https://github.com/LeonMAG/splash-rush/issues/54) tracks the controls. Settings saves the profile choice under `splashrush.controller`. A `?pad=` link selects a profile for one visit. Classic keeps the previous SR-18 bindings available. Earlier notebook entries use the controls of the linked builds.
+**Try the same roll twice.** In calm water, hold the right trigger and tilt the right stick sideways. Press the stick in for a quarter second. Release the click while keeping the tilt, then click again. Center the stick before landing. Repeat the run with the other profile and check for a change in heading, an accidental item use or a loss of tilt during the second click. With a physical controller, check whether you can keep a shallow diagonal angle while pressing the stick.
 
 The [standard gamepad mapping](https://w3c.github.io/gamepad/#remapping) describes the face buttons by position. The Xbox profile puts A at the bottom, while Switch Pro puts A on the right. A [GameSir Nova Lite](https://gamesir.com/support/manuals/gamesir-nova-lite) can appear as Pro Controller. Choose the profile that matches the button positions you want to use. Controller choice and steering mode are independent.
 
 [The controller exercise](../qa/controller-profiles.mjs) drives the same virtual device with both profiles, including a reconnect, a full turn at speed and a stop into reverse. The [wave test](../qa/balance-match.mjs) checks the recovery prompt during an airborne wobble. Run each with Node after building the SR-18 lab. The [input tests](../tests/controller-profiles.test.js) also cover signed triggers, remapping and two controllers with different layouts. These runs simulate the browser inputs. A physical pad can report different axes, buttons or trigger travel.
+
+## Keeping both thumbs on the sticks
+
+[Earlier Xbox build](https://splashrush.vercel.app/sr18-v11/?pad=xbox&ride=manual&jump=normal&camera=chase) · [Earlier Switch Pro build](https://splashrush.vercel.app/sr18-v11/?pad=switch&ride=manual&jump=normal&camera=chase) · [Issue #54](https://github.com/LeonMAG/splash-rush/issues/54)
+
+A rider using **A** to jump had to move a thumb back to the right stick to correct the landing. The first Xbox and Switch Pro profiles put jump on the right shoulder, lean on the triggers and speed on the right stick. Steering and bow pitch shared the left stick. On a shared screen, the left stick pointed the craft around the map and the D-pad controlled pitch. The archived build still loads the custom bindings for that layout.
+
+Settings saves the profile choice under `splashrush.controller`. A `?pad=` link selects a profile for one visit. Classic keeps the previous SR-18 bindings available. Earlier notebook entries use the controls of the linked builds.
 
 ## Turning through 360 degrees
 

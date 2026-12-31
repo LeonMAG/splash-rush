@@ -176,30 +176,27 @@ export function preset(p,drive=balance){
   }
   return {type,map};
 }
-// The steering stick and trigger layout are independent of face lettering.
-// Reuse the detected raw axes, including signed Xbox triggers. Unidentified
-// or incomplete devices keep their learned Classic controls.
+// The standard mapping places the right stick click at 11. Compact raw
+// XInput pads expose the triggers as axes and use button 10 instead.
 export function controllerPreset(p,choice='auto'){
   const base=preset(p),{map,type}=base;
   const layout=balance?controllerLayout(p,choice):'classic';
-  const [,y]=balanceAxes(p,type);
-  if(layout==='classic'||y===undefined||p.buttons.length<8||
+  const [rollAxis,pitchAxis]=balanceAxes(p,type);
+  const n=p.buttons.length;
+  if(layout==='classic'||pitchAxis===undefined||n<8||
       !map.throttle?.length||!map.brake?.length)return {...base,layout:'classic'};
   const nintendo=layout==='switch';
-  map.jump=['b5',nintendo?'b1':'b0'];
+  const compact=n===11&&type!=='standard'&&(type==='xbox'||/gamesir|nova lite/i.test(p.id));
+  const click=n>=12?'b11':compact?'b10':null;
+  map.confirm=[nintendo?'b1':'b0'];
   map.back=[nintendo?'b0':'b1'];
-  map.item=[nintendo?'b3':'b2'];
+  map.jump=[click||map.confirm[0]];
+  map.item=['b5'];
   map.camera=[nintendo?'b2':'b3'];
-  if(p.buttons.length===8&&map.pause.includes('b3'))map.pause=[];
-  const triggers=[map.brake[0],map.throttle[0]];
-  map.leanLeft=map.brake;
-  map.leanRight=map.throttle;
-  map.throttle=['-'+y];map.brake=['+'+y];
-  // In map steering the left stick points on the field. Reserve the
-  // vertical D-pad for pitch there. Each direction remains rebindable.
-  map.up=map.up.slice(1);map.down=map.down.slice(1);
-  map.leanForward=['-1'];map.leanBack=['+1'];
-  return {...base,layout,speedAxis:y,triggers};
+  if(map.pause[0]===map.camera[0])map.pause=[];
+  // Keep the calibrated trigger and right-stick axes from the drive
+  // preset. The click must work with either axis held at full travel.
+  return {...base,layout,rollAxis,pitchAxis,click,triggers:[map.brake[0],map.throttle[0]]};
 }
 
 function strength(p,s,analog=false){
@@ -232,19 +229,14 @@ function balancePressure(v){
   return Math.abs(v)<=.19?0:Math.sign(v)*(Math.abs(v)-.19)/.81;
 }
 export function decode(p,map,layout='classic'){
-  const split=layout!=='classic';
   function value(k,analog=false){
     let result=0;
     if(!map[k])return 0;
     for(const code of map[k])result=Math.max(result,strength(p,code,analog));
     return result;
   }
-  const x=value('right')-value('left');
-  const z=split?value('leanBack')-value('leanForward'):value('down')-value('up');
-  // Remap the dead zone continuously so a small correction never starts
-  // with a sudden 19% shove. Keep the existing steering curve intact.
-  const roll=balance?value('leanRight',true)-value('leanLeft',true):0;
-  const lean=split?Math.sign(roll)*helmPressure(Math.abs(roll)):balancePressure(roll);
+  const x=value('right')-value('left'),z=value('down')-value('up');
+  const lean=balance?balancePressure(value('leanRight',true)-value('leanLeft',true)):0;
   const cmd={x,z,lean,jump:value('jump')>.45,boost:value('boost')>.32,item:value('item')>.4,pause:value('pause')>.5,back:value('back')>.5,camera:value('camera')>.5};
   // Read calibrated travel before the legacy directional threshold. Keep
   // x/z unchanged for map steering and menu navigation.
@@ -255,24 +247,23 @@ export function decode(p,map,layout='classic'){
   if(balance&&map.throttle&&map.brake){
     if(map.throttle.length)cmd.throttle=value('throttle',true);
     cmd.brake=value('brake',true);
-    if(split){
-      // A centered stick can drift. Never engage reverse on a resting pad.
-      // A deliberately unbound throttle must not fall back to bow pitch.
-      cmd.throttle=helmPressure(cmd.throttle||0);
-      cmd.brake=helmPressure(cmd.brake);
-      cmd.stickBrake=cmd.brake>0;
-      cmd.mapTrim=balancePressure(value('up',true)-value('down',true));
+    if(layout!=='classic'){
+      cmd.confirm=value('confirm')>.45;
+      // Preserve reverse in map and shared play for the two newer profiles.
+      cmd.controllerBrake=cmd.brake>0;
     }
   }
   return cmd;
 }
 function profile(p,choice){
   const base=controllerPreset(p,choice);
-  const id=base.layout==='classic'?key(p):'splash.pad.3.'+base.layout+'.'+deviceKey(p);
+  // v3 stored complete maps, including shoulder jump and stick throttle.
+  // Leave them available in that release and start the new layout clean.
+  const id=base.layout==='classic'?key(p):'splash.pad.4.'+base.layout+'.'+deviceKey(p);
   if(base.layout!=='classic'){
     try{
       const saved=JSON.parse(localStorage.getItem(id));
-      for(const k of Object.keys(labels)){
+      for(const k of Object.keys(base.map)){
         if(Array.isArray(saved?.[k])&&saved[k].every(s=>typeof s==='string'))base.map[k]=saved[k];
       }
     }catch{}
@@ -337,10 +328,12 @@ function describe(s,slot){
     const face=slot.layout==='switch'?faceLabels.ns:faceLabels.xbox;
     const trigger=slot.triggers.indexOf(s);
     if(trigger>=0)return face[6+trigger];
+    if(s===slot.click)return 'RS (R3)';
     if(s[0]==='b'&&+s.slice(1)<8)return face[+s.slice(1)];
     const code=s.split('/')[0],axis=+code.slice(1);
     if(/^[+-]/.test(code)){
-      if(axis===slot.speedAxis)return code[0]==='-'?'RS ↑':'RS ↓';
+      if(axis===slot.rollAxis)return code[0]==='-'?'RS ←':'RS →';
+      if(axis===slot.pitchAxis)return code[0]==='-'?'RS ↑':'RS ↓';
       if(axis===1)return code[0]==='-'?'LS ↑':'LS ↓';
       if(axis===0)return code[0]==='-'?'LS ←':'LS →';
     }
@@ -358,17 +351,22 @@ function describe(s,slot){
   if(s[0]==='h')return words.dpad;
   return words.axis+s.slice(1).split('/')[0]+s[0];
 }
-const mapLabel=t('Map','Mapa','Carte','Mapa','Karte','Карта','地图','マップ','맵','الخريطة');
+const confirmLabel=t('Confirm','Aceptar','Valider','Confirmar','Bestätigen','Подтвердить','确认','決定','확인','تأكيد');
+function actionName(slot,k){
+  if(k==='confirm')return confirmLabel;
+  if(k==='jump'&&slot.click)return labels.jump.split(' / ')[0];
+  return labels[k];
+}
 const leanLabel=t('Lean','Inclinar','Incliner','Inclinar','Neigen','Наклон','倾斜','傾き','기울기','ميل');
-const splitActions=['left','right','throttle','brake','leanLeft','leanRight','leanForward','leanBack',
-  'jump','boost','item','camera','pause','back','up','down'];
+const profileActions=['left','right','up','down','throttle','brake','boost','jump',
+  'leanLeft','leanRight','leanForward','leanBack','item','camera','pause','back','confirm'];
 export function gamepads($,onKey,unlock,choice='auto'){
   let slots=[],old={},reconnect=false,selected=0,learn=null,active=null,blocked=false;
   addEventListener('gamepaddisconnected',()=>{reconnect=true;});
   function save(slot){
     try{localStorage.setItem(slot.id,JSON.stringify(slot.map));}catch{}
     for(const other of slots)if(other.id===slot.id){
-      other.map=slot.map;other.tip=other.leanHint='';
+      other.map=slot.map;other.tip='';
     }
   }
   function render(slot){
@@ -382,9 +380,8 @@ export function gamepads($,onKey,unlock,choice='auto'){
     $('padName').textContent=slot?words.player+(selected+1)+' · '+(balance?controllerNames[slot.layout]+' · ':'')+slot.raw.id:words.disconnected;
     $('padHint').textContent=!slot?(blocked?words.blocked:words.connect):words.bind;
     if(!slot)return;
-    for(const k of slot.layout==='classic'?Object.keys(labels):splitActions){
-      const name=slot.layout!=='classic'&&(k==='up'||k==='down')?
-        mapLabel+' · '+labels[k==='up'?'leanForward':'leanBack']:labels[k];
+    for(const k of slot.layout==='classic'?Object.keys(labels):profileActions){
+      const name=actionName(slot,k);
       const b=document.createElement('button');b.className='padBind';b.id='bind-'+k;
       const title=document.createElement('span'),value=document.createElement('b');
       title.textContent=name;value.textContent=slot.map[k].filter(s=>s[0]!=='b'||+s.slice(1)<slot.raw.buttons.length).map(s=>describe(s,slot)).join(' · ')||words.assign;
@@ -420,14 +417,14 @@ export function gamepads($,onKey,unlock,choice='auto'){
         // Move an existing button assignment rather than firing two actions.
         for(const a in slot.map)if(a!==k)slot.map[a]=slot.map[a].filter(s=>s.split('/')[0]!==input.split('/')[0]||input[0]==='h'&&s!==input);
         slot.map[k]=[input];save(slot);render(slot);
-        $('padHint').textContent=labels[k]+' · '+describe(input,slot)+' · '+words.assigned;
+        $('padHint').textContent=actionName(slot,k)+' · '+describe(input,slot)+' · '+words.assigned;
       }
     }
     const raw=p.buttons.map((_,i)=>button(p,i)?describe('b'+i,slot):'').filter(Boolean);
     const pedals=balance?' · '+[labels.throttle+' '+Math.round((slot.cmd.throttle||0)*100)+'%',labels.brake+' '+Math.round(slot.cmd.brake*100)+'%'].join(' · '):'';
     const live=names[slot.type]+pedals+' · '+(raw.join(' ')||words.idle)+' · '+p.axes.map((n,i)=>words.axis+i+' '+n.toFixed(2)).join('  ');
     if($('padLive').textContent!==live)$('padLive').textContent=live;
-    for(const k in labels)$('bind-'+k).classList.toggle('lit',slot.map[k].some(s=>strength(p,s,k==='throttle'||k==='brake')>.32));
+    for(const k in slot.map)$('bind-'+k).classList.toggle('lit',slot.map[k].some(s=>strength(p,s,k==='throttle'||k==='brake')>.32));
   }
   function poll(){
     let list=[];
@@ -448,7 +445,8 @@ export function gamepads($,onKey,unlock,choice='auto'){
     const badge=$('padCount'),n=slots.length;
     if(badge.textContent!==String(n)){badge.textContent=n;badge.hidden=!n;$('pads').setAttribute('aria-label',n?words.count+' · '+n:words.configure);}
     const p=slots[0]?.cmd||{};
-    const state={Enter:p.jump,Escape:p.back,KeyP:slots.some(s=>s.cmd.pause),KeyC:p.camera,KeyQ:p.item,KeyE:p.boost,ArrowLeft:p.x<-.62,ArrowRight:p.x>.62,ArrowUp:p.z<-.62||p.mapTrim>.62,ArrowDown:p.z>.62||p.mapTrim<-.62};
+    const state={Enter:p.confirm??p.jump,Escape:p.back,KeyP:slots.some(s=>s.cmd.pause),KeyC:p.camera,
+      KeyQ:p.item,KeyE:p.boost,ArrowLeft:p.x<-.62,ArrowRight:p.x>.62,ArrowUp:p.z<-.62,ArrowDown:p.z>.62};
     // A reconnected pad can return to neutral while the binding panel
     // is open. Do not lose the player's first press when leaving it.
     if(reconnect&&n&&!Object.values(state).some(Boolean)&&!slots.some(s=>s.cmd.jump||s.cmd.boost))reconnect=false;
@@ -469,25 +467,23 @@ export function gamepads($,onKey,unlock,choice='auto'){
     if(!balance||!slot||!slot.map.throttle.length)return '';
     if(slot.tip)return slot.tip;
     const first=k=>slot.map[k].length?describe(slot.map[k][0],slot):'';
-    const split=slot.layout!=='classic';
-    const speed=split&&first('throttle')==='RS ↑'&&first('brake')==='RS ↓'?'RS ↕':
-      ['throttle','brake'].filter(first).map(k=>first(k)+' '+labels[k]).join(' · ');
-    const tilt=split?[first('leanLeft'),first('leanRight')].filter(Boolean).join('/'):'RS';
-    slot.tip=[speed,tilt&&tilt+' '+leanLabel,first('jump')&&first('jump')+' '+labels.jump.split(' / ')[0],
+    const speed=['throttle','brake'].filter(first).map(k=>first(k)+' '+labels[k]).join(' · ');
+    const jump=slot.click&&slot.map.jump[0]===slot.click?'R3':first('jump');
+    slot.tip=[speed,'RS '+leanLabel,jump&&jump+' '+labels.jump.split(' / ')[0],
       first('boost')&&first('boost')+' '+labels.boost].filter(Boolean).join(' · ');
     return slot.tip;
   }
   function leanKey(i,side,shared){
     const slot=slots[shared&&slots[1]?1:i];
     if(!slot)return '';
-    if(slot.layout==='classic')return side?'':'RS ↔';
-    if(!side)return slot.leanHint||=[leanKey(i,-1,shared),leanKey(i,1,shared)].filter(Boolean).join(' / ');
+    if(!side)return 'RS ↔';
+    if(slot.layout==='classic')return '';
     const code=slot.map[side<0?'leanLeft':'leanRight'][0];
     return code?describe(code,slot):'';
   }
   function itemKey(i,shared){
     const slot=slots[i]||(shared?slots[0]:null);
-    if(!slot)return balance?'X':'LB';
+    if(!slot)return balance?({switch:'R',xbox:'RB',classic:'X'})[layout()]:'LB';
     const code=slot.map.item[0];
     if(!code||!/^(?:b|h|[+-])\d+(?:\/-?\d+)?$/.test(code))return '';
     return !balance&&code==='b4'?'LB':describe(code,slot);
@@ -506,5 +502,6 @@ export function gamepads($,onKey,unlock,choice='auto'){
     reconnect=true;
   }
   const layout=()=>slots[0]?.layout||controllerLayout(null,choice);
-  return {poll,itemKey,leanKey,driveHint,read,endStep,layout,setController,open(){selected=0;render(slots[0]);}};
+  const hasStickClick=()=>!slots[0]||!!slots[0].click;
+  return {poll,itemKey,leanKey,driveHint,read,endStep,layout,hasStickClick,setController,open(){selected=0;render(slots[0]);}};
 }

@@ -28,42 +28,44 @@ const classicSticks=t(
   '左摇杆转向，右摇杆控制倾斜。','左スティックで操縦し、右スティックで体重移動します。',
   '왼쪽 스틱으로 조향하고 오른쪽 스틱으로 기울이세요.','وجّه بالعصا اليسرى ومِل بالعصا اليمنى.'
 );
-const speedStick=t(
-  'Push the right stick up to accelerate and down to brake. Keep holding down to reverse.',
-  'Stick derecho arriba para acelerar y abajo para frenar. Mantenlo abajo para dar marcha atrás.',
-  'Stick droit vers le haut pour accélérer, vers le bas pour freiner. Maintiens-le en bas pour reculer.',
-  'Analógico direito para cima para acelerar e para baixo para frear. Mantenha para baixo para dar ré.',
-  'Rechter Stick nach oben zum Gasgeben, nach unten zum Bremsen. Zum Rückwärtsfahren unten halten.',
-  'Правый стик вверх — газ, вниз — тормоз. Удерживай вниз для заднего хода.',
-  '右摇杆上推加速，下拉刹车。持续下拉可倒车。',
-  '右スティックを上に倒すと加速、下でブレーキ。下に倒し続けると後退します。',
-  '오른쪽 스틱을 위로 밀면 가속하고 아래로 당기면 제동해요. 아래로 계속 당기면 후진해요.',
-  'حرّك العصا اليمنى لأعلى للتسارع ولأسفل للفرملة. أبقها لأسفل للرجوع إلى الخلف.'
+const sticks=t(
+  'Steer with the left stick. Tilt the right stick sideways to bank, forward to lower the bow or back to raise it.',
+  'Gira con el stick izquierdo. Mueve el derecho a los lados para inclinarte, hacia delante para bajar la proa o hacia atrás para levantarla.',
+  'Dirige avec le stick gauche. Incline le stick droit sur les côtés pour te pencher, vers l’avant pour baisser la proue ou vers l’arrière pour la relever.',
+  'Vire com o analógico esquerdo. Mova o direito para os lados para se inclinar, para a frente para baixar a proa ou para trás para levantá-la.',
+  'Lenke mit dem linken Stick. Neige den rechten Stick seitlich, um dich in die Kurve zu legen, nach vorne zum Senken des Bugs oder nach hinten zum Anheben.',
+  'Рули левым стиком. Отклоняй правый в стороны для крена, вперёд, чтобы опустить нос, и назад, чтобы его поднять.',
+  '左摇杆转向。左右推右摇杆可侧倾，前推压低艇首，后拉抬高艇首。',
+  '左スティックで操縦。右スティックの左右で艇を傾け、前に倒すと船首が下がり、後ろに倒すと上がります。',
+  '왼쪽 스틱으로 조향하세요. 오른쪽 스틱을 좌우로 기울이면 선체가 기울고, 앞으로 밀면 뱃머리가 내려가고 뒤로 당기면 올라가요.',
+  'وجّه بالعصا اليسرى. أَمِل العصا اليمنى جانبًا لإمالة المركبة، أو إلى الأمام لخفض المقدمة أو إلى الخلف لرفعها.'
 );
-const leftStick=t(
-  'Steer with the left stick. Move it up or down to pitch the bow. In map steering or local play, use the D-pad for pitch.',
-  'Gira con el stick izquierdo. Muévelo arriba o abajo para inclinar la proa. En el modo Por mapa o en multijugador local, inclínala con la cruceta.',
-  'Dirige avec le stick gauche. Monte-le ou baisse-le pour incliner la proue. Sur la carte ou en multijoueur local, incline la proue avec la croix.',
-  'Vire com o analógico esquerdo. Mova-o para cima ou para baixo para inclinar a proa. No mapa ou no jogo local, incline a proa com o direcional.',
-  'Lenke mit dem linken Stick. Bewege ihn nach oben oder unten, um den Bug zu neigen. Bei Kartensteuerung oder im lokalen Mehrspielermodus neigst du den Bug mit dem Steuerkreuz.',
-  'Левый стик поворачивает руль и движением вверх или вниз наклоняет нос. При управлении по карте или игре вдвоём наклоняй нос крестовиной.',
-  '左摇杆转向，上下推可调节艇首俯仰。地图操控或本地双人模式下，使用方向键调节俯仰。',
-  '左スティックの左右で操縦し、上下で船首を傾けます。マップ基準や対戦時は方向ボタンの上下で船首を傾けます。',
-  '왼쪽 스틱으로 조향하고 위아래로 움직여 뱃머리를 기울이세요. 지도 기준 조작이나 로컬 대전에서는 방향 패드로 뱃머리를 기울이세요.',
-  'وجّه بالعصا اليسرى وحرّكها لأعلى أو لأسفل لإمالة المقدمة. في وضع الخريطة أو اللعب المحلي استخدم أزرار الاتجاهات لإمالة المقدمة.'
+const stickJump=t(
+  'Press the right stick in to jump. Hold the click for more height. Keep the tilt as you release the click and press again in the air.',
+  'Pulsa el stick derecho hacia dentro para saltar. Mantén la pulsación para ganar altura. Sin cambiar la inclinación, deja de presionar y vuelve a pulsar en el aire.',
+  'Enfonce le stick droit pour sauter. Garde-le enfoncé pour monter plus haut. Sans changer son inclinaison, relâche la pression et appuie de nouveau en vol.',
+  'Pressione o analógico direito para pular. Segure para saltar mais alto. Mantenha a inclinação, solte a pressão e aperte de novo no ar.',
+  'Drücke den rechten Stick hinein, um zu springen. Halte ihn gedrückt, um höher zu springen. Behalte die Neigung bei, lass den Druck nach und drücke in der Luft erneut.',
+  'Нажми на правый стик для прыжка. Удерживай нажатие, чтобы прыгнуть выше. Не меняя наклона стика, отпусти кнопку и нажми снова в воздухе.',
+  '按下右摇杆跳跃，长按跳得更高。保持摇杆倾斜，松开按压后在空中再按一次。',
+  '右スティックを押し込むとジャンプ。長押しで高く跳べます。傾けたまま押す力を抜き、空中でもう一度押し込むと二段ジャンプ。',
+  '오른쪽 스틱을 눌러 점프하세요. 길게 누르면 더 높이 뛰어요. 기울기를 유지한 채 누르는 힘만 빼고 공중에서 다시 누르세요.',
+  'اضغط على العصا اليمنى للداخل للقفز. أطِل الضغط لقفزة أعلى. حافظ على ميل العصا وخفف الضغط ثم اضغط مجددًا في الهواء.'
 );
-export function padGuide(profile='xbox'){
+export function padGuide(profile='xbox',hasStickClick=true){
   const title='<strong>'+controllerNames[profile]+'</strong> · ';
   if(profile==='classic')return title+[defaultDriveLabels,classicSticks,jumpTip].join('<br>');
   const pro=profile==='switch';
   const actions=[
-    [pro?'ZL / ZR':'LT / RT',label],
-    [pro?'R / A':'RB / A',labels.jump.split(' / ')[0]],
+    [pro?'ZR':'RT',labels.throttle],
+    [pro?'ZL':'LT',brakeLabel],
+    [hasStickClick?'RS (R3)':'A',labels.jump.split(' / ')[0]],
     [pro?'L':'LB',labels.boost],
-    ['X',labels.item]
+    [pro?'R':'RB',labels.item],
+    ['Y',labels.camera]
   ];
   const buttons=actions.map(([key,name])=>'<kbd>'+key+'</kbd> '+name).join(' · ');
-  return title+[buttons,speedStick,leftStick,jumpTip].join('<br>');
+  return title+[buttons,sticks,hasStickClick?stickJump:jumpTip].join('<br>');
 }
 const timing=t(
   'Jump at the crest for a burst of speed when you land.',

@@ -273,7 +273,7 @@ const words={
   use: t("Use", "Usar", "Utiliser", "Usar", "Nutzen", "Применить", "使用", "使う", "사용", "استخدم"),
   charges: t("Charges", "Cargas", "Charges", "Cargas", "Ladungen", "Заряды", "能量", "チャージ", "충전", "شحنات")
 };
-export function fieldGuide(mode,map,waves){
+export function fieldGuide(mode,map,waves,itemButton='RB'){
   if(mode===3)return words.demolition;
   const list=itemPool(mode>3?1:mode,map,waves,typeof __BALANCE__!=='undefined'&&__BALANCE__);
   const trial=typeof __BALANCE__!=='undefined'&&__BALANCE__;
@@ -286,7 +286,8 @@ export function fieldGuide(mode,map,waves){
     'Через 20 секунд игры на каждой половине всплывёт ящик. Разбей ящик, чтобы сократить ожидание.',
     '开赛 20 秒后，两边各浮出一个箱子。撞碎箱子可缩短等待时间。','開始20秒後に両陣に箱が浮上。壊すと待ち時間が短縮。','경기 20초 후 양쪽에 상자가 하나씩 떠오릅니다. 부수면 대기 시간이 줄어요.','بعد 20 ثانية من اللعب يظهر صندوق في كل نصف. حطّم صندوقًا لتقصير الانتظار.'
   ):'';
-  const crates=trial?'<p>'+cadence+'</p>'+words.crates.replace('<kbd>LB</kbd>','<kbd>X</kbd>'):words.crates;
+  const controllerKey=String(itemButton||'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const crates=trial?'<p>'+cadence+'</p>'+words.crates.replace('<kbd>LB</kbd>','<kbd>'+controllerKey+'</kbd>'):words.crates;
   return crates+(list.includes('magnet')?words.magnet:'')+'</p><div class="objectList">'+list.map(k=>'<div>'+icon(k)+'<span><b>'+ITEMS[k].name+'</b> · '+ITEMS[k].duration.toLocaleString(lang)+' s<br>'+desc[k]+'</span></div>').join('')+'</div>';
 }
 // Two slots either side of the cursor keep the belt full at both ends.
