@@ -9,7 +9,8 @@ button{color:inherit;cursor:pointer;font:inherit;border:0;background:none;paddin
 button:hover{filter:brightness(1.16)}
 button:focus-visible{outline:3px solid white;outline-offset:4px}
 button:active{filter:brightness(.91)}
-#world,#home,.keyart,#hud,#loading,.foam{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+#world,#home,.keyart,#hud,#loading,.foam,#goalWave{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+#goalWave{pointer-events:none}
 .keyart{background:linear-gradient(90deg,rgba(0,21,116,.19),transparent 52%),url('COVERART') center/cover no-repeat}
 .keyart:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#00194e54,transparent 23%);pointer-events:none}
 .foam{pointer-events:none}

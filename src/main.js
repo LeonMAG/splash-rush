@@ -9,6 +9,7 @@ import {lang,languages,t} from './i18n.js';
 import {translateMenu,languageLabel,modes} from './menu-i18n.js';
 import {copy} from './match-copy.js';
 import {makeBroadcast} from './broadcast.js';
+import {createGoalWave} from './goal-wave.js';
 import {maps,rules,tips,fieldGuide,equipment,openRadar} from './voyage.js';
 import {prepareBall} from './ball-physics.js';
 import {warmBallWorld} from './open-ball.js';
@@ -47,6 +48,7 @@ function save(){try{localStorage.setItem('splashrush.v1',JSON.stringify(prefs));
 let lastLap=1,view=null,m=null,mode=5,local=false,state='home',modal='',returnTo='',last=0,acc=0,notice='',expiry=0,goUntil=0,booting=false;
 const telecast=makeTelecast(),sound=createSound(),dialog=$('modal'),inputs=createInputs($,onKey,()=>sound.unlock(),controller);
 const broadcast=makeBroadcast($,sound);
+const celebration=createGoalWave($('goalWave'),sound,[copy.blue,copy.coral,copy.goal]);
 const isTouch=matchMedia('(pointer:coarse)').matches;
 const show=(id,on)=>$(id).hidden=!on;
 const say=(id,txt)=>{if($(id).textContent!==String(txt))$(id).textContent=txt;};
@@ -168,6 +170,7 @@ function back(){
   else dismiss();
 }
 function toMenu(){
+  celebration.reset();
   firstScore=null;dismiss();state='home';inputs.clear();sound.update(0,{playing:false});m?.dispose();m=null;setFrame(false);homeMode();
 }
 function cycleController(){
@@ -317,7 +320,9 @@ function emit(name,id=0,pos){
     return;
   }
   if(name==='smashHull'){sound.event('hit',0);view.event('smash',0,pos);return;}
-  if(name==='point'&&(m.premier||m.open))sound.event('goalCrowd');
+  const scored=name==='point'&&m.mode===1;
+  if(scored)celebration.start(m);
+  if(name==='point'&&(scored||m.open))sound.event('goalCrowd');
   let field=null;
   if((m.premier||m.open)&&pos&&Number.isFinite(pos.x+pos.z)&&name!=='point'){
     const dx=pos.x-m.ps[0].x,dz=pos.z-m.ps[0].z;
@@ -333,7 +338,7 @@ function emit(name,id=0,pos){
     if(field.force!==undefined)field.volume*=.47+.62*field.force;
   }
   const soundName=name==='dodge'&&pos?.dodgeStyle==='normal'?'hullThrust':name;
-  if(name!=='loot'||human)sound.event(soundName,m.premier&&pos===m.ps[id]?id%2:id,field);
+  if(!scored&&(name!=='loot'||human))sound.event(soundName,m.premier&&pos===m.ps[id]?id%2:id,field);
   view.event(name,id,pos,field?.volume??1,field?.force);
   if(m.open){
     const who=id===0||m.local&&id===1;
@@ -367,6 +372,7 @@ function emit(name,id=0,pos){
 }
 function start(pass=false){
   if(booting)return;
+  celebration.reset();
   if(!pass){firstScore=null;duelSeed=(Math.random()*4294967296)>>>0;}
   booting=true;dismiss();inputs.clear();state='loading';
   $('loading').className=prefs.map;say('loadingSport',modes[mode].name);say('loadingMap',maps[prefs.map][0]);show('loading',true);
@@ -422,7 +428,10 @@ function hud(){
     const urgent=mode===3&&c.time<=4;
     say('timeNum',c.between?'✓':(urgent?(Math.ceil(10*c.time)/10).toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1}):Math.ceil(c.time))+' s');say('combo','×'+(c.combo||1));say('ptsNum',c.score+' pts');
     $('timeNum').style.background=c.between?'#00865f':(mode===3?urgent:c.time<=8)?'#ef264c':'';
-  }else{say('points1',m.score[0]);say('points2',m.score[1]);}
+  }else{
+    const score=celebration.score||m.score;
+    say('points1',score[0]);say('points2',score[1]);
+  }
   turbo($('turbo1'),m.ps[0]);if(m.local)turbo($('turbo2'),m.ps[1]);
   let title='';
   if(m.phase==='count')title=String(Math.ceil(m.timer));
@@ -500,6 +509,14 @@ function frame(now){
   const dt=clamp((now-last)/1000,0,.115);last=now;
   inputs.poll();
   if(state==='playing'){
+    const goal=celebration.update(m,dt,prefs.reduce);
+    if(goal){
+      if(goal.reveal){view.draw(m,0,wide(),prefs.reduce);hud();}
+      sound.update(dt,{playing:false});
+      inputs.endStep();
+      requestAnimationFrame(frame);
+      return;
+    }
     acc+=dt;
     while(acc+1e-9>=DT&&m.phase!=='over'){
       m.step(DT,inputs.read(0,m.local,second(),usesHelm(m,m.ps[0])),m.local?inputs.read(1,true):undefined);
@@ -507,8 +524,8 @@ function frame(now){
       inputs.endStep();acc=Math.max(0,acc-DT);
     }
     const p=m.ps[0];
-    sound.update(dt,{playing:m.phase!=='over',speed:clamp(Math.hypot(p.vx,p.vz)/(m.open&&m.mode===1?44:21.8),0,1),boost:(p.boost||p.kickTime>0)&&m.phase==='live',air:Math.min(1,p.y*.52),carve:p.carve*Math.sign(p.turnLoad)});
-    view.draw(m,dt,wide(),prefs.reduce);hud();if(m.phase==='over')finish();
+    sound.update(dt,{playing:m.phase!=='over'&&!celebration.score,speed:clamp(Math.hypot(p.vx,p.vz)/(m.open&&m.mode===1?44:21.8),0,1),boost:(p.boost||p.kickTime>0)&&m.phase==='live',air:Math.min(1,p.y*.52),carve:p.carve*Math.sign(p.turnLoad)});
+    view.draw(m,dt,wide(),prefs.reduce,celebration.score);hud();if(m.phase==='over')finish();
   }
   requestAnimationFrame(frame);
 }
@@ -529,8 +546,8 @@ function interrupt(){inputs.clear();if(state==='playing')pauseMenu();}
 addEventListener('blur',interrupt);document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt();});
 addEventListener('gamepaddisconnected',interrupt);
 $('world').addEventListener('webglcontextlost',e=>{e.preventDefault();interrupt();});
-$('world').addEventListener('webglcontextrestored',()=>{if(view&&m)view.draw(m,0,wide(),prefs.reduce);});
-addEventListener('resize',()=>{if(m&&state!=='playing'&&view)view.draw(m,0,wide(),prefs.reduce);});
+$('world').addEventListener('webglcontextrestored',()=>{if(view&&m)view.draw(m,0,wide(),prefs.reduce,celebration.score);});
+addEventListener('resize',()=>{if(m&&state!=='playing'&&view)view.draw(m,0,wide(),prefs.reduce,celebration.score);});
 for(let i=0;i<27;i++){
   const n=document.createElement('i'),r=Math.random;
   n.style.cssText='left:'+(38+62*r())+'%;top:'+(52+48*r())+'%;--sz:'+(2+5*r())+'px;--vx:'+(r()-.53)*24+'vw;--vy:-'+(4+r()*17)+'vh;--duration:'+(1.6+r()*3)+'s;--start:-'+r()*5+'s';
@@ -539,5 +556,5 @@ for(let i=0;i<27;i++){
 homeMode();config();setFrame(false);requestAnimationFrame(frame);
 if(__LAB__)window.lab={get match(){return m},get view(){return view},get state(){return state},step(seconds){
   for(let i=0;i<seconds/DT&&m.phase!=='over';i++){m.step(DT,inputs.read(0,m.local,second(),usesHelm(m,m.ps[0])),m.local?inputs.read(1,true):undefined);if(m.mode===1)view.record(m);inputs.endStep();}
-  view.draw(m,0,wide(),prefs.reduce);hud();
+  view.draw(m,0,wide(),prefs.reduce,celebration.score);hud();
 }};

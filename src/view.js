@@ -230,7 +230,7 @@ export function createView(canvas){
     return project(p.x,p.y,p.z);
   }
   function focusZ(m){return m.mode===2?(m.circuitState.target?.z??0):m.b.z;}
-  function draw(m,dt,wide,reduce=false){
+  function draw(m,dt,wide,reduce=false,displayScore=null){
     const helm=m.inertia&&!m.local&&m.ride!=='map'&&!wide;
     const reset=m!==prev||camType!==wide||lastHelm!==helm;
     lastHelm=helm;
@@ -245,6 +245,7 @@ export function createView(canvas){
     if(change||m.phase!=='count')prevRound=m.phase==='count'?m.round:-1;
     if(shot&&!wasShot){fx.reset();particles.clear();}
     if(shot)m=Object.assign(Object.create(m),{ps:shot.ps,b:shot.b,time:shot.clock});
+    if(displayScore)m=Object.assign(Object.create(m),{score:displayScore});
     if((m.premier||m.open&&m.mode===1)&&m.phase==='point'&&!reduce){
       // Let the net absorb the shot after the line has been crossed. This is
       // display-only, so a rebound can never award an extra point.
