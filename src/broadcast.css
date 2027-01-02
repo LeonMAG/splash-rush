@@ -26,3 +26,8 @@
 #loading small{font-size:.295em;color:#d9faff}
 #loading i{display:block;width:min(17em,80vw);height:.065em;background:linear-gradient(105deg,#758adf66 32%,#16eaff 44%,#edff17 56%,#758adf66 66%) 100%/300% 100%;margin:0 auto .67em;animation:powerUp 1.12s infinite}
 @keyframes powerUp{to{background-position:0}}
+#skipScene{position:fixed;bottom:max(4%,env(safe-area-inset-bottom));right:var(--pad);background:#031637bd;font-size:clamp(12px,1vw,17px);padding:.66em 1em;color:white;border:1px solid #ffffff66;border-radius:2em;font-weight:800}
+#skipScene:after{content:'  ▸▸';color:var(--acid)}
+#hud.victoryLap>:not(#opener),.replaying #hud>:not(#replay):not(#scoreboard){display:none}
+#hud.victoryLap #eventWeather{font:var(--race);font-size:1.75em;color:var(--acid)}
+#hud.victoryLap #opener{background:linear-gradient(0deg,#020a29dc,transparent 42%)}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Quaternion,Vector3} from 'three';
-import {createReplay} from '../src/camera.js';
+import {createReplay,replayTail} from '../src/camera.js';
 import {Match} from '../src/sim.js';
 
 const {PI,hypot,sin,cos,atan2}=Math;
@@ -19,7 +19,7 @@ function clip(poses){
     film.record(m);
   }
   return frame=>{
-    m.timer=2-1.83*frame/last;
+    m.timer=replayTail+(last-frame)/60;
     return film.sample(m,false);
   };
 }

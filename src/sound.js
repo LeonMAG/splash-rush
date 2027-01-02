@@ -493,6 +493,37 @@ export function createSound() {
         tone(fx, t, bass, 146, 73, .152, .38);
         wash(fx, t, 510, 3660, .17, .51, .123);
         break;
+      case 'breaker':
+        wash(local(),t,260,2800,.47,.29,.092,.55);
+        wash(local(),t+.045,1200,6500,.23,.22,.115);
+        break;
+      case 'waterSlam': {
+        const out=local();
+        tone(out,t,'sine',196,38,.57,.53,.003,.17);
+        wash(out,t,6100,410,.39,.19,.003,.61);
+        wash(out,t+.12,1700,180,.34,.92,.032,.64);
+        wash(out,t,410,85,.65,.62,.003,.55);
+        wash(out,t,4800,790,.33,.76,.012);
+        for(let i=0;i<17;i++){
+          const bead=bus(out,1,Math.sin(i*4.3)*.84);
+          const f=540+920*Math.abs(Math.sin(i*7.1));
+          tone(bead,t+.06+i*.052,'sine',f,f*1.72,.048,.067,.002,.9);
+          wash(bead,t+.06+i*.052,2800,640,.105,.15);
+        }
+        break;
+      }
+      case 'flapOpen':
+      case 'flapLock': {
+        const out=local(),lock=name==='flapLock';
+        wash(out,t,lock?5700:2900,860,.33,.073,.001);
+        tone(out,t,'triangle',lock?810:460,134,.19,.075,.001);
+        wash(out,t+.027,2400,680,.14,.047,.001);
+        if(lock)tone(out,t,'sine',126,52,.28,.25);
+        break;
+      }
+      case 'backwash':
+        wash(local(),t,2600,320,.27,.54,.07);
+        break;
       case 'goalCrowd':
         wash(fx,t,740,2140,.32,1.75,.25);
         wash(fx,t+.1,2480,530,.27,2.1,.3);

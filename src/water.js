@@ -28,7 +28,7 @@ export function waterY(x, z, t, wave = 0, premier = false) {
 // periodic wave field, B its caustic web and A a low-frequency variation.
 // Sampling it at different scales avoids a per-pixel noise loop or asset URL.
 let sharedAtlas;
-function waterAtlas() {
+export function waterAtlas() {
   if(sharedAtlas)return sharedAtlas;
   const n=256, cells=8, tau=2*Math.PI;
   const pixels=new Uint8Array(4*n*n);

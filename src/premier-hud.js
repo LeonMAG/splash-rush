@@ -19,7 +19,7 @@ export function makeTelecast(){
     el.className='pilotTag'+(i%2?' coral':'');el.textContent=name;layer.append(el);return el;
   });
   return (m,view,wide)=>{
-    const playing=(m.premier||m.open&&m.mode<2)&&m.phase!=='over';
+    const playing=(m.premier||m.open&&m.mode<2||m.mode===1&&view.replay)&&m.phase!=='over';
     const replay=playing&&view.replay;
     const show=playing&&!replay&&m.phase!=='point';
     layer.hidden=!show;
