@@ -145,6 +145,7 @@ function setFrame(inGame){
   if(inGame)syncCamera();
   show('screen',!!document.documentElement.requestFullscreen);
   show('skipScene',false);
+  say('goalAnnouncement','');
   if(!inGame){document.body.classList.remove('replaying');return;}
   document.body.classList.toggle('autoLean',m.ride==='assist');
   const touch=isTouch&&!m.local;show('itemTouch',m.open&&mode!==3);
@@ -324,7 +325,10 @@ function emit(name,id=0,pos){
   }
   if(name==='smashHull'){sound.event('hit',0);view.event('smash',0,pos);return;}
   const scored=name==='point'&&m.mode===1;
-  if(scored)celebration.start(m);
+  if(scored){
+    celebration.start(m);
+    say('goalAnnouncement',copy.goal+' · '+(m.winner===0?copy.blue:copy.coral)+' · '+m.score.join(' – '));
+  }
   if(name==='point'&&(scored||m.open))sound.event('goalCrowd');
   let field=null;
   if((m.premier||m.open)&&pos&&Number.isFinite(pos.x+pos.z)&&name!=='point'){
@@ -453,8 +457,8 @@ function hud(){
   turbo($('turbo1'),m.ps[0]);if(m.local)turbo($('turbo2'),m.ps[1]);
   let title='';
   if(!feature&&m.phase==='count')title=String(Math.ceil(m.timer));
-  else if(m.phase==='point'&&!view.replay)title=(mode===0?copy.point:copy.goal)+' · '+(m.winner===0?copy.blue:copy.coral);
-  else if(m.time<goUntil)title=copy.go;
+  else if(mode===0&&m.phase==='point')title=copy.point+' · '+(m.winner===0?copy.blue:copy.coral);
+  else if(m.phase==='live'&&m.time<goUntil)title=copy.go;
   $('hud').classList.toggle('starting',m.phase==='count'&&m.round===0&&m.open&&!prefs.reduce);
   const pop=$('callout');
   pop.classList.toggle('ballStart',!!view.ballCam&&(m.phase==='count'||m.phase==='live'));

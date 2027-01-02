@@ -1,8 +1,8 @@
 export const plateWidth=6.94, plateHeight=2.9, corner=.34, thickness=1.18;
 export const cells=193, spacing=.1, span=(cells-1)*spacing;
-const step=1/90, speed=18;
-export const maxDrops=1000;
-export const fallTime=.92;
+const step=1/90, speed=22.5;
+export const maxDrops=1280;
+export const fallTime=.2;
 
 // Signed depth of the underside. Match entry velocity across the transition
 // from free fall to a damped buoyancy spring around the resting draft.
@@ -53,11 +53,11 @@ export function createBasin(){
       const push=p.w*gain*displacement;
       height[p.k]+=push;
       previous[p.k]+=push;
-      if(push<=.06||random()>.12||drops.length>=maxDrops)continue;
+      if(push<=.06||random()>.145||drops.length>=maxDrops)continue;
       const v=Math.sqrt(push)*12;
-      const drift=(random()-.5)*v,jet=v*(.4+random());
+      const drift=(random()-.5)*v,jet=v*(.6+random());
       drops.push({x:p.x,y:p.y,z:Math.max(0,height[p.k]),vx:p.nx*jet-p.ny*drift,
-        vy:p.ny*jet+p.nx*drift,vz:v*(.35+random()),size:.011+.057*random()**3});
+        vy:p.ny*jet+p.nx*drift,vz:v*(.35+random()),size:.012+.066*random()**3});
     }
     for(let i=drops.length-1;i>=0;i--){
       const p=drops[i];
@@ -80,7 +80,8 @@ export function createBasin(){
   }
 
   function advance(age,velocity=speed){
-    const target=Math.floor(age/step);
+    // Emit the first spray on the slam frame, even just inside a solver step.
+    const target=age<0?0:Math.max(1,Math.floor(age/step));
     if(frame>=target)return false;
     while(frame<target)tick(velocity);
     for(let k=cells;k<count-cells;k++){

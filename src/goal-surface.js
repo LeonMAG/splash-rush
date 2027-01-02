@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {impact} from './goal-sequence.js';
 import {waterAtlas} from './water.js';
 import {cells,span,spacing,plateWidth,plateHeight,corner,maxDrops,createBasin} from './goal-basin.js';
 
@@ -23,7 +24,7 @@ const vertexShader=common+/* glsl */`
   void main(){
     p=position.xy*size*1.12;
     float x=p.x/size.x;
-    ridge=p.y/size.y+.565-2.03*min(t,.64)+.087*sin(7.*x+3.*t)+.045*sin(17.*x-4.*t)+.024*cos(32.*x+8.*t);
+    ridge=p.y/size.y+.565-1.32*min(t/${impact},1.)+.087*sin(7.*x+3.*t)+.045*sin(17.*x-4.*t)+.024*cos(32.*x+8.*t);
     float h=sampleWater(p).a*2.28+.51*exp(-190.*ridge*ridge);
     h+=.044*sin(dot(p,vec2(2.4,1.3))-3.*t)+.038*sin(dot(p,vec2(-.8,3.8))+2.*t);
     // The displaced surface meets the casing rather than cutting through its face.
@@ -107,7 +108,8 @@ export function createSurface(scene){
       spray.count=0;
       for(const p of basin.drops){
         bead.position.set(p.x,p.y,p.z);
-        bead.scale.set(p.size,p.size,p.size*(1+Math.abs(p.vz)*.21));
+        const streak=Math.max(0,1-age/.29)*Math.hypot(p.vx,p.vy)*.24;
+        bead.scale.set(p.size,p.size,p.size*(1+streak+Math.abs(p.vz)*.14));
         bead.lookAt(p.x+p.vx,p.y+p.vy,p.z+p.vz);
         bead.updateMatrix();
         spray.setMatrixAt(spray.count++,bead.matrix);

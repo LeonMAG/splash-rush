@@ -246,7 +246,7 @@ export function createView(canvas){
     if(change||m.phase!=='count')prevRound=m.phase==='count'?m.round:-1;
     if(shot&&!wasShot){fx.reset();particles.clear();}
     if(shot)m=Object.assign(Object.create(m),{ps:shot.ps,b:shot.b,time:shot.clock+shot.netTime});
-    if(displayScore)m=Object.assign(Object.create(m),{score:displayScore});
+    if(displayScore)m=Object.assign(Object.create(m),{score:displayScore,celebrating:true});
     if(shot?.netTime>0){
       // Let the net absorb the shot after the line has been crossed. This is
       // display-only, so a rebound can never award an extra point.

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createBasin} from '../src/goal-basin.js';
 import {Match,DT} from '../src/sim.js';
 import {goalSequence,impact,flip,change,exit,duration} from '../src/goal-sequence.js';
 
@@ -60,4 +61,24 @@ test('No celebration for Volley, no stale score after restarting',()=>{
   assert.equal(seq.score,null);
   assert.equal(seq.tick({phase:'point',timer:0},.1),null);
   assert.ok(change-impact>=1&&exit-change>1.4);
+});
+
+test('Spray and slam arrive together within 350 ms, without speeding up the flip or exit',()=>{
+  assert.deepEqual([flip,change,exit,duration],[2.87,3.07,4.9,5.45]);
+  for(const dt of [1/120,1/60,1/30,.115]){
+    const seq=goalSequence(),basin=createBasin(),events=[];
+    const m={mode:1,phase:'point',winner:0,score:[1,0]};
+    const sound={event:name=>events.push(name)};
+    seq.start(m);
+    let elapsed=0;
+    for(let i=0;i<Math.ceil(.35/dt);i++){
+      const g=seq.tick(m,dt,sound);
+      elapsed=g.time;
+      basin.advance(elapsed-impact);
+      assert.equal(basin.drops.length>0,events.includes('waterSlam'));
+      if(basin.drops.length)break;
+    }
+    assert.ok(elapsed<=.35&&basin.drops.length>0);
+    assert.deepEqual(events,['breaker','waterSlam']);
+  }
 });

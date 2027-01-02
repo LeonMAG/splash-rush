@@ -412,7 +412,7 @@ function scoreboard(scene,flare,side=-1){
   const c=texture.image.getContext('2d');let last='';
   return m=>{
     const a=m.score[0],b=m.score[1],seconds=Math.ceil(max(0,m.remaining||0));
-    const msg=m.phase==='point'?words.goal:m.open&&!m.premier?words.target+(m.goal||3):m.overtime?words.overtime:floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    const msg=m.phase==='point'&&!m.celebrating?words.goal:m.open&&!m.premier?words.target+(m.goal||3):m.overtime?words.overtime:floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
     const key=[a,b,msg].join('/');
     if(last===key)return;last=key;
     c.fillStyle='#06102b';c.fillRect(0,0,1024,256);c.textAlign='center';c.textBaseline='middle';

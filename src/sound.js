@@ -494,16 +494,16 @@ export function createSound() {
         wash(fx, t, 510, 3660, .17, .51, .123);
         break;
       case 'breaker':
-        wash(local(),t,260,2200,.65,.95,.32,.55);
-        wash(local(),t+.14,1200,6500,.29,.88,.25);
-        wash(local(),t+.65,3100,190,.34,.45,.21);
+        wash(local(),t,260,2800,.47,.29,.092,.55);
+        wash(local(),t+.045,1200,6500,.23,.22,.115);
         break;
       case 'waterSlam': {
         const out=local();
-        tone(out,t,'sine',185,38,.62,.56,.002,.22);
+        tone(out,t,'sine',196,38,.57,.53,.003,.17);
+        wash(out,t,6100,410,.39,.19,.003,.61);
         wash(out,t+.12,1700,180,.34,.92,.032,.64);
-        wash(out,t,410,85,.78,.62,.003,.55);
-        wash(out,t,4800,790,.42,.76,.012);
+        wash(out,t,410,85,.65,.62,.003,.55);
+        wash(out,t,4800,790,.33,.76,.012);
         for(let i=0;i<17;i++){
           const bead=bus(out,1,Math.sin(i*4.3)*.84);
           const f=540+920*Math.abs(Math.sin(i*7.1));

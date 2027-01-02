@@ -1,4 +1,4 @@
-export const impact=1.61,flip=2.87,change=3.07,exit=4.9,duration=5.45;
+export const impact=.22,flip=2.87,change=3.07,exit=4.9,duration=5.45;
 const beats=[[0,'breaker'],[impact,'waterSlam'],[flip,'flapOpen'],[change,'flapLock'],[exit,'backwash']];
 
 export function goalSequence(){

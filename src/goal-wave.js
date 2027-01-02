@@ -141,6 +141,7 @@ function createStage(canvas,labels){
     const viewport=max(7.5,9.85*h/w);
     camera.aspect=w/h;
     camera.position.z=viewport/(2*Math.tan(camera.fov*PI/360));
+    if(!reduced&&age>=0&&age<.29)camera.position.z*=.91+.09*ease(age/.29);
     camera.updateProjectionMatrix();
     board.visible=fall>0;
     const bob=Math.exp(-max(0,age)*3.2);
