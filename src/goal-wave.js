@@ -1,19 +1,13 @@
+import * as T from 'three';
 import {impact,flip,change,exit,duration,goalSequence} from './goal-sequence.js';
+import {draft,fallTime,plateWidth,plateHeight,thickness,corner} from './goal-basin.js';
+import {createSurface} from './goal-surface.js';
 
 const {PI,sin,cos,min,max,pow}=Math;
 const unit=v=>max(0,min(1,v));
 const ease=v=>{v=unit(v);return v*v*(3-2*v);};
 const tau=2*PI;
 const ink='#041333',ice='#a5fbff',acid='#edff17';
-
-// Use a separate deterministic spray pattern. Drawing extra frames must
-// never advance the match's random source.
-function pattern(count){
-  let seed=3819;
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  return Array.from({length:count},()=>({u:rand(),v:rand(),a:rand()*tau,r:rand(),z:rand()}));
-}
-
 function ellipse(c,x,y,rx,ry,color,angle=0){
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,angle,0,tau);c.fill();
 }
@@ -24,100 +18,8 @@ function gradient(c,y,h,colors){
   return g;
 }
 
-// Bake the refraction ridges once at low resolution, then drift them
-// under the crest instead of evaluating water noise per screen pixel.
-function caustics(){
-  const tile=document.createElement('canvas');
-  const n=320;tile.width=tile.height=n;
-  const c=tile.getContext('2d'),image=c.createImageData(n,n);
-  for(let i=0;i<n*n;i++){
-    const x=(i%n)/n*tau,y=Math.floor(i/n)/n*tau;
-    const a=sin(5*x+2*sin(3*y)+sin(4*x-2*y));
-    const b=cos(6*y+1.6*sin(3*x+y)+sin(2*x-5*y));
-    const light=pow(1-min(1,Math.abs(a+b+.32*sin(9*x+7*y))),6);
-    const j=i*4;
-    image.data[j]=102;image.data[j+1]=image.data[j+2]=255;
-    image.data[j+3]=12+light*99+22*(1+a);
-  }
-  c.putImageData(image,0,0);
-  return tile;
-}
-
-function breaker(c,w,h,t,foam,tile){
-  const crest=x=>h*(1.31-1.67*min(1,t/.64)+.095*sin(5*x+t*3)+.048*sin(13*x-t*4)+.022*cos(29*x+t*9)+.011*sin(63*x));
-  const size=min(w,h);
-  c.save();
-  c.beginPath();c.moveTo(0,h);
-  for(let i=0;i<=120;i++)c.lineTo(w*i/120,crest(i/120));
-  c.lineTo(w,h);c.closePath();c.clip();
-  c.fillStyle=gradient(c,0,h,['#00daca','#007bbd','#02458e','#031f61']);
-  c.fillRect(0,0,w,h);
-  c.save();c.scale(size/320,size/320);
-  c.translate(25*sin(t*.71),-24*t);
-  c.fillStyle=tile;c.fillRect(-60,0,320*w/size+120,320*h/size+130);
-  c.restore();c.restore();
-  if(t>.75)return;
-  for(let j=3;j>=0;j--){
-    c.beginPath();
-    for(let i=0;i<=160;i++){
-      const u=i/160;
-      c.lineTo(u*w,crest(u)+size*(.025*j*j+.012*sin(51*u+j+7*t)));
-    }
-    c.lineWidth=size*[.085,.15,.13,.082][j];
-    c.strokeStyle=['#eaffff','#69f8ff','#00b9e7','#007eb890'][j];c.stroke();
-  }
-  for(const p of foam){
-    const x=p.u*w,y=crest(p.u)+size*(p.v-.42)*(.1+p.r*.25);
-    ellipse(c,x,y,size*(.004+.026*p.z),size*(.002+.016*p.z),
-      p.v<.5?'#ffffffdd':'#baffff88',p.a+t);
-  }
-}
-
-function burst(c,w,h,age,drops){
-  const u=unit(age/1.48);
-  if(u===0||u===1)return;
-  const spread=1-pow(1-u,4),s=min(w,h);
-  const scale=min(w/810,h/572);
-  c.save();c.translate(w/2,h/2);
-  for(let i=0;i<4;i++){
-    const r=spread*(1-i*.11);
-    c.globalAlpha=(1-u)*.55;c.strokeStyle=i%2?'#0071ba':'#baffff';
-    c.lineWidth=s*(.024-i*.005);c.beginPath();
-    c.ellipse(0,0,w*(.19+.45*r),h*(.1+.61*r),0,0,tau);c.stroke();
-  }
-  // Jets leave the edges of the plate before breaking up into beads.
-  for(const p of drops){
-    const x=cos(p.a)*w,y=sin(p.a)*h;
-    const reach=spread*(.09+.48*p.u);
-    const radius=scale/max(Math.abs(cos(p.a))/338,Math.abs(sin(p.a))/126);
-    const sx=radius*cos(p.a),sy=radius*sin(p.a);
-    const dx=sx+x*reach,dy=sy+y*reach+h*u*u*.28;
-    const r=s*(.002+.018*p.r*p.r)*(1-.5*u);
-    const a=Math.atan2(y,x);
-    c.globalAlpha=(1-ease((u-.36)/.64))*(.62+.38*p.z);
-    if(p.v<.2&&u<.52){
-      const k=ease(u/.52);
-      c.beginPath();c.moveTo(sx*(1-k)+dx*k,sy*(1-k)+dy*k);
-      c.quadraticCurveTo(dx-x*.04-y*.03,dy-y*.04+x*.018,dx,dy);
-      c.lineCap='round';c.lineWidth=r*4*(1-k)+1;c.strokeStyle='#55f6ff';c.stroke();
-      c.lineWidth=r*1.6*(1-k)+.5;c.strokeStyle='white';c.stroke();
-    }
-    ellipse(c,dx,dy,r*(1+2*(1-spread)),r,p.v<.63?'#eeffff':'#55eaff',a);
-    if(p.r>.7)ellipse(c,dx-r*.28,dy-r*.28,r*.44,r*.33,'white');
-  }
-  c.restore();
-}
-
-function plate(c,w,h,g,labels,reduced){
-  const t=g.time,age=t-impact;
-  if(t<.68)return;
-  c.save();
-  const scale=min(w/810,h/572);
-  const fall=unit((t-.68)/(impact-.68));
-  const y=reduced?0:age<0?-(h*.5+scale*174)*(1-fall*fall): -26*scale*Math.abs(sin(age*15))*Math.exp(-age*7);
-  c.translate(w/2,h/2+y);
-  c.scale(scale,scale*(reduced||age<0?1:1-.125*cos(age*21)*Math.exp(-age*8)));
-  if(reduced)c.globalAlpha*=ease(fall);
+function paintFace(c,g,labels,reduced){
+  const t=g.time;
   function box(x,y,w,h,r,color){
     c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
   }
@@ -126,8 +28,7 @@ function plate(c,w,h,g,labels,reduced){
     c.textAlign='center';c.textBaseline='middle';c.fillStyle=color;
     c.fillText(str,x,y,width);
   }
-  box(-347,-118,694,288,34,'#00184066');
-  box(-347,-141,694,294,34,ink);
+  box(-347,-141,694,285,34,ink);
   box(-344,-144,688,285,32,gradient(c,-144,285,['#ffffff','#86f7ff','#238cbe','#a8f4ff']));
   box(-337,-136,674,270,27,ink);
   for(let i=0;i<2;i++){
@@ -176,37 +77,106 @@ function plate(c,w,h,g,labels,reduced){
     text(labels[2].toUpperCase(),0,0,91,acid,490);
     c.restore();
   }
-  c.restore();
+}
+
+function createStage(canvas,labels){
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.1,80);
+  const sun=new T.DirectionalLight(0xfff3dd,2.1);
+  sun.position.set(-.44,.58,.82);
+  scene.add(sun,new T.HemisphereLight(0xe5ffff,0x3586ca,1.58));
+  const board=new T.Group();
+  scene.add(board);
+  const x=plateWidth/2-.055,y=plateHeight/2-.055,r=corner-.055;
+  const outline=new T.Shape();
+  outline.moveTo(x-r,y);
+  outline.lineTo(-x+r,y);outline.quadraticCurveTo(-x,y,-x,y-r);
+  outline.lineTo(-x,-y+r);outline.quadraticCurveTo(-x,-y,-x+r,-y);
+  outline.lineTo(x-r,-y);outline.quadraticCurveTo(x,-y,x,-y+r);
+  outline.lineTo(x,y-r);outline.quadraticCurveTo(x,y,x-r,y);
+  const shell=new T.ExtrudeGeometry(outline,{depth:thickness-.11,bevelSize:.055,bevelThickness:.055,bevelSegments:4});
+  shell.center();
+  board.add(new T.Mesh(shell,new T.MeshPhongMaterial({color:0x225784,specular:0xcdffff,shininess:26})));
+
+  const panel=document.createElement('canvas');
+  panel.width=1050;panel.height=750;
+  const c=panel.getContext('2d'),texture=new T.CanvasTexture(panel);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
+  const face=new T.Mesh(new T.PlaneGeometry(7,5),new T.MeshBasicMaterial({map:texture,transparent:true}));
+  face.position.set(0,1,thickness/2+.006);
+  board.add(face);
+  const still=new T.Color(0x063976);
+  let surface,previous,ready=false;
+  function prepare(reduced){
+    if(ready)return;
+    if(!reduced)surface??=createSurface(scene);
+    renderer.compile(scene,camera);
+    ready=true;
+  }
+  function reset(){
+    previous=null;
+    surface?.reset();
+  }
+  function draw(g,reduced){
+    const scale=min(devicePixelRatio,1440/max(innerWidth,innerHeight));
+    const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);
+    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+    const t=g.time,age=t-impact,fall=unit(1+age/fallTime);
+    const viewport=max(6.25,8.85*h/w);
+    camera.aspect=w/h;
+    camera.position.z=viewport/(2*Math.tan(camera.fov*PI/360));
+    camera.updateProjectionMatrix();
+    board.visible=fall>0;
+    const bob=Math.exp(-max(0,age)*2.8);
+    board.position.set(0,reduced?0:(viewport/2+2)*(1-fall*fall),
+      thickness/2-(reduced ? .17 : draft(max(age,-fallTime))));
+    board.rotation.set(reduced?0:age<0?-1.29*(1-fall):.082*sin(age*12)*bob+.032*sin(age*3),
+      reduced?0:age<0 ? .52*(1-fall):.033*sin(age*10)*bob+.016*sin(age*4),0);
+    scene.background=reduced?still:null;
+    canvas.style.opacity=String((reduced?ease(t/.45):1)*(1-ease((t-exit)/(duration-exit))));
+    if(surface)surface.visible=!reduced;
+    if(!reduced){
+      surface??=createSurface(scene);
+      surface.draw(viewport*camera.aspect,viewport,t,age,board);
+    }
+    if(board.visible){
+      const key=t<flip?'old':t>change+.9?'new':t;
+      if(previous!==key){
+        c.clearRect(0,0,panel.width,panel.height);
+        c.save();c.scale(1.5,1.5);c.translate(350,350);
+        paintFace(c,g,labels,reduced);
+        c.restore();
+        texture.needsUpdate=true;
+        previous=key;
+      }
+    }
+    renderer.render(scene,camera);
+  }
+  return {draw,reset,prepare};
 }
 
 export function createGoalWave(canvas,sound,labels){
-  const c=canvas.getContext('2d'),seq=goalSequence(),spray=pattern(650);
-  let tile;
-  function reset(){canvas.hidden=true;seq.reset();}
+  const seq=goalSequence();
+  let stage;
   return {
-    reset,start:seq.start,
+    reset(){canvas.hidden=true;seq.reset();},
+    start(m){seq.start(m);stage?.reset();},
     get score(){return seq.score;},
     update(m,dt,reduce){
       const g=seq.tick(m,dt,sound);
       if(!g){
+        // Split first-use context and shader creation over the point replay.
+        if(seq.score){
+          if(!stage)stage=createStage(canvas,labels);
+          else stage.prepare(reduce);
+        }
         if(!canvas.hidden)canvas.hidden=true;
         return null;
       }
-      const scale=min(devicePixelRatio,1440/max(innerWidth,innerHeight));
-      const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);
-      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      stage??=createStage(canvas,labels);
       if(canvas.hidden)canvas.hidden=false;
-      c.clearRect(0,0,w,h);
-      const t=g.time;
-      canvas.style.opacity=String(1-ease((t-exit)/(duration-exit)));
-      c.globalAlpha=reduce?ease(t/.45):1;
-      if(reduce){c.fillStyle='#063976';c.fillRect(0,0,w,h);}
-      else{
-        tile??=c.createPattern(caustics(),'repeat');
-        breaker(c,w,h,t,spray,tile);
-        burst(c,w,h,t-impact,spray);
-      }
-      plate(c,w,h,g,labels,reduce);
+      stage.draw(g,reduce);
       return g;
     }
   };
