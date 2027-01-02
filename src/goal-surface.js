@@ -23,7 +23,7 @@ const vertexShader=common+/* glsl */`
   void main(){
     p=position.xy*size*1.12;
     float x=p.x/size.x;
-    ridge=p.y/size.y+.73-2.27*min(t,.64)+.087*sin(7.*x+3.*t)+.045*sin(17.*x-4.*t)+.024*cos(32.*x+8.*t);
+    ridge=p.y/size.y+.565-2.03*min(t,.64)+.087*sin(7.*x+3.*t)+.045*sin(17.*x-4.*t)+.024*cos(32.*x+8.*t);
     float h=sampleWater(p).a*2.28+.51*exp(-190.*ridge*ridge);
     h+=.044*sin(dot(p,vec2(2.4,1.3))-3.*t)+.038*sin(dot(p,vec2(-.8,3.8))+2.*t);
     // The displaced surface meets the casing rather than cutting through its face.
@@ -41,7 +41,7 @@ const fragmentShader=common+/* glsl */`
     float noise=.48*a.a+.32*b.a+.2*fine.a;
     float edge=ridge+.114*(noise-.5)+.026*(b.b-.5);
     if(edge>.028+.055*fine.a)discard;
-    vec2 slope=(a.rg-.5)*.54+(b.rg-.5)*.31+wave.rg*4.4;
+    vec2 slope=(a.rg-.5)*.54+(b.rg-.5)*.31+wave.rg*5.5;
     slope+=(fine.rg-.5)*(.08+.52*wave.b);
     slope+=vec2(.105,.057)*cos(dot(p,vec2(2.4,1.3))-3.*t)
           +vec2(-.03,.144)*cos(dot(p,vec2(-.8,3.8))+2.*t);

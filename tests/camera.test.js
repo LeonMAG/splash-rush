@@ -43,12 +43,13 @@ test('Replays at either goal preserve simulation and return to kickoff',()=>{
     let scoredAt=0,sawNextKickoff=false;
     for(let i=0;i<120*10;i++){
       m.step(DT);control.step(DT);film.record(m);
-      const shot=film.sample(m,false);
+      const shot=film.sample(m,false,m.phase==='point'&&!scoredAt);
       assert.equal(film.sample(m,true),null);
       if(m.phase==='point'&&!scoredAt){
         assert.equal(shot,null);
         assert.equal(m.winner,sign<0?0:1);
         scoredAt=m.time;
+        control.timer=m.timer=film.length(m);
       }
       if(shot){
         assert.equal(m.phase,'point');
@@ -104,7 +105,7 @@ test('Replay history stays isolated across rounds, matches and sports',()=>{
   classic.serveBall();
   for(let i=0;i<60;i++){classic.step(DT);film.record(classic);}
   classic.point(0);classic.timer=1;film.record(classic);
-  assert.equal(film.sample(classic,false),null);
+  assert.equal(film.sample(classic,false).ps.length,2);
 });
 
 test('Follow view keeps the craft when the ball moves behind it and tracks cross-field shots',()=>{
@@ -147,4 +148,26 @@ test('Local wide view keeps both goal lines and sidelines visible after switchin
     }
     draw(m);
   }
+});
+
+test('A complete replay samples five real seconds at 1x and ends in net recoil',()=>{
+  const m=shotMatch(),film=createReplay();
+  for(let i=0;i<=840;i++){
+    m.time=i*DT;m.b.x=m.time*2;
+    if(i===840)m.point(0);
+    film.record(m);
+  }
+  m.timer=film.length(m);
+  assert.ok(Math.abs(m.timer-5.82)<.02);
+  const start=film.sample(m,false);
+  for(const delta of [.25,1.8,3.8,4.9]){
+    m.timer=film.length(m)-delta;
+    const frame=film.sample(m,false);
+    assert.ok(Math.abs(frame.clock-start.clock-delta)<1e-8);
+    assert.ok(Math.abs(frame.b.x-start.b.x-2*delta)<1e-8);
+  }
+  m.timer=.2;
+  const tail=film.sample(m,false);
+  assert.equal(tail.clock,7);
+  assert.ok(Math.abs(tail.netTime-.62)<1e-8);
 });

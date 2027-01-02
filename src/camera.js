@@ -219,10 +219,14 @@ export function createRig(camera){
     }else if(m.open)b={...m.b,y:ballAltitude(m.b.y,altitudeAt(m.b))};
     const large=m.open&&m.mode!==0;
     if(replay){
-      const f=clamp(1-m.timer/2,0,1),dir=m.winner?1:-1;
+      const f=replay.progress??0,dir=m.winner?1:-1;
       const side=replay.side;
       // Track the finish from inside the touchline, looking across the net.
-      eye.set(side*((large?22:18)-6*f),6+4*f,dir*((large?m.halfZ-14:24)+5*f));
+      const close=ease(clamp((f-.52)/.48,0,1));
+      const range=large?22:m.premier?18:12;
+      const push=(replay.netTime??0)*3;
+      eye.set(mix(b.x+side*range,side*(range-5-push),close),11-4*f-push*.62,
+        mix(b.z-dir*13,dir*(m.halfZ-9),close));
       camera.fov=52+max(0,1.4-aspect)*27;
       camera.lookAt(b.x,b.y*.87+.3,b.z);
     }else if(wide){
@@ -333,12 +337,13 @@ function replayTilt(dst,a,b,k){
 
 // A short, fixed-size ring stores only display poses. Sampled at 60 Hz from
 // the 120 Hz match clock so even a dropped render frame keeps a clean replay.
+export const replayTail=.82;
 export function createReplay(){
   let match=null,head=0,count=0,goal=null,round=-1;
-  const frames=Array.from({length:84},()=>({ps:[{},{},{},{}],b:{}}));
+  const frames=Array.from({length:301},()=>({ps:[{},{},{},{}],b:{}}));
   const index=i=>frames[(head+frames.length-count+i)%frames.length];
   function record(m){
-    if(!m.premier&&!(m.open&&m.mode===1))return;
+    if(m.mode!==1)return;
     if(m!==match||(m.round!==round&&m.phase!=='point')){head=count=0;goal=null;match=m;round=m.round;}
     if(goal||!(m.phase==='live'||m.phase==='point'))return;
     if(count&&m.time-index(count-1).time<.016&&m.phase!=='point')return;
@@ -360,12 +365,17 @@ export function createReplay(){
     if(a.flip&&b.flip)dst.flip=mix(a.flip,b.flip,k);
     return dst;
   }
-  function sample(m,reduce){
-    if(reduce||m!==match||!goal||m.phase!=='point'||m.timer>2||count<3)return null;
-    const t=mix(index(0).time,goal.time,clamp((2-m.timer)/1.83,0,1));
+  function length(m){
+    return m===match&&goal&&m.phase==='point'&&count>=3?goal.time-index(0).time+replayTail:0;
+  }
+  function sample(m,reduce,celebrating=false){
+    const duration=length(m);
+    if(celebrating||reduce||!duration||m.timer>duration+.00001)return null;
+    const t=goal.time-max(0,m.timer-replayTail);
+    const progress=clamp((duration-m.timer)/(duration-replayTail),0,1);
     let i=1;while(i<count-1&&index(i).time<t)i++;
     const a=index(i-1),b=index(i),k=clamp((t-a.time)/max(.0001,b.time-a.time),0,1);
-    return {...goal,b:interpolate(a.b,b.b,k),ps:m.ps.map((_,j)=>interpolate(a.ps[j],b.ps[j],k)),clock:t};
+    return {...goal,progress,netTime:max(0,replayTail-m.timer),b:interpolate(a.b,b.b,k),ps:m.ps.map((_,j)=>interpolate(a.ps[j],b.ps[j],k)),clock:t};
   }
-  return {record,sample};
+  return {record,sample,length};
 }

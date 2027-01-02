@@ -10,7 +10,7 @@ for(const [name,opts,side,final] of [
   ['Premier equalizer at the buzzer',{premier:true},0,false],
   ['Premier golden goal',{premier:true,overtime:true},1,true]
 ]){
-  test(`${name}: replay, old score, one change, hold and return`,()=>{
+  test(`${name}: immediate old score, one change, hold and release for replay`,()=>{
     for(const dt of [1/120,1/30,.115]){
       const seq=goalSequence(),events=[];
       const sound={event:(...args)=>events.push(args)};
@@ -21,8 +21,9 @@ for(const [name,opts,side,final] of [
       m.point(side);
       const after=m.score.slice();
       assert.deepEqual(seq.score,before);
-      assert.equal(seq.tick(m,dt,sound),null);
-      while(m.timer>.12)m.step(DT);
+      assert.equal(seq.tick(m,0,sound).time,0);
+      assert.deepEqual(events,[['breaker',side]]);
+      const pointTime=m.timer;
       const clock=m.time;
       let reveals=0,elapsed=0;
       for(let i=0;i<Math.ceil(duration/dt)+1;i++){
@@ -39,7 +40,8 @@ for(const [name,opts,side,final] of [
       assert.equal(reveals,1);
       assert.deepEqual(events,['breaker','waterSlam','flapOpen','flapLock','backwash'].map(n=>[n,side]));
       assert.equal(seq.score,null);
-      for(let i=0;i<20&&m.phase==='point';i++)m.step(DT);
+      assert.equal(m.timer,pointTime);
+      while(m.phase==='point')m.step(DT);
       assert.equal(m.phase,final?'over':'count');
       if(!final&&m.premier)assert.equal(m.overtime,true);
       assert.deepEqual(m.score,after);

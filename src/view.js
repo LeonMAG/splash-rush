@@ -1,6 +1,6 @@
 import {fallTrack,OUT_TIME} from './ejection.js';
 import {adaptiveResolution} from './adaptive-resolution.js';
-import {preRace} from './broadcast.js';
+import {preRace,featureCamera,featurePose} from './broadcast.js';
 import {OPEN} from './pitch.js';
 import {ballAltitude} from './swell.js';
 import {createArchipelago,openWaterY} from './archipelago.js';
@@ -230,7 +230,7 @@ export function createView(canvas){
     return project(p.x,p.y,p.z);
   }
   function focusZ(m){return m.mode===2?(m.circuitState.target?.z??0):m.b.z;}
-  function draw(m,dt,wide,reduce=false,displayScore=null){
+  function draw(m,dt,wide,reduce=false,displayScore=null,feature=null){
     const helm=m.inertia&&!m.local&&m.ride!=='map'&&!wide;
     const reset=m!==prev||camType!==wide||lastHelm!==helm;
     lastHelm=helm;
@@ -240,24 +240,22 @@ export function createView(canvas){
     }
     prev=m;
     const wasShot=!!shot;
-    shot=film.sample(m,reduce);
+    shot=film.sample(m,reduce,!!displayScore||!!feature);
+    if(feature)m=featurePose(m,feature);
     const change=reset||wasShot!==!!shot||(m.phase==='count'&&prevRound!==m.round);
     if(change||m.phase!=='count')prevRound=m.phase==='count'?m.round:-1;
     if(shot&&!wasShot){fx.reset();particles.clear();}
-    if(shot)m=Object.assign(Object.create(m),{ps:shot.ps,b:shot.b,time:shot.clock});
+    if(shot)m=Object.assign(Object.create(m),{ps:shot.ps,b:shot.b,time:shot.clock+shot.netTime});
     if(displayScore)m=Object.assign(Object.create(m),{score:displayScore});
-    if((m.premier||m.open&&m.mode===1)&&m.phase==='point'&&!reduce){
+    if(shot?.netTime>0){
       // Let the net absorb the shot after the line has been crossed. This is
       // display-only, so a rebound can never award an extra point.
-      const dtGoal=shot?Math.max(0,.17-m.timer):Math.min(.6,2.6-m.timer);
-      const b=m.b;
-      if(dtGoal>0){
-        const depth=Math.min(3.2,Math.abs(b.vz)*dtGoal)*Math.exp(-1.5*Math.max(0,dtGoal-.16));
-        const carry=Math.min(.09,dtGoal);
-        const pose={...b,x:clamp(b.x+b.vx*carry,m.open?R-OPEN.mouth:-6.32,m.open?OPEN.mouth-R:6.32),z:b.z+Math.sign(b.z)*depth,
-          y:clamp(b.y+b.vy*carry-6*dtGoal*dtGoal,R,m.open?OPEN.bar-R:5.62)};
-        m=Object.assign(Object.create(m),{b:pose});
-      }
+      const dtGoal=shot.netTime,b=m.b;
+      const depth=Math.min(3.2,Math.abs(b.vz)*dtGoal)*Math.exp(-1.5*Math.max(0,dtGoal-.16));
+      const carry=Math.min(.09,dtGoal);
+      const pose={...b,x:clamp(b.x+b.vx*carry,m.open?R-OPEN.mouth:-6.32,m.open?OPEN.mouth-R:6.32),z:b.z+Math.sign(b.z)*depth,
+        y:clamp(b.y+b.vy*carry-6*dtGoal*dtGoal,R,m.open?OPEN.bar-R:5.62)};
+      m=Object.assign(Object.create(m),{b:pose});
     }
     const p=m.ps[0],b=m.b,t=m.time,w=m.wave,solo=m.mode>=2,fort=m.mode===3;
     const big=m.premier&&!m.open;
@@ -327,7 +325,8 @@ export function createView(canvas){
       camera.rotation.set(-pitch+(reduce?0:shake*.042*sin(t*93)),0,(reduce?0:shake*.047*cos(t*84)),'YXZ');
       camera.updateMatrixWorld();
     }
-    preRace(camera,m,wide,reduce);
+    if(feature)featureCamera(camera,m,feature);
+    else preRace(camera,m,wide,reduce);
     if(island)island.draw(m,dt,camera,reduce);
     else if(big){
       bayDraw(m,dt,camera,reduce);bayWater(t,w,m);
@@ -405,14 +404,14 @@ export function createView(canvas){
       sh.position.set(s.x+.10,y+.083,s.z+.05);sh.rotation.set(-PI/2,s.angle,0,'YXZ');sh.material.opacity=Math.max(0,.85-.16*s.y);
       wakes[i](m,s,change);
     }
-    volley.visible=m.mode===0;football.visible=m.mode===1;
+    volley.visible=m.mode===0;football.visible=m.mode===1&&(!feature||feature.opening);
     const ball=football.visible?football:volley;
-    const shadow=shade[4];shadow.visible=!solo;
+    const shadow=shade[4];shadow.visible=!solo&&(!feature||feature.opening);
     const seaLevel=surface(b.x,b.z);
     ball.position.set(b.x,m.open?ballAltitude(b.y,seaLevel):b.y+clamp(1.95-b.y,0,1)*seaLevel,b.z);
-    if(football.visible)football.userData.roll(b,shot?dt*.71:m.phase==='live'?dt:0,change);
+    if(football.visible)football.userData.roll(b,shot||m.phase==='live'?dt:0,change);
     else ball.rotation.set(b.spin*.76,b.spin*.57,-.49+b.x*.25);
-    halo.visible=!solo&&b.hot>.12;halo.position.copy(ball.position);halo.material.opacity=Math.min(.91,b.hot*1.45);
+    halo.visible=!feature&&!solo&&b.hot>.12;halo.position.copy(ball.position);halo.material.opacity=Math.min(.91,b.hot*1.45);
     halo.material.color.setHex(b.last===1?0xff4034:b.last===0?0xfaff1f:0xffffff);
     shadow.position.set(b.x,seaLevel+.09,b.z);const size=shadowScale(m.open?ball.position.y-seaLevel:b.y);
     shadow.scale.set(size,size,1);
@@ -438,5 +437,5 @@ export function createView(canvas){
     renderer.render(stage,camera);
 
   }
-  return {draw,event,project,riderScreen,get ballCam(){return camera.userData.ballCam;},get heading(){return camera.userData.helm?camera.userData.helmYaw:0;},circuit,resize,renderer,record:film.record,get replay(){return shot;}};
+  return {draw,event,project,riderScreen,get ballCam(){return camera.userData.ballCam;},get heading(){return camera.userData.helm?camera.userData.helmYaw:0;},circuit,resize,renderer,record:film.record,replayLength:film.length,get replay(){return shot;}};
 }

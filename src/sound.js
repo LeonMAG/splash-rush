@@ -500,10 +500,11 @@ export function createSound() {
         break;
       case 'waterSlam': {
         const out=local();
-        tone(out,t,'sine',175,43,.54,.39,.002,.22);
+        tone(out,t,'sine',185,38,.62,.56,.002,.22);
+        wash(out,t+.12,1700,180,.34,.92,.032,.64);
         wash(out,t,410,85,.78,.62,.003,.55);
         wash(out,t,4800,790,.42,.76,.012);
-        for(let i=0;i<12;i++){
+        for(let i=0;i<17;i++){
           const bead=bus(out,1,Math.sin(i*4.3)*.84);
           const f=540+920*Math.abs(Math.sin(i*7.1));
           tone(bead,t+.06+i*.052,'sine',f,f*1.72,.048,.067,.002,.9);

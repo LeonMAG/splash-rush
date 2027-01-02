@@ -1,14 +1,14 @@
-export const plateWidth=6.94, plateHeight=2.9, corner=.34, thickness=.68;
+export const plateWidth=6.94, plateHeight=2.9, corner=.34, thickness=1.18;
 export const cells=193, spacing=.1, span=(cells-1)*spacing;
-const step=1/90, speed=12;
-export const maxDrops=650;
-export const fallTime=.4;
+const step=1/90, speed=18;
+export const maxDrops=1000;
+export const fallTime=.92;
 
 // Signed depth of the underside. Match entry velocity across the transition
 // from free fall to a damped buoyancy spring around the resting draft.
 export function draft(age,velocity=speed){
   if(age<0)return velocity*age*(1+age/(2*fallTime));
-  const rest=.17;
+  const rest=.24;
   return rest+Math.exp(-5*age)*((velocity-5*rest)/17*Math.sin(17*age)-rest*Math.cos(17*age));
 }
 
@@ -53,15 +53,15 @@ export function createBasin(){
       const push=p.w*gain*displacement;
       height[p.k]+=push;
       previous[p.k]+=push;
-      if(push<=.06||random()>.085||drops.length>=maxDrops)continue;
-      const v=Math.sqrt(push)*11;
+      if(push<=.06||random()>.12||drops.length>=maxDrops)continue;
+      const v=Math.sqrt(push)*12;
       const drift=(random()-.5)*v,jet=v*(.4+random());
       drops.push({x:p.x,y:p.y,z:Math.max(0,height[p.k]),vx:p.nx*jet-p.ny*drift,
-        vy:p.ny*jet+p.nx*drift,vz:v*(.35+random()),size:.009+.046*random()**3});
+        vy:p.ny*jet+p.nx*drift,vz:v*(.35+random()),size:.011+.057*random()**3});
     }
     for(let i=drops.length-1;i>=0;i--){
       const p=drops[i];
-      p.x+=p.vx*step;p.y+=p.vy*step;p.vz-=19*step;p.z+=p.vz*step;
+      p.x+=p.vx*step;p.y+=p.vy*step;p.vz-=24*step;p.z+=p.vz*step;
       const outside=Math.max(Math.abs(p.x),Math.abs(p.y))>=span/2-spacing;
       const k=index(p.x,p.y);
       if(outside||p.vz<0&&p.z<=height[k]){

@@ -81,7 +81,7 @@ function paintFace(c,g,labels,reduced){
 
 function createStage(canvas,labels){
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
-  const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.1,80);
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(18,1,.1,80);
   const sun=new T.DirectionalLight(0xfff3dd,2.1);
   sun.position.set(-.44,.58,.82);
   scene.add(sun,new T.HemisphereLight(0xe5ffff,0x3586ca,1.58));
@@ -94,9 +94,24 @@ function createStage(canvas,labels){
   outline.lineTo(-x,-y+r);outline.quadraticCurveTo(-x,-y,-x+r,-y);
   outline.lineTo(x-r,-y);outline.quadraticCurveTo(x,-y,x,-y+r);
   outline.lineTo(x,y-r);outline.quadraticCurveTo(x,y,x-r,y);
-  const shell=new T.ExtrudeGeometry(outline,{depth:thickness-.11,bevelSize:.055,bevelThickness:.055,bevelSegments:4});
-  shell.center();
-  board.add(new T.Mesh(shell,new T.MeshPhongMaterial({color:0x225784,specular:0xcdffff,shininess:26})));
+  function casing(depth,z,color,bevel,scale=1){
+    const geometry=new T.ExtrudeGeometry(outline,{depth:depth-2*bevel,bevelSize:bevel,bevelThickness:bevel,bevelSegments:4});
+    geometry.center();
+    const part=new T.Mesh(geometry,new T.MeshPhongMaterial({color,specular:0xcdffff,shininess:26}));
+    part.position.z=z;part.scale.set(scale,scale,1);
+    board.add(part);
+  }
+  casing(thickness,0,0x0a2445,.055);
+  casing(.14,thickness/2-.078,0x77edff,.046,1.008);
+  casing(.16,-thickness/2+.1,0x3889b5,.05,1.006);
+  const vent=new T.BoxGeometry(.115,.48,.024);
+  const metal=new T.MeshPhongMaterial({color:0x4b94bd,shininess:14});
+  for(const side of [-1,1])for(let i=0;i<6;i++){
+    const fin=new T.Mesh(vent,metal);
+    fin.position.set(side*(1.94+i*.19),plateHeight/2,.01);
+    fin.rotation.x=Math.PI/2;
+    board.add(fin);
+  }
 
   const panel=document.createElement('canvas');
   panel.width=1050;panel.height=750;
@@ -110,8 +125,8 @@ function createStage(canvas,labels){
   let surface,previous,ready=false;
   function prepare(reduced){
     if(ready)return;
-    if(!reduced)surface??=createSurface(scene);
-    renderer.compile(scene,camera);
+    // Compilation alone defers the first texture uploads and driver work to the goal.
+    draw({time:impact,before:[0,0],side:0},reduced);
     ready=true;
   }
   function reset(){
@@ -123,16 +138,18 @@ function createStage(canvas,labels){
     const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const t=g.time,age=t-impact,fall=unit(1+age/fallTime);
-    const viewport=max(6.25,8.85*h/w);
+    const viewport=max(7.5,9.85*h/w);
     camera.aspect=w/h;
     camera.position.z=viewport/(2*Math.tan(camera.fov*PI/360));
     camera.updateProjectionMatrix();
     board.visible=fall>0;
-    const bob=Math.exp(-max(0,age)*2.8);
-    board.position.set(0,reduced?0:(viewport/2+2)*(1-fall*fall),
-      thickness/2-(reduced ? .17 : draft(max(age,-fallTime))));
-    board.rotation.set(reduced?0:age<0?-1.29*(1-fall):.082*sin(age*12)*bob+.032*sin(age*3),
-      reduced?0:age<0 ? .52*(1-fall):.033*sin(age*10)*bob+.016*sin(age*4),0);
+    const bob=Math.exp(-max(0,age)*3.2);
+    const depth=thickness/2-(reduced ? .24 : draft(max(age,-fallTime)));
+    const lift=(viewport/2+2.55)*(1-ease(fall/.69))*(1-depth/camera.position.z);
+    const tilt=1-ease((fall-.42)/.58);
+    board.position.set(0,reduced?0:lift,depth);
+    board.rotation.set(reduced?0:age<0 ? .93*tilt:.15*sin(age*12)*bob+.045*sin(age*3),
+      reduced?0:age<0?-.51*tilt:.061*sin(age*10)*bob+.023*sin(age*4),reduced?0:-.106*tilt);
     scene.background=reduced?still:null;
     canvas.style.opacity=String((reduced?ease(t/.45):1)*(1-ease((t-exit)/(duration-exit))));
     if(surface)surface.visible=!reduced;
@@ -161,16 +178,15 @@ export function createGoalWave(canvas,sound,labels){
   let stage;
   return {
     reset(){canvas.hidden=true;seq.reset();},
+    prepare(reduced){
+      stage??=createStage(canvas,labels);
+      stage.prepare(reduced);
+    },
     start(m){seq.start(m);stage?.reset();},
     get score(){return seq.score;},
     update(m,dt,reduce){
       const g=seq.tick(m,dt,sound);
       if(!g){
-        // Split first-use context and shader creation over the point replay.
-        if(seq.score){
-          if(!stage)stage=createStage(canvas,labels);
-          else stage.prepare(reduce);
-        }
         if(!canvas.hidden)canvas.hidden=true;
         return null;
       }
